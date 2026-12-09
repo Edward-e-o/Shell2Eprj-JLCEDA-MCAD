@@ -1,0 +1,2 @@
+
+{"ok":true,"value":{"query":"高度","total":2,"matches":[{"name":"ISCH_PrimitiveObject","comment":"二进制内嵌对象图元","visibility":"public","matchedMethods":["getState_Height","setState_Height"]},{"name":"PCB_MathPolygon","comment":"PCB & 封装 / 多边形数学类","visibility":"public","matchedMethods":["calculateHeight"]}]},"logs":[],"durationMs":164}

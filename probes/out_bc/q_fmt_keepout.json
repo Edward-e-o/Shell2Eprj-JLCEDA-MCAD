@@ -1,0 +1,2 @@
+
+{"ok":true,"value":{"query":"禁止","total":2,"matches":[{"name":"EProhibitType","comment":"区域禁止类型"},{"name":"TPcbRegion","comment":"区域\n\nPCB / 封装域里的**区域图元**，一行一条（`type:\"REGION\"`）：在一块封闭外形里声明\n「这一片区域有什么限制」，由 `regionType` 分成**禁止区域**与**约束区域**两类。\n\n禁止区域不只是一个绘图功能：它是**设计规则之外的「区域约束信息」载体**——\n除辅助手工设计外，还要供自动布局布线等自动化工具读取「这一范围内不能放什么」，\n具体禁什么由 `prohibitType` 列出（禁止元件 / 过孔 / 布线 / 填充 / 覆铜 / 内电层）。\n\nid 由编辑器生成（随机 16 位十六进制），形态见 `TElementId`。"}]},"logs":[],"durationMs":180}

@@ -1,0 +1,223 @@
+{
+  "drcPassed": false,
+  "drcCount": 3,
+  "drcDetails": [
+    {
+      "name": "Clearance Error",
+      "list": [
+        {
+          "name": "Device to Prohibited Region",
+          "list": [
+            {
+              "visible": true,
+              "errorType": "Clearance Error",
+              "errorObjType": "Device to Prohibited Region",
+              "ruleName": "otherClearance",
+              "ruleTypeName": "Other Spacing",
+              "obj1": {
+                "typeName": "Prohibited Region",
+                "suffix": ": e1"
+              },
+              "obj2": {
+                "typeName": "Device",
+                "suffix": ": SW1"
+              },
+              "layer": "Top Layer",
+              "explanation": {
+                "str": "{obj1} and {obj2} overlap",
+                "param": {
+                  "obj1": "Object 1",
+                  "obj2": "object 2"
+                },
+                "errData": {
+                  "globalIndex": "err3",
+                  "position": {
+                    "x": 55,
+                    "y": 21.4072
+                  },
+                  "name": "otherClearance",
+                  "obj1": "cf47f0430223b1d5",
+                  "obj1Type": "Prohibited Region",
+                  "obj2": "95249adbc7ad8244",
+                  "obj2Type": "Device",
+                  "minDistance": 0,
+                  "clearance": 0,
+                  "errorType": "Other Spacing",
+                  "isInSameComponent": false,
+                  "layerIds": [
+                    1
+                  ],
+                  "obj1Suffix": ": e1",
+                  "obj2Suffix": ": SW1"
+                }
+              },
+              "objs": [
+                "cf47f0430223b1d5",
+                "95249adbc7ad8244"
+              ],
+              "globalIndex": "err3",
+              "pos": {
+                "x": 55,
+                "y": 21.4072
+              },
+              "parentId": "DRCTab|_|Errors|_|Clearance Error|_|Device to Prohibited Region"
+            }
+          ],
+          "count": 1,
+          "title": [
+            "Device",
+            "to",
+            "Prohibited Region",
+            "(1)"
+          ],
+          "visible": true
+        }
+      ],
+      "visible": true,
+      "count": 1,
+      "title": [
+        "Clearance Error",
+        "(1)"
+      ]
+    },
+    {
+      "name": "Physical Error",
+      "list": [
+        {
+          "name": "Maximum Height",
+          "list": [
+            {
+              "visible": true,
+              "errorType": "Physical Error",
+              "errorObjType": "Height",
+              "ruleName": "Low1mm",
+              "obj1": {
+                "typeName": "Maximum Height",
+                "suffix": ": SW1"
+              },
+              "layer": "Top Layer",
+              "explanation": {
+                "str": "The height of {obj1} is {height}, should be ≤ {shouldBe}",
+                "param": {
+                  "height": "566.9mil",
+                  "shouldBe": "39.4mil",
+                  "obj1": "object 1",
+                  "type": "HeightError"
+                },
+                "errData": {
+                  "globalIndex": "err4",
+                  "position": {
+                    "x": 60,
+                    "y": 45
+                  },
+                  "name": "Low1mm",
+                  "obj1": "95249adbc7ad8244",
+                  "obj1Type": "Device",
+                  "height": 56.69279685274862,
+                  "maxHeight": 3.937,
+                  "layerIds": [
+                    1
+                  ],
+                  "errorType": "MaxHeight Error"
+                }
+              },
+              "objs": [
+                "95249adbc7ad8244"
+              ],
+              "globalIndex": "err4",
+              "pos": {
+                "x": 60,
+                "y": 45
+              },
+              "parentId": "DRCTab|_|Errors|_|Physical Error|_|Maximum Height"
+            }
+          ],
+          "count": 1,
+          "title": [
+            "Maximum Height",
+            "(1)"
+          ],
+          "visible": true
+        }
+      ],
+      "visible": true,
+      "count": 1,
+      "title": [
+        "Physical Error",
+        "(1)"
+      ]
+    },
+    {
+      "name": "Netlist Error",
+      "list": [
+        {
+          "name": "Netlist Error",
+          "list": [
+            {
+              "visible": true,
+              "errorType": "Netlist Error",
+              "errorObjType": "Netlist Error",
+              "ruleName": "Import Changes",
+              "ruleTypeName": "Import Changes",
+              "obj1": {
+                "typeName": "Schematic Netlist",
+                "suffix": ""
+              },
+              "obj2": {
+                "typeName": "PCB Netlist",
+                "suffix": ""
+              },
+              "objs": [
+                "err5"
+              ],
+              "explanation": {
+                "str": "PCB and schematic netlist does not match. You can click on the rule name \"Import Changes\" to view the difference.",
+                "param": {}
+              },
+              "globalIndex": "err5",
+              "parentId": "DRCTab|_|Errors|_|Netlist Error|_|Netlist Error"
+            }
+          ],
+          "count": 1,
+          "title": [
+            "Netlist Error",
+            "(1)"
+          ],
+          "visible": true
+        }
+      ],
+      "visible": true,
+      "count": 1,
+      "title": [
+        "Netlist Error",
+        "(1)"
+      ]
+    }
+  ],
+  "regRules": [
+    {
+      "type": "region",
+      "name": "f1c0dd265ddba85d",
+      "constraintName": "LOW_HEIGHT_1MM",
+      "Safe Spacing": null,
+      "Copper Safe Spacing": null,
+      "Plane Safe Spacing": null,
+      "Other Spacing": null,
+      "Track": null,
+      "Differential Pair": null,
+      "Via Size": null,
+      "Plane Zone": null,
+      "Copper Zone": null,
+      "Creepage Distance": null,
+      "Height": "Low1mm"
+    }
+  ],
+  "stlMeta": {
+    "name": "sh_stl",
+    "size": 35188
+  },
+  "stepMeta": {
+    "name": "sh_step",
+    "size": 248681
+  }
+}

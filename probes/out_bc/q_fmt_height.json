@@ -1,0 +1,2 @@
+
+{"ok":true,"value":{"query":"高度","total":1,"matches":[{"name":"TD3Attribute","comment":"3d 右侧面板属性\n\n一份文档里**只有一条**（`type:\"D3_ATTRIBUTE\"`），对应 **3D 视图右侧属性面板**上的那组\n外观设置：基板材质与丝印工艺，板子 / 焊盘喷镀 / 背景三种颜色，层发散，\n以及基板相对外壳底面的高度。\n\n⚠️ 它**不是图元**：没有层、没有坐标，也**不改变任何 2D 图元数据**，只影响 3D 侧的呈现。\n别与描述立体外壳几何的 `TPcbShell` 混为一谈 —— 一个是外观参数，一个是外壳轮廓。\n\nid 是**固定单例名** `\"D3_ATTRIBUTE\"`（这类**固定单例 id** 见 `TSingletonElementId`）。"}]},"logs":[],"durationMs":180}

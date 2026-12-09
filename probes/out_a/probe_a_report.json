@@ -1,0 +1,405 @@
+{
+  "startedAt": "2026-12-08T19:33:15",
+  "script": "<REPO_ROOT>\\probes\\probe_a.py",
+  "errors": [],
+  "success": true,
+  "copy": {
+    "src": "<USER_HOME>\\OneDrive\\Documents\\LCEDA-Pro\\projects\\嘉立创EDA AI驱动硬件开发工具生态热身赛",
+    "dst": "<USER_HOME>\\OneDrive\\Documents\\LCEDA-Pro\\projects\\shell2eprj_probe_test",
+    "eprj3": "<USER_HOME>\\OneDrive\\Documents\\LCEDA-Pro\\projects\\shell2eprj_probe_test\\shell2eprj_probe_test.eprj3",
+    "nameAfter": "shell2eprj_probe_test",
+    "epcb2": "<USER_HOME>\\OneDrive\\Documents\\LCEDA-Pro\\projects\\shell2eprj_probe_test\\pcb\\PCB1.epcb2",
+    "topLevel": [
+      "eprj3-intro.md",
+      "panel",
+      "pcb",
+      "sch",
+      "shell2eprj_probe_test.eprj3"
+    ]
+  },
+  "epcb2_initial": {
+    "path": "<USER_HOME>\\OneDrive\\Documents\\LCEDA-Pro\\projects\\shell2eprj_probe_test\\pcb\\PCB1.epcb2",
+    "bytes": 312,
+    "lines": 2
+  },
+  "open": {
+    "exitCode": 0,
+    "stdout": "\n{\"ok\":true,\"value\":{\"sessionId\":\"6f8e712f-816b-411a-bf2a-dd3d10b159f5\",\"renderId\":5,\"path\":\"<USER_HOME>/OneDrive/Documents/LCEDA-Pro/projects/shell2eprj_probe_test/shell2eprj_probe_test.eprj3\",\"headless\":true},\"logs\":[],\"durationMs\":483}\n",
+    "stderr": ""
+  },
+  "headlessSession": "6f8e712f-816b-411a-bf2a-dd3d10b159f5",
+  "invoke": {
+    "exitCode": 0,
+    "seconds": 20.38,
+    "stderr": "",
+    "rawFile": "<REPO_ROOT>\\probes\\out_a\\invoke_raw.json"
+  },
+  "invokeEnvelope": {
+    "ok": true,
+    "logs": [],
+    "durationMs": 19021
+  },
+  "js": {
+    "ok": true,
+    "elapsedMs": 17977,
+    "sysLib": "0819f05c4eef4c71ace90d822a990e87",
+    "pcbs": [
+      {
+        "itemType": "PCB",
+        "uuid": "6ce6060fddee8f57",
+        "name": "PCB1",
+        "parentProjectUuid": "8ef25f0bfe0985b6fc93c3631d9d1b564142b9d5873f69448751c6c7776019a3",
+        "parentBoardName": "Board1"
+      }
+    ],
+    "pcbUuid": "6ce6060fddee8f57",
+    "tab": "6ce6060fddee8f57@8ef25f0bfe0985b6fc93c3631d9d1b564142b9d5873f69448751c6c7776019a3",
+    "outline": {
+      "polyCreated": true,
+      "primitive": "[object Object]"
+    },
+    "creates": [
+      {
+        "dev": "C2765186 TypeC",
+        "ok": true,
+        "ret": "[object Object]"
+      },
+      {
+        "dev": "C115367 SW",
+        "ok": true,
+        "ret": "[object Object]"
+      },
+      {
+        "dev": "C1525 0402C",
+        "ok": true,
+        "ret": "[object Object]"
+      }
+    ],
+    "saved": true,
+    "readback": [
+      {
+        "designator": "USB1",
+        "x": 400,
+        "y": 750,
+        "rotation": 0,
+        "layer": 1,
+        "model3d": {
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "uuid": "3a41b9ec9b654a0fad4d118405ec6290|0819f05c4eef4c71ace90d822a990e87",
+          "name": "USB-C-SMD_TYPE-C-6PIN-2MD-073"
+        },
+        "otherProperty": {
+          "Footprint": "USB-C-SMD_TYPE-C-16PIN-2MD-073",
+          "LCSC Part Name": "Type-C 母 卧贴",
+          "Supplier Footprint": "SMD",
+          "JLCPCB Part Class": "Extended Part",
+          "Datasheet": "https://item.szlcsc.com/datasheet/TYPE-C%252016PIN%25202MD(073)/2901843.html",
+          "3D Model": "3a41b9ec9b654a0fad4d118405ec6290|0819f05c4eef4c71ace90d822a990e87",
+          "3D Model Title": "USB-C-SMD_TYPE-C-6PIN-2MD-073",
+          "3D Model Transform": "351.9678,298.4246,0,0,0,0,0,-47.244,-35.433",
+          "Connector Type": "Type-C",
+          "Protocol Standard": "-",
+          "Gender": "母",
+          "Mounting Type": "卧贴",
+          "Number of Contacts": "16P",
+          "Number of Ports": "1",
+          "Current Rating-Power": "3A",
+          "Voltage Rating": "5V",
+          "Connect-Disconnect Life": "1万次",
+          "Supplementary Features": "-",
+          "Center Height": "-",
+          "Length": "7.35mm",
+          "Detection color": "黑色",
+          "Operating Temperature": "-25℃~+85℃",
+          "Description": "连接器类型:Type-C;协议标准:-;公母:母;安装方式:卧贴;触点数量:16P;端口数量:1;额定电流 - 电源:3A;工作温度:-25℃~+85℃;",
+          "Reuse Block": "",
+          "Group ID": "",
+          "Channel ID": ""
+        }
+      },
+      {
+        "designator": "SW1",
+        "x": 1000,
+        "y": 750,
+        "rotation": 0,
+        "layer": 1,
+        "model3d": {
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "uuid": "32e3981171544e7c974101d00427a8a8|0819f05c4eef4c71ace90d822a990e87",
+          "name": "SW-SMD_SPEF210101"
+        },
+        "otherProperty": {
+          "Footprint": "SW-SMD_SPEF210101",
+          "LCSC Part Name": "9.4*9*14.6，3N  带自锁",
+          "Supplier Footprint": "SMD",
+          "JLCPCB Part Class": "Extended Part",
+          "Datasheet": "https://item.szlcsc.com/datasheet/SPEF210101/116615.html",
+          "3D Model": "32e3981171544e7c974101d00427a8a8|0819f05c4eef4c71ace90d822a990e87",
+          "3D Model Title": "SW-SMD_SPEF210101",
+          "3D Model Transform": "535.432,467.44584,0,0,0,0,0,0,-19.685",
+          "Self Lock / No Lock": "自锁",
+          "Actuator Style": "方形柱塞",
+          "IP Rating": "-",
+          "Mounting Type": "直插",
+          "Contact Current": "1A",
+          "Voltage Rating": "14.5V",
+          "Actuator/Cap Color": "黑色",
+          "With Lamp": "-",
+          "Termination Style": "PC引脚",
+          "Operating Force": "3N",
+          "Operating Temperature": "-40℃~+85℃",
+          "Life": "-",
+          "Description": "自锁/无锁:自锁;安装方式:直插;触点电流:1A;额定电压:14.5V;带灯:-;作用力:3N;工作寿命:-;",
+          "Reuse Block": "",
+          "Group ID": "",
+          "Channel ID": ""
+        }
+      },
+      {
+        "designator": "C1",
+        "x": 1500,
+        "y": 750,
+        "rotation": 0,
+        "layer": 1,
+        "model3d": {
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "uuid": "36a51122f27c49738f86b3bfa98863e0|0819f05c4eef4c71ace90d822a990e87",
+          "name": "C0402_L1.0-W0.5-H0.5"
+        },
+        "otherProperty": {
+          "Footprint": "C0402",
+          "LCSC Part Name": "100nF ±10% 16V",
+          "Supplier Footprint": "0402",
+          "JLCPCB Part Class": "Basic Part",
+          "Datasheet": "https://item.szlcsc.com/datasheet/CL05B104KO5NNNC/1877.html",
+          "3D Model": "36a51122f27c49738f86b3bfa98863e0|0819f05c4eef4c71ace90d822a990e87",
+          "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+          "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+          "Value": "100nF",
+          "Tolerance": "±10%",
+          "Voltage Rating": "16V",
+          "Temperature Coefficient": "X7R",
+          "Description": "容值:100nF;精度:±10%;额定电压:16V;温度系数:X7R;",
+          "Reuse Block": "",
+          "Group ID": "",
+          "Channel ID": ""
+        }
+      }
+    ],
+    "steps": [
+      {
+        "name": "waitForReady",
+        "ok": true,
+        "extra": false,
+        "ms": 1
+      },
+      {
+        "name": "getAllPcbsInfo",
+        "ok": true,
+        "extra": [
+          {
+            "itemType": "PCB",
+            "uuid": "6ce6060fddee8f57",
+            "name": "PCB1",
+            "parentProjectUuid": "8ef25f0bfe0985b6fc93c3631d9d1b564142b9d5873f69448751c6c7776019a3",
+            "parentBoardName": "Board1"
+          }
+        ],
+        "ms": 3015
+      },
+      {
+        "name": "openDocument",
+        "ok": true,
+        "extra": {
+          "tab": "6ce6060fddee8f57@8ef25f0bfe0985b6fc93c3631d9d1b564142b9d5873f69448751c6c7776019a3",
+          "uuid": "6ce6060fddee8f57",
+          "fallback": false
+        },
+        "ms": 6728
+      },
+      {
+        "name": "waitForDocumentReady",
+        "ok": true,
+        "extra": "6ce6060fddee8f57@8ef25f0bfe0985b6fc93c3631d9d1b564142b9d5873f69448751c6c7776019a3",
+        "ms": 6728
+      },
+      {
+        "name": "outline",
+        "ok": true,
+        "extra": {
+          "polyCreated": true,
+          "primitive": "[object Object]"
+        },
+        "ms": 8738
+      },
+      {
+        "name": "create:C2765186 TypeC",
+        "ok": true,
+        "extra": "[object Object]",
+        "ms": 9802
+      },
+      {
+        "name": "create:C115367 SW",
+        "ok": true,
+        "extra": "[object Object]",
+        "ms": 10835
+      },
+      {
+        "name": "create:C1525 0402C",
+        "ok": true,
+        "extra": "[object Object]",
+        "ms": 11673
+      },
+      {
+        "name": "save",
+        "ok": true,
+        "extra": true,
+        "ms": 12172
+      },
+      {
+        "name": "getAllComponents",
+        "ok": true,
+        "extra": 3,
+        "ms": 14174
+      },
+      {
+        "name": "get3DFile:obj",
+        "ok": true,
+        "extra": {
+          "kind": "blob",
+          "bytes": 157239,
+          "b64len": 209652
+        },
+        "ms": 15813
+      },
+      {
+        "name": "get3DFile:step",
+        "ok": true,
+        "extra": {
+          "kind": "blob",
+          "bytes": 4237476,
+          "b64len": 5649968
+        },
+        "ms": 17976
+      }
+    ],
+    "diag": {
+      "pcbsAfterPoll": [
+        {
+          "itemType": "PCB",
+          "uuid": "6ce6060fddee8f57",
+          "name": "PCB1",
+          "parentProjectUuid": "8ef25f0bfe0985b6fc93c3631d9d1b564142b9d5873f69448751c6c7776019a3",
+          "parentBoardName": "Board1"
+        }
+      ],
+      "edaPcbNamespaces": [
+        "dmt_Pcb",
+        "dmt_SourcePcb",
+        "pcb_3DPreview",
+        "pcb_Dfm",
+        "pcb_Document",
+        "pcb_Drc",
+        "pcb_Event",
+        "pcb_Layer",
+        "pcb_ManufactureData",
+        "pcb_MathPolygon",
+        "pcb_Net",
+        "pcb_Primitive",
+        "pcb_PrimitiveArc",
+        "pcb_PrimitiveAttribute",
+        "pcb_PrimitiveComponent",
+        "pcb_PrimitiveFill",
+        "pcb_PrimitiveDimension",
+        "pcb_PrimitiveImage",
+        "pcb_PrimitiveLine",
+        "pcb_PrimitiveObject",
+        "pcb_PrimitivePad",
+        "pcb_PrimitivePolyline",
+        "pcb_PrimitivePour",
+        "pcb_PrimitivePoured",
+        "pcb_PrimitiveRegion",
+        "pcb_PrimitiveString",
+        "pcb_PrimitiveVia",
+        "pcb_RayTracerEngine",
+        "pcb_SelectControl",
+        "pcb_SourcePrimitiveComponent"
+      ],
+      "polyFn": "object",
+      "compFn": "object"
+    },
+    "found3D": "pcb_ManufactureData",
+    "errs": []
+  },
+  "exports": {
+    "obj": {
+      "kind": "blob",
+      "declaredBytes": 157239,
+      "file": "<REPO_ROOT>\\probes\\out_a\\probe_obj.bin",
+      "bytes": 157239,
+      "container": "zip",
+      "unzipped": "<REPO_ROOT>\\probes\\out_a\\unzipped_obj",
+      "zipEntries": [
+        {
+          "name": "probe_obj.mtl",
+          "bytes": 826
+        },
+        {
+          "name": "probe_obj.obj",
+          "bytes": 483309
+        }
+      ],
+      "stats": {
+        "bytes": 483309,
+        "lines": 10557,
+        "vertices": 2236,
+        "faces": 4380,
+        "objects": [],
+        "objectCount": 0,
+        "groups": [],
+        "groupCount": 0,
+        "head": "# Designed by EasyEDA Pro\nmtllib probe_obj.mtl\nusemtl mtl1\nv 12.473094932097752 15.903112798001747 0.09791492036064486\nv 13.784153228145941 15.860038070509782 0.14255725002598063\nv 13.3800203810607 14"
+      }
+    },
+    "step": {
+      "kind": "blob",
+      "declaredBytes": 4237476,
+      "file": "<REPO_ROOT>\\probes\\out_a\\probe_step.bin",
+      "bytes": 4237476,
+      "container": "text",
+      "textFile": "<REPO_ROOT>\\probes\\out_a\\probe_step.step",
+      "stats": {
+        "bytes": 4237476,
+        "lines": 68955,
+        "MANIFOLD_SOLID_BREP": 31,
+        "PRODUCT(": 14,
+        "closedShell": 31,
+        "advancedFace": 1456,
+        "head": "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('Designed by EasyEDA Pro'),'2;1');\nFILE_NAME('Open CASCADE Shape Model','2026-12-08T19:33:35',('Author'),(\n    'Open CASCADE'),'Open CASCADE STEP processor 7.8','Open CASCADE 7.8'\n  ,'Unknown');\nFILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));\nEND"
+      }
+    }
+  },
+  "saved_js": true,
+  "close": {
+    "exitCode": 0,
+    "stdout": "\n{\"ok\":true,\"value\":{\"sessionId\":\"6f8e712f-816b-411a-bf2a-dd3d10b159f5\",\"status\":\"closed\",\"headless\":true},\"logs\":[],\"durationMs\":3}\n",
+    "stderr": ""
+  },
+  "epcb2_after": {
+    "path": "<USER_HOME>\\OneDrive\\Documents\\LCEDA-Pro\\projects\\shell2eprj_probe_test\\pcb\\PCB1.epcb2",
+    "bytes": 177528,
+    "lines": 676
+  },
+  "epcb2_delta": {
+    "bytes": 177216,
+    "lines": 674
+  },
+  "formatValidate": {
+    "exitCode": 0,
+    "stdout": "\n{\"ok\":true,\"value\":{\"ok\":false,\"input\":{\"kind\":\"file\",\"bytes\":177528,\"records\":676,\"bom\":false,\"crlf\":false,\"path\":\"<USER_HOME>/OneDrive/Documents/LCEDA-Pro/projects/shell2eprj_probe_test/pcb/PCB1.epcb2\"},\"docs\":[{\"index\":0,\"uuid\":\"85f4f4cfad576d0b\",\"docType\":\"SYMBOL\",\"records\":78,\"atoms\":77,\"deleted\":false,\"startLine\":1},{\"index\":1,\"uuid\":\"5a23de94e623aa1f\",\"docType\":\"SYMBOL\",\"records\":40,\"atoms\":39,\"deleted\":false,\"startLine\":79},{\"index\":2,\"uuid\":\"23106faf2123d71c\",\"docType\":\"SYMBOL\",\"records\":23,\"atoms\":22,\"deleted\":false,\"startLine\":119},{\"index\":3,\"uuid\":\"937749362792371c\",\"docType\":\"FOOTPRINT\",\"records\":156,\"atoms\":155,\"deleted\":false,\"startLine\":142},{\"index\":4,\"uuid\":\"fc11ac0348dfd218\",\"docType\":\"FOOTPRINT\",\"records\":62,\"atoms\":61,\"deleted\":false,\"startLine\":298},{\"index\":5,\"uuid\":\"025d86b8eb263d56\",\"docType\":\"FOOTPRINT\",\"records\":125,\"atoms\":124,\"deleted\":false,\"startLine\":360},{\"index\":6,\"uuid\":\"a3e83515247e7024\",\"docType\":\"DEVICE\",\"records\":2,\"atoms\":1,\"deleted\":false,\"startLine\":485},{\"index\":7,\"uuid\":\"be37b63614ccf24d\",\"docType\":\"DEVICE\",\"records\":2,\"atoms\":1,\"deleted\":false,\"startLine\":487},{\"index\":8,\"uuid\":\"b754ba3f0599a40f\",\"docType\":\"DEVICE\",\"records\":2,\"atoms\":1,\"deleted\":false,\"startLine\":489},{\"index\":9,\"uuid\":\"6ce6060fddee8f57\",\"docType\":\"PCB\",\"records\":186,\"atoms\":185,\"deleted\":false,\"startLine\":491}],\"summary\":{\"error\":5,\"warning\":0,\"info\":1,\"byCode\":{\"SCHEMA_REQUIRED\":5,\"REF_UNVERIFIABLE\":1}},\"problems\":[{\"severity\":\"error\",\"code\":\"SCHEMA_REQUIRED\",\"message\":\"缺少必填字段 \\\"preferenceConfig\\\"\",\"expected\":\"该字段必填（类型里没有 ? 或 | undefined）\",\"field\":\"preferenceConfig\",\"docIndex\":9,\"docUuid\":\"6ce6060fddee8f57\",\"docType\":\"PCB\",\"recordIndex\":623,\"fileLine\":624,\"offset\":163007,\"type\":\"PREFERENCE\",\"id\":\"PREFERENCE\"},{\"severity\":\"error\",\"code\":\"SCHEMA_REQUIRED\",\"message\":\"缺少必填字段 \\\"display\\\"\",\"expected\":\"该字段必填（类型里没有 ? 或 | undefined）\",\"field\":\"display\",\"docIndex\":9,\"docUuid\":\"6ce6060fddee8f57\",\"docType\":\"PCB\",\"recordIndex\":628,\"fileLine\":629,\"offset\":164978,\"type\":\"PRIMITIVE\",\"id\":\"[\\\"PRIMITIVE\\\",\\\"DRC\\\",0]\"},{\"severity\":\"error\",\"code\":\"SCHEMA_REQUIRED\",\"message\":\"缺少必填字段 \\\"display\\\"\",\"expected\":\"该字段必填（类型里没有 ? 或 | undefined）\",\"field\":\"display\",\"docIndex\":9,\"docUuid\":\"6ce6060fddee8f57\",\"docType\":\"PCB\",\"recordIndex\":629,\"fileLine\":630,\"offset\":165067,\"type\":\"PRIMITIVE\",\"id\":\"[\\\"PRIMITIVE\\\",\\\"PROHIBITEDREGION\\\",0]\"},{\"severity\":\"error\",\"code\":\"SCHEMA_REQUIRED\",\"message\":\"缺少必填字段 \\\"display\\\"\",\"expected\":\"该字段必填（类型里没有 ? 或 | undefined）\",\"field\":\"display\",\"docIndex\":9,\"docUuid\":\"6ce6060fddee8f57\",\"docType\":\"PCB\",\"recordIndex\":630,\"fileLine\":631,\"offset\":165169,\"type\":\"PRIMITIVE\",\"id\":\"[\\\"PRIMITIVE\\\",\\\"BOARDSHAPE\\\",0]\"},{\"severity\":\"error\",\"code\":\"SCHEMA_REQUIRED\",\"message\":\"缺少必填字段 \\\"display\\\"\",\"expected\":\"该字段必填（类型里没有 ? 或 | undefined）\",\"field\":\"display\",\"docIndex\":9,\"docUuid\":\"6ce6060fddee8f57\",\"docType\":\"PCB\",\"recordIndex\":631,\"fileLine\":632,\"offset\":165265,\"type\":\"PRIMITIVE\",\"id\":\"[\\\"PRIMITIVE\\\",\\\"PARTITION\\\",0]\"},{\"severity\":\"info\",\"code\":\"REF_UNVERIFIABLE\",\"message\":\"META.board=\\\"5f53f45834f65ec1\\\" 指向工程内另一份文档；本文件不含该文档，无法校验\",\"field\":\"board\",\"value\":\"5f53f45834f65ec1\",\"docIndex\":9,\"docUuid\":\"6ce6060fddee8f57\",\"docType\":\"PCB\",\"recordIndex\":491,\"fileLine\":492,\"offset\":134734,\"type\":\"META\",\"id\":\"META\"}]},\"logs\":[],\"durationMs\":128}\n",
+    "stderr": ""
+  },
+  "userSessionAlive": true,
+  "sessions_tail": "\n{\"ok\":true,\"value\":[{\"sessionId\":\"<JLCEDA_USER_SID>\",\"renderId\":2,\"status\":\"alive\",\"headless\":false,\"origin\":\"user\",\"path\":null,\"title\":\"嘉立创EDA AI驱动硬件开发工具生态热身赛 | 嘉立创EDA(专业版) - V4.1.126\"},{\"sessionId\":\"73893b46-7ccb-4da6-b852-e8fa9591558c\",\"renderId\":3,\"status\":\"closed\",\"headless\":true,\"origin\":\"cli\",\"path\":null,\"title\":null},{\"sessionId\":\"302193ce-c330-42dd-a908-3a497ae91e96\",\"renderId\":4,\"status\":\"closed\",\"headless\":true,\"origin\":\"cli\",\"path\":\"<USER_HOME>/OneDrive/Documents/LCEDA-Pro/projects/shell2eprj_probe_test/shell2eprj_probe_test.eprj3\",\"title\":null},{\"sessionId\":\"6f8e712f-816b-411a-bf2a-dd3d10b159f5\",\"renderId\":5,\"status\":\"closed\",\"headless\":true,\"origin\":\"cli\",\"path\":\"<USER_HOME>/OneDrive/Documents/LCEDA-Pro/projects/shell2eprj_probe_test/shell2eprj_probe_test.eprj3\",\"title\":null}],\"logs\":[],\"durationMs\":0}\n",
+  "finishedAt": "2026-12-08T19:33:39"
+}

@@ -1,0 +1,29 @@
+# References, delegation scratch, and heavy binary build outputs
+refs/
+delegations/
+probes/fixtures_archive/
+probes/out_a/*.step
+probes/out_a/*.obj
+probes/out_a/*.bin
+probes/out_a/invoke_raw.json
+probes/out_a/unzipped_obj/
+probes/out_bc/*.step
+probes/out_bc/*.stl
+probes/out_bc/unzip_*/
+
+# Generated case workspaces and heavy CAD binaries (keep fixtures, scripts, and JSON/MD reports)
+tests/_tmp_*/
+tests/_out_*/
+tests/cases/*/outputs/
+tests/cases/*/work_*/
+tests/cases/*/out_*/
+tests/cases/*/*.step
+tests/cases/*/*.stl
+
+# Python caches & packaging
+__pycache__/
+*.pyc
+*.egg-info/
+dist/
+build/
+.venv/

@@ -1,0 +1,2 @@
+
+{"ok":true,"value":{"query":"Shell","total":1,"matches":[{"name":"PCB_ManufactureData","comment":"PCB & 封装 / 生产资料类","visibility":"public","matchedMethods":["get3DShellFile","place3DShellOrder","get3DShellOrderUrl"]}]},"logs":[],"durationMs":165}

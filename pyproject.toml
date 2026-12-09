@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shell2eprj"
+version = "0.1.0"
+description = "面向嘉立创 .eprj3 与 SolidWorks/STEP 的板壳双向编译与三维防废板核验引擎"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [
+  { name = "Li Haosheng" }
+]
+dependencies = [
+  "build123d>=0.8.0",
+]
+
+[project.scripts]
+shell2eprj = "shell2eprj.cli:main"
+shell2eprj-mcp = "shell2eprj.mcp_server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
