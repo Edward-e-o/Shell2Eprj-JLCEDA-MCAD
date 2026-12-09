@@ -1,0 +1,572 @@
+"""读写嘉立创 EDA 专业版工程（.eprj3）与 PCB 文档（.epcb2）。
+
+.epcb2 每行形如  <header json>||<body json>|  ，行尾是 "|"，文件以 "|\n" 结束。
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import uuid
+from pathlib import Path
+
+MIL_TO_MM = 0.0254
+MM_TO_MIL = 1.0 / 0.0254
+
+BOARD_OUTLINE_LAYER = 11
+DOCHEAD = "DOCHEAD"
+
+
+def mm_to_mil(v: float, ndigits: int = 4) -> float:
+    return round(float(v) * MM_TO_MIL, ndigits)
+
+
+def mil_to_mm(v: float, ndigits: int = 4) -> float:
+    return round(float(v) * MIL_TO_MM, ndigits)
+
+
+def clone_eprj3_project(
+    src_dir: Path, dst_dir: Path, new_name: str | None = None
+) -> tuple[Path, Path]:
+    """复制一个 .eprj3 工程目录，改名并同步 JSON 里的 name 字段。"""
+    src_dir, dst_dir = Path(src_dir), Path(dst_dir)
+    if dst_dir.exists():
+        shutil.rmtree(dst_dir)
+    shutil.copytree(src_dir, dst_dir)
+
+    name = new_name or dst_dir.name
+    eprj3_files = sorted(dst_dir.glob("*.eprj3"))
+    if not eprj3_files:
+        raise FileNotFoundError(f"没有在 {dst_dir} 找到 .eprj3 文件")
+
+    old = eprj3_files[0]
+    eprj3_path = dst_dir / f"{name}.eprj3"
+    if old.name != eprj3_path.name:
+        if eprj3_path.exists():
+            eprj3_path.unlink()
+        old.rename(eprj3_path)
+
+    data = json.loads(eprj3_path.read_text(encoding="utf-8-sig"))
+    data["name"] = name
+    eprj3_path.write_text(
+        json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n"
+    )
+
+    pcbs = sorted(dst_dir.rglob("PCB1.epcb2")) or sorted(dst_dir.rglob("*.epcb2"))
+    if not pcbs:
+        raise FileNotFoundError(f"没有在 {dst_dir} 找到 .epcb2 文件")
+    return eprj3_path, pcbs[0]
+
+
+class EpcbDocument:
+    """一个 .epcb2 文档：按行保存 (header, body) 或原样行。"""
+
+    def __init__(self) -> None:
+        # 每项为 ("rec", header, body) 或 ("raw", text)
+        self.records: list[tuple] = []
+        self.pcb_start_idx = 0
+        self.max_ticket = 0
+        self.path: Path | None = None
+
+    # ---------- 基础 ----------
+    @classmethod
+    def load(cls, epcb_path: Path) -> "EpcbDocument":
+        doc = cls()
+        doc.path = Path(epcb_path)
+        text = doc.path.read_text(encoding="utf-8-sig")
+        for line in text.splitlines():
+            if not line.strip():
+                continue
+            if "||" in line:
+                left, right = line.split("||", 1)
+                header = json.loads(left)
+                body = json.loads(right.rstrip("|"))
+                doc.records.append(("rec", header, body))
+                if header.get("type") == DOCHEAD and body.get("docType") == "PCB":
+                    doc.pcb_start_idx = len(doc.records) - 1
+                ticket = header.get("ticket")
+                if isinstance(ticket, int) and ticket > doc.max_ticket:
+                    doc.max_ticket = ticket
+            else:
+                doc.records.append(("raw", line))
+        return doc
+
+    def _recs(self, start: int = 0):
+        for i in range(start, len(self.records)):
+            item = self.records[i]
+            if item[0] == "rec":
+                yield i, item[1], item[2]
+
+    def _drop(self, keep: callable) -> None:
+        self.records = [it for i, it in enumerate(self.records) if keep(i, it)]
+
+    def _add(self, rtype: str, body: dict, ident: str | None = None) -> dict:
+        header = {"type": rtype, "ticket": self.next_ticket()}
+        header["id"] = ident if ident is not None else self.new_id()
+        self.records.append(("rec", header, body))
+        return header
+
+    def next_ticket(self) -> int:
+        self.max_ticket += 1
+        return self.max_ticket
+
+    def new_id(self) -> str:
+        return uuid.uuid4().hex[:16]
+
+    # ---------- 保存 ----------
+    def save(self, out_path: Path | None = None) -> Path:
+        out = Path(out_path) if out_path else self.path
+        if out is None:
+            raise ValueError("没有指定输出路径")
+        lines = []
+        for item in self.records:
+            if item[0] == "raw":
+                lines.append(item[1])
+            else:
+                h, b = item[1], item[2]
+                hs = json.dumps(h, ensure_ascii=False, separators=(",", ":"))
+                bs = json.dumps(b, ensure_ascii=False, separators=(",", ":"))
+                lines.append(f"{hs}||{bs}|")
+        out.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+        return out
+
+    # ---------- 板框 ----------
+    def get_board_outline_mm(self) -> list[tuple[float, float]]:
+        for _i, h, b in self._recs(self.pcb_start_idx):
+            if h.get("type") == "POLY" and b.get("layerId") == BOARD_OUTLINE_LAYER:
+                return self._path_to_points_mm(b.get("path") or [])
+        return []
+
+    @staticmethod
+    def _path_to_points_mm(path: list) -> list[tuple[float, float]]:
+        pts: list[tuple[float, float]] = []
+        i = 0
+        while i < len(path):
+            tok = path[i]
+            if isinstance(tok, str):
+                i += 1
+                continue
+            if i + 1 < len(path) and isinstance(tok, (int, float)) and isinstance(path[i + 1], (int, float)):
+                pts.append((mil_to_mm(tok), mil_to_mm(path[i + 1])))
+                i += 2
+            else:
+                i += 1
+        return pts
+
+    @staticmethod
+    def _points_to_path_mil(points_mm: list[tuple[float, float]]) -> list:
+        if not points_mm:
+            return []
+        path: list = [mm_to_mil(points_mm[0][0]), mm_to_mil(points_mm[0][1])]
+        if len(points_mm) > 1:
+            path.append("L")
+            for x, y in points_mm[1:]:
+                path.extend([mm_to_mil(x), mm_to_mil(y)])
+        return path
+
+    def set_board_outline_mm(
+        self,
+        points_mm: list[tuple[float, float]],
+        width_mil: float = 10.0,
+        locked: bool = True,
+    ) -> str:
+        pts = [(float(x), float(y)) for x, y in points_mm]
+        if len(pts) >= 2:
+            (x0, y0), (x1, y1) = pts[0], pts[-1]
+            if ((x1 - x0) ** 2 + (y1 - y0) ** 2) ** 0.5 > 1e-4:
+                pts.append((x0, y0))
+        start = self.pcb_start_idx
+        self.records = [
+            it
+            for i, it in enumerate(self.records)
+            if not (
+                i > start
+                and it[0] == "rec"
+                and it[1].get("type") == "POLY"
+                and it[2].get("layerId") == BOARD_OUTLINE_LAYER
+            )
+        ]
+        body = {
+            "partitionId": "",
+            "groupId": 0,
+            "netName": "",
+            "layerId": BOARD_OUTLINE_LAYER,
+            "width": width_mil,
+            "path": self._points_to_path_mil(pts),
+            "locked": locked,
+            "zIndex": -1,
+            "specialColor": None,
+            "polyType": "NORMAL",
+        }
+        header = self._add("POLY", body)
+        return header["id"]
+
+    # ---------- 缺口 ----------
+    def _demote_conflicting_footprint_outlines(self) -> int:
+        """Move footprint-scoped layer 11 (BoardOutline) helper lines to layer 12 (Document)
+        once the main PCB board outline explicitly cuts the edge notch, preventing duplicate
+        BoardOutline double-cut slivers in Gerber/3D export.
+        """
+        in_footprint = False
+        moved = 0
+        for i in range(self.pcb_start_idx):
+            item = self.records[i]
+            if item[0] != "rec":
+                continue
+            h, b = item[1], item[2]
+            if h.get("type") == DOCHEAD:
+                in_footprint = b.get("docType") == "FOOTPRINT"
+                continue
+            if in_footprint and h.get("type") == "POLY" and b.get("layerId") == BOARD_OUTLINE_LAYER:
+                b["layerId"] = 12  # Document layer: preserve visual reference without double-cutting PCB
+                moved += 1
+        return moved
+
+    def cut_edge_notch_mm(
+        self,
+        edge: str,
+        center_mm: float,
+        span_mm: float,
+        depth_mm: float,
+        clearance_mm: float = 0.25,
+        demote_footprint_outline: bool = True,
+    ) -> list[tuple[float, float]]:
+        outline = self.get_board_outline_mm()
+        if not outline:
+            raise ValueError("当前文档没有板框，无法切缺口")
+        xs = [p[0] for p in outline]
+        ys = [p[1] for p in outline]
+        x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+        c = float(center_mm)
+        hs = span_mm / 2.0 + clearance_mm
+        dp = depth_mm + clearance_mm
+
+        if edge == "left":
+            pts = [
+                (x0, y0), (x1, y0), (x1, y1), (x0, y1),
+                (x0, c + hs), (x0 + dp, c + hs), (x0 + dp, c - hs), (x0, c - hs),
+            ]
+        elif edge == "right":
+            pts = [
+                (x0, y0), (x1, y0),
+                (x1, c - hs), (x1 - dp, c - hs), (x1 - dp, c + hs), (x1, c + hs),
+                (x1, y1), (x0, y1),
+            ]
+        elif edge == "bottom":
+            pts = [
+                (x0, y0), (c - hs, y0), (c - hs, y0 + dp), (c + hs, y0 + dp), (c + hs, y0),
+                (x1, y0), (x1, y1), (x0, y1),
+            ]
+        elif edge == "top":
+            pts = [
+                (x0, y0), (x1, y0), (x1, y1),
+                (c + hs, y1), (c + hs, y1 - dp), (c - hs, y1 - dp), (c - hs, y1),
+                (x0, y1),
+            ]
+        else:
+            raise ValueError(f"不支持的边：{edge}")
+
+        pts.append(pts[0])
+        self.set_board_outline_mm(pts)
+        if demote_footprint_outline:
+            self._demote_conflicting_footprint_outlines()
+        return pts
+
+    # ---------- 器件 ----------
+    def list_components(self) -> list[dict]:
+        attrs: dict[str, str] = {}
+        comps: list[tuple[dict, dict]] = []
+        for _i, h, b in self._recs(self.pcb_start_idx):
+            t = h.get("type")
+            if t == "COMPONENT":
+                comps.append((h, b))
+            elif t == "ATTR" and b.get("key") == "Designator":
+                pid = b.get("parentId")
+                if pid is not None:
+                    attrs[str(pid)] = b.get("value")
+
+        out = []
+        for h, b in comps:
+            cid = h.get("id")
+            out.append(
+                {
+                    "id": cid,
+                    "designator": attrs.get(str(cid)),
+                    "layer_id": b.get("layerId"),
+                    "x_mil": b.get("x"),
+                    "y_mil": b.get("y"),
+                    "x_mm": mil_to_mm(b.get("x", 0.0)),
+                    "y_mm": mil_to_mm(b.get("y", 0.0)),
+                    "angle": b.get("angle", 0),
+                    "locked": b.get("locked", False),
+                }
+            )
+        return out
+
+    def move_component_mm(
+        self,
+        designator: str,
+        new_x_mm: float,
+        new_y_mm: float,
+        lock_after: bool = False,
+    ) -> bool:
+        target = None
+        for _i, h, b in self._recs(self.pcb_start_idx):
+            if h.get("type") == "COMPONENT":
+                cid = h.get("id")
+                for _j, hh, bb in self._recs(self.pcb_start_idx):
+                    if (
+                        hh.get("type") == "ATTR"
+                        and bb.get("key") == "Designator"
+                        and str(bb.get("parentId")) == str(cid)
+                        and bb.get("value") == designator
+                    ):
+                        target = (h, b)
+                        break
+            if target:
+                break
+        if target is None:
+            return False
+
+        h, b = target
+        cid = h.get("id")
+        dx = mm_to_mil(new_x_mm) - float(b.get("x", 0.0))
+        dy = mm_to_mil(new_y_mm) - float(b.get("y", 0.0))
+        b["x"] = mm_to_mil(new_x_mm)
+        b["y"] = mm_to_mil(new_y_mm)
+        if lock_after:
+            b["locked"] = True
+
+        for _i, hh, bb in self._recs(self.pcb_start_idx):
+            if hh.get("type") != "ATTR" or str(bb.get("parentId")) != str(cid):
+                continue
+            if bb.get("x") is None or bb.get("y") is None:
+                continue
+            bb["x"] = float(bb["x"]) + dx
+            bb["y"] = float(bb["y"]) + dy
+        return True
+
+    # ---------- 规则区 / 禁止区 ----------
+    @staticmethod
+    def _compact_json(obj) -> str:
+        return json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+
+    def _drop_rule_and_region(self, region_name: str, rname: str) -> None:
+        reg_ids: set[str] = set()
+        rule_id_compact = self._compact_json(["RULE", "HEIGHT", rname])
+        rule_id_spaced = json.dumps(["RULE", "HEIGHT", rname], ensure_ascii=False)
+        for i, h, b in self._recs(self.pcb_start_idx):
+            if h.get("type") == "REGION" and b.get("name") == region_name:
+                reg_ids.add(str(h.get("id")))
+        keep: list[tuple] = []
+        for i, it in enumerate(self.records):
+            if i > self.pcb_start_idx and it[0] == "rec":
+                h, b = it[1], it[2]
+                t = h.get("type")
+                if t == "REGION" and str(h.get("id")) in reg_ids:
+                    continue
+                if t == "RULE" and h.get("id") in (rule_id_compact, rule_id_spaced):
+                    continue
+                if t == "RULE_SELECTOR":
+                    rid = str(h.get("id") or "")
+                    if any(r in rid for r in reg_ids):
+                        continue
+            keep.append(it)
+        self.records = keep
+
+    def _ensure_default_height_rule(self, default_max_height_mm: float = 50.0) -> None:
+        """Ensure a board-wide DEFAULT HEIGHT rule exists so regional rules only restrict their region."""
+        has_default = False
+        for _i, h, b in self._recs(self.pcb_start_idx):
+            if (
+                h.get("type") == "RULE"
+                and '"HEIGHT"' in str(h.get("id") or "")
+                and b.get("ruleState") == "DEFAULT"
+            ):
+                has_default = True
+                break
+        if not has_default:
+            self._add(
+                "RULE",
+                {
+                    "ruleState": "DEFAULT",
+                    "ruleContext": {"unit": "mm", "maxHeight": mm_to_mil(default_max_height_mm)},
+                },
+                self._compact_json(["RULE", "HEIGHT", "Default"]),
+            )
+
+    def add_height_constraint_region_mm(
+        self,
+        name: str,
+        x_mm: float,
+        y_mm: float,
+        w_mm: float,
+        h_mm: float,
+        max_height_mm: float,
+        rule_name: str | None = None,
+    ) -> dict:
+        rname = rule_name or f"H_{name}"
+        self._drop_rule_and_region(name, rname)
+        self._ensure_default_height_rule()
+        reg_id = self.new_id()
+
+        self._add(
+            "RULE",
+            {"ruleState": "NORMAL",
+             "ruleContext": {"unit": "mm", "maxHeight": mm_to_mil(max_height_mm)}},
+            self._compact_json(["RULE", "HEIGHT", rname]),
+        )
+        x0m, y0m = mm_to_mil(x_mm), mm_to_mil(y_mm)
+        x1m, y1m = mm_to_mil(x_mm + w_mm), mm_to_mil(y_mm + h_mm)
+        rect_poly = [x0m, y0m, "L", x1m, y0m, x1m, y1m, x0m, y1m, x0m, y0m]
+
+        self._add(
+            "REGION",
+            {
+                "partitionId": "",
+                "groupId": 0,
+                "layerId": 1,
+                "width": 0.2,
+                "prohibitType": [],
+                "path": [rect_poly],
+                "locked": False,
+                "name": name,
+                "regionType": "CONSTRAINT",
+            },
+            reg_id,
+        )
+        self._add(
+            "RULE_SELECTOR",
+            {"ruleOrder": 2,
+             "ruleKeyValue": {"HEIGHT": rname},
+             "copperValue": {},
+             "innerPlaneValue": {},
+             "parent": None},
+            self._compact_json(["RULE_SELECTOR", ["REGION", reg_id]]),
+        )
+        return {"rule": rname, "region_id": reg_id}
+
+    def add_prohibit_region_mm(
+        self,
+        name: str,
+        x_mm: float,
+        y_mm: float,
+        w_mm: float,
+        h_mm: float,
+        prohibit_types: list[str] | None = None,
+    ) -> str:
+        reg_id = self.new_id()
+        x0m, y0m = mm_to_mil(x_mm), mm_to_mil(y_mm)
+        x1m, y1m = mm_to_mil(x_mm + w_mm), mm_to_mil(y_mm + h_mm)
+        rect_poly = [x0m, y0m, "L", x1m, y0m, x1m, y1m, x0m, y1m, x0m, y0m]
+        self._add(
+            "REGION",
+            {
+                "partitionId": "",
+                "groupId": 0,
+                "layerId": 1,
+                "width": 0.2,
+                "prohibitType": list(prohibit_types or []),
+                "path": [rect_poly],
+                "locked": False,
+                "name": name,
+                "regionType": "PROHIBIT",
+            },
+            reg_id,
+        )
+        return reg_id
+
+    # ---------- 原生外壳 ----------
+    def upsert_native_shell_mm(
+        self,
+        outline_pts_mm: list[tuple[float, float]],
+        shell_height_mm: float = 18.0,
+        bottom_height_mm: float = 5.0,
+        thickness_mm: float = 2.0,
+        pcb_thickness_mm: float = 1.6,
+        clearance_mm: float = 1.0,
+        bosses_mm: list[dict] | None = None,
+        side_slots_mm: list[dict] | None = None,
+    ) -> dict:
+        start = self.pcb_start_idx
+        self.records = [
+            it
+            for i, it in enumerate(self.records)
+            if not (
+                i > start
+                and it[0] == "rec"
+                and it[1].get("type") in ("SHELL", "BOSS", "SHELL_ENTITY")
+            )
+        ]
+
+        pts = [(float(x), float(y)) for x, y in outline_pts_mm]
+        if len(pts) >= 2 and pts[0] != pts[-1]:
+            pts.append(pts[0])
+        flat = self._points_to_path_mil(pts)
+
+        shell_id = self._add(
+            "SHELL",
+            {
+                "partitionId": "",
+                "groupId": 0,
+                "shellType": "T&B",
+                "shellHeight": mm_to_mil(shell_height_mm),
+                "pcbHeight": mm_to_mil(pcb_thickness_mm),
+                "strokeWidth": 10,
+                "path": [flat],
+                "locked": False,
+                "zIndex": -1,
+                "thickness": mm_to_mil(thickness_mm),
+                "direction": "Y_AXIS_POSITIVE",
+                "bottomHeight": mm_to_mil(bottom_height_mm),
+                "topInnerHeight": mm_to_mil(clearance_mm),
+                "bottomInnerHeight": mm_to_mil(clearance_mm),
+            },
+        )["id"]
+
+        boss_ids = []
+        for b in bosses_mm or []:
+            boss_ids.append(
+                self._add(
+                    "BOSS",
+                    {
+                        "partitionId": "",
+                        "groupId": 0,
+                        "layerId": b.get("layer_id", 55),
+                        "centerX": mm_to_mil(b["x_mm"]),
+                        "centerY": mm_to_mil(b["y_mm"]),
+                        "specification": b.get("spec", "M3"),
+                        "depth": mm_to_mil(b.get("depth_mm", 4.5)),
+                        "thickness": mm_to_mil(b.get("thickness_mm", 1.5)),
+                        "holeDiameter": mm_to_mil(b.get("hole_d_mm", 3.0)),
+                        "counterBore": {"height": 80, "diameter": 220},
+                        "stiffener": None,
+                        "locked": False,
+                        "zIndex": -1,
+                    },
+                )["id"]
+            )
+
+        slot_ids = []
+        for s in side_slots_mm or []:
+            slot_ids.append(
+                self._add(
+                    "SHELL_ENTITY",
+                    {
+                        "partitionId": "",
+                        "groupId": 0,
+                        "layerId": s.get("layer_id", 54),
+                        "depth": mm_to_mil(s.get("depth_mm", 3.0)),
+                        "strokeWidth": 10,
+                        "path": [["R", mm_to_mil(s["x_mm"]), mm_to_mil(s["y_mm"]),
+                                  mm_to_mil(s["w_mm"]), mm_to_mil(s["h_mm"]), 0, 0]],
+                        "locked": False,
+                        "type": "SLOT",
+                        "slotOptions": [],
+                        "refs": [],
+                        "zIndex": -1,
+                    },
+                )["id"]
+            )
+
+        return {"shell_id": shell_id, "boss_ids": boss_ids, "slot_ids": slot_ids}
