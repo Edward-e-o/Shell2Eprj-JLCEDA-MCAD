@@ -1,0 +1,143 @@
+"""shell2eprj 命令行入口。
+
+子命令：
+    audit-3d         3D 审计（本地静态 + 客户端证据分级）
+    import-shell     把外壳 STEP 的 PCB 约束写回 .epcb2
+    build-enclosure  双档外壳（嘉立创原生 + 工业增强）并闭环复验
+    resolve-conflict ECO 冲突消解（改壳 / 挪件）
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from .workflow import (
+    DEFAULT_EXE,
+    audit_3d_project,
+    build_dual_enclosure,
+    import_shell_to_eprj3,
+    resolve_eco_conflict,
+    write_report_pair,
+)
+
+
+def _pretty(payload: dict) -> str:
+    return json.dumps(payload, ensure_ascii=False, indent=2, default=str)
+
+
+def _emit(report: dict, out_report: Path | None) -> int:
+    if out_report is not None:
+        out_report = Path(out_report)
+        if out_report.suffix.lower() != ".json":
+            out_report = out_report.with_suffix(".json")
+        paths = write_report_pair(report, out_report)
+        report = dict(report)
+        report["reports_written"] = paths
+    print(_pretty(report))
+    print(f"\n【结论】{report.get('summary', '见上方 JSON')}", file=sys.stderr)
+    return 0
+
+
+def _add_common(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--out-report", type=Path, default=None,
+                        help="同时写出 .json 与 .md 双报告（给 .json 路径即可）")
+    parser.add_argument("--exe", type=Path, default=DEFAULT_EXE,
+                        help=f"lceda-pro 可执行文件路径（默认 {DEFAULT_EXE}）")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="shell2eprj",
+        description="嘉立创 EDA 3D 工程审计 / 外壳约束回写 / 双档外壳生成 / ECO 冲突消解",
+    )
+    subs = parser.add_subparsers(dest="command", required=True)
+
+    audit = subs.add_parser("audit-3d", help="审计板 3D 工程（导出 STEP、跑 DRC、查干涉）")
+    audit.add_argument("--eprj3", type=Path, required=True, help=".eprj3 工程文件")
+    audit.add_argument("--shell-step", type=Path, default=None, help="已有外壳 STEP（可选）")
+    audit.add_argument("--board-step", type=Path, default=None, help="已有整板 STEP（可选，省一次导出）")
+    audit.add_argument("--work-dir", type=Path, default=None, help="中间文件目录")
+    audit.add_argument("--no-drc", action="store_true", help="跳过客户端原生 DRC")
+    _add_common(audit)
+
+    imp = subs.add_parser("import-shell", help="把外壳 STEP 的板框与高度约束写回 .epcb2")
+    imp.add_argument("--shell-step", type=Path, required=True, help="外壳 STEP 文件")
+    imp.add_argument("--eprj3", type=Path, required=True, help=".eprj3 工程文件")
+    imp.add_argument("--wall-clearance", type=float, default=0.3, help="外壳壁到板边余量（mm）")
+    imp.add_argument("--no-drc", action="store_true", help="不跑客户端原生 DRC")
+    _add_common(imp)
+
+    build = subs.add_parser("build-enclosure", help="生成嘉立创原生 + 工业增强双档外壳")
+    build.add_argument("--eprj3", type=Path, required=True, help=".eprj3 工程文件")
+    build.add_argument("--out-dir", type=Path, required=True, help="输出目录")
+    build.add_argument("--no-auto-notch", action="store_true", help="关闭沉板接口自动挖槽")
+    build.add_argument("--no-snap-fit", action="store_true", help="工业档关闭卡扣")
+    build.add_argument("--no-hex-vents", action="store_true", help="工业档关闭六角散热孔")
+    build.add_argument("--wall-thickness", type=float, default=2.0, help="壁厚（mm）")
+    build.add_argument("--bottom-clearance", type=float, default=3.0, help="板底净空（mm）")
+    _add_common(build)
+
+    eco = subs.add_parser("resolve-conflict", help="外壳压缩后器件撞壳的 ECO 消解")
+    eco.add_argument("--eprj3", type=Path, required=True, help=".eprj3 工程文件")
+    eco.add_argument("--out-dir", type=Path, required=True, help="输出目录")
+    eco.add_argument("--target-max-top-mm", type=float, required=True,
+                     help="压缩后允许的板面以上最大净高（mm，如 6.0）")
+    eco.add_argument("--strategy", choices=("modify-shell", "move-component"),
+                     default="modify-shell", help="消解策略：改壳开窗 / 挪器件")
+    eco.add_argument("--shell-step", type=Path, default=None,
+                     help="外部阶梯外壳 STEP（可选；提供时按该外壳判定碰撞）")
+    _add_common(eco)
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    out_report = Path(args.out_report) if args.out_report else None
+    exe_path = Path(args.exe)
+
+    if args.command == "audit-3d":
+        report = audit_3d_project(
+            eprj3_path=args.eprj3,
+            shell_step_path=args.shell_step,
+            work_dir=args.work_dir,
+            board_step_path=args.board_step,
+            run_client_drc=not args.no_drc,
+            exe_path=exe_path,
+        )
+    elif args.command == "import-shell":
+        report = import_shell_to_eprj3(
+            shell_step_path=args.shell_step,
+            eprj3_path=args.eprj3,
+            wall_clearance_mm=args.wall_clearance,
+            run_client_drc=not args.no_drc,
+            exe_path=exe_path,
+        )
+    elif args.command == "build-enclosure":
+        report = build_dual_enclosure(
+            eprj3_path=args.eprj3,
+            out_dir=args.out_dir,
+            auto_notch_sunken=not args.no_auto_notch,
+            enable_snap_fit=not args.no_snap_fit,
+            enable_hex_vents=not args.no_hex_vents,
+            wall_thickness_mm=args.wall_thickness,
+            bottom_clearance_mm=args.bottom_clearance,
+            exe_path=exe_path,
+        )
+    else:  # resolve-conflict
+        report = resolve_eco_conflict(
+            eprj3_path=args.eprj3,
+            out_dir=args.out_dir,
+            target_max_top_mm=args.target_max_top_mm,
+            strategy=args.strategy,
+            shell_step_path=args.shell_step,
+            exe_path=exe_path,
+        )
+    return _emit(report, out_report)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

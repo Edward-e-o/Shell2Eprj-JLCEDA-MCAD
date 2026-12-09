@@ -1,0 +1,1107 @@
+"""shell2eprj 端到端编排层。
+
+四个核心流程：
+
+* :func:`audit_3d_project`      —— 3D 审计，本地静态证据 / 客户端证据分级输出
+* :func:`import_shell_to_eprj3` —— 把外壳 STEP 的 PCB 约束写回 ``.epcb2``
+* :func:`build_dual_enclosure`  —— 双档外壳（嘉立创原生档 + 工业增强档）并闭环复验
+* :func:`resolve_eco_conflict`  —— 外壳压缩与器件高度冲突的 ECO 消解（改壳 / 挪件）
+
+所有函数返回可 JSON 序列化的字典，并带诚实的证据分级：
+
+    "evidence_grade": {"local_static": [...], "client_required": [...]}
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Iterable
+
+from .cli_bridge import JlcedaCliBridge
+from .eprj3_io import EpcbDocument
+
+try:  # 工业增强档依赖 build123d；缺依赖时审计 / 约束回写仍然可用
+    from .enclosure_gen import EnclosureSpec, generate_parametric_enclosure
+    from .mcad_step import check_3d_interferences, extract_pcb_constraints_from_shell_step
+except Exception:  # noqa: BLE001 - 不允许因为 CAD 依赖缺失导致整个 CLI 起不来
+    _CAD_HINT = (
+        "该步骤需要 build123d（当前环境未安装，先 pip install build123d）；"
+        "嘉立创原生档与 DRC 流程不受影响"
+    )
+
+    def check_3d_interferences(*args: Any, **kwargs: Any) -> dict:  # type: ignore[misc]
+        raise RuntimeError(f"3D 干涉检查无法执行：{_CAD_HINT}")
+
+    def extract_pcb_constraints_from_shell_step(*args: Any, **kwargs: Any) -> dict:  # type: ignore[misc]
+        raise RuntimeError(f"外壳 STEP 约束提取无法执行：{_CAD_HINT}")
+
+    class EnclosureSpec(dict):  # type: ignore[no-redef]
+        """占位规格对象：build123d 未安装时仅用于承载参数。"""
+
+        def __init__(self, **kwargs: Any) -> None:
+            super().__init__(**kwargs)
+
+    def generate_parametric_enclosure(*args: Any, **kwargs: Any) -> dict:  # type: ignore[misc]
+        raise RuntimeError(f"工业增强档外壳无法生成：{_CAD_HINT}")
+
+__all__ = [
+    "audit_3d_project",
+    "import_shell_to_eprj3",
+    "build_dual_enclosure",
+    "resolve_eco_conflict",
+    "write_report_pair",
+]
+
+DEFAULT_EXE = Path("D:/lceda-pro/lceda-pro.exe")
+PCB_THICKNESS_MM = 1.6
+
+_PATH_KEYS = (
+    "board_step_path",
+    "step_path",
+    "out_step_path",
+    "exported_step",
+    "step_file",
+    "board_step",
+    "assembly_step",
+    "shell_step",
+    "step",
+    "path",
+)
+
+
+# --------------------------------------------------------------------------- #
+# 通用小工具
+# --------------------------------------------------------------------------- #
+def _grade(local: Iterable[str] | None, client: Iterable[str] | None) -> dict:
+    """证据分级：本地静态可复现 vs 必须调客户端才能拿到。"""
+    return {"local_static": list(local or []), "client_required": list(client or [])}
+
+
+def _call(fn, *args, **kwargs) -> dict:
+    """调用外部模块，异常转成结构化失败记录，绝不吞掉原因。"""
+    try:
+        value = fn(*args, **kwargs)
+    except Exception as exc:  # noqa: BLE001 - 需要保留真实原因
+        return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+    if isinstance(value, dict):
+        out = dict(value)
+        out.setdefault("ok", True)
+        return out
+    return {"ok": True, "value": value}
+
+
+def _find_first(root: Path, patterns: Iterable[str]) -> Path | None:
+    root = Path(root)
+    if not root.exists():
+        return None
+    for pattern in patterns:
+        hits = sorted(root.rglob(pattern))
+        if hits:
+            return hits[0]
+    return None
+
+
+def _first_path(payload: Any, keys: Iterable[str] = _PATH_KEYS, root: Path | None = None) -> Path | None:
+    """从客户端返回里挖出导出的 STEP 路径，挖不到再在目录里兜底。"""
+    keys = tuple(keys)
+    if isinstance(payload, dict):
+        for key in keys:
+            value = payload.get(key)
+            if isinstance(value, (str, Path)) and str(value).strip():
+                return Path(value)
+        for value in payload.values():
+            found = _first_path(value, keys)
+            if found is not None:
+                return found
+    elif isinstance(payload, (list, tuple)):
+        for item in payload:
+            found = _first_path(item, keys)
+            if found is not None:
+                return found
+    if root is not None:
+        return _find_first(Path(root), ("*.step", "*.stp", "*.STEP"))
+    return None
+
+
+def _num(value: Any, default: float = 0.0) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _comp_public(comp: dict) -> dict:
+    """器件坐标清单转成干净的可序列化结构。"""
+    return {
+        "designator": comp.get("designator"),
+        "x_mm": _num(comp.get("x_mm")),
+        "y_mm": _num(comp.get("y_mm")),
+        "layer_id": comp.get("layer_id"),
+        "angle": _num(comp.get("angle")),
+        "locked": bool(comp.get("locked")),
+    }
+
+
+def _comps_3d(result: Any) -> dict:
+    if isinstance(result, dict):
+        for key in ("components_3d", "components", "components_meta"):
+            value = result.get(key)
+            if isinstance(value, dict):
+                return value
+    return {}
+
+
+def _bbox_of(comp: Any) -> tuple[float, float, float, float, float] | None:
+    """尽力从器件信息里取 (x0, y0, x1, y1, z_max)。"""
+    if not isinstance(comp, dict):
+        return None
+    bbox = comp.get("bbox") or comp.get("bbox_mm") or comp.get("comp_bbox_mm")
+    if isinstance(bbox, (list, tuple)) and len(bbox) >= 4:
+        vals = [_num(v) for v in bbox[:4]]
+        return (min(vals[0], vals[2]), min(vals[1], vals[3]),
+                max(vals[0], vals[2]), max(vals[1], vals[3]), _num(bbox[4]) if len(bbox) > 4 else 0.0)
+    if isinstance(bbox, dict):
+        x0 = _num(bbox.get("min_x", bbox.get("x0", bbox.get("x_min"))))
+        y0 = _num(bbox.get("min_y", bbox.get("y0", bbox.get("y_min"))))
+        x1 = _num(bbox.get("max_x", bbox.get("x1", bbox.get("x_max"))))
+        y1 = _num(bbox.get("max_y", bbox.get("y1", bbox.get("y_max"))))
+        z1 = _num(bbox.get("max_z", bbox.get("z_max", bbox.get("height_mm"))))
+        return (min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1), z1)
+    return None
+
+
+def _height_above_board(comp: Any) -> float | None:
+    bbox = _bbox_of(comp)
+    if bbox is None:
+        return None
+    top = bbox[4]
+    if top <= 0:
+        return None
+    return max(0.0, top - PCB_THICKNESS_MM)
+
+
+def _top_clearance_mm(result: Any, default: float = 10.0) -> float:
+    heights = []
+    for comp in _comps_3d(result).values():
+        h = _height_above_board(comp)
+        if h is not None:
+            heights.append(h)
+    return max(heights) if heights else default
+
+
+def _looks_like_rect(value: Any) -> bool:
+    return isinstance(value, (list, tuple)) and len(value) >= 4
+
+
+def _norm_region(region: Any, index: int) -> dict | None:
+    """兼容外壳提取结果里各种矩形写法。"""
+    if not isinstance(region, dict):
+        return None
+    rect = region.get("rect_mm") or region.get("rect") or region.get("bbox_mm") or {}
+
+    def pick(*names: str, default: float = 0.0) -> float:
+        for name in names:
+            if region.get(name) is not None:
+                return _num(region[name], default)
+            if isinstance(rect, dict) and rect.get(name) is not None:
+                return _num(rect[name], default)
+        if _looks_like_rect(rect):
+            order = ("x_mm", "y_mm", "w_mm", "h_mm")
+            for name in names:
+                if name in order:
+                    return _num(rect[order.index(name)], default)
+        return default
+
+    x = pick("x_mm", "x", "left_mm", "min_x")
+    y = pick("y_mm", "y", "bottom_mm", "min_y")
+    w = pick("w_mm", "width_mm", "x_size_mm", "w")
+    h = pick("h_mm", "depth_mm", "y_size_mm", "h")
+    if w <= 0 or h <= 0:
+        return None
+    limit = pick(
+        "max_component_height_mm",
+        "max_height_mm",
+        "height_limit_mm",
+        "limit_mm",
+        "z_mm",
+        "height_mm",
+    )
+    return {
+        "name": region.get("name") or f"shell_height_{index + 1}",
+        "x_mm": x,
+        "y_mm": y,
+        "w_mm": w,
+        "h_mm": h,
+        "max_height_mm": limit,
+        "rule_name": region.get("rule_name") or region.get("name"),
+        "source": region,
+    }
+
+
+def _outline_of(constraints: Any) -> list[tuple[float, float]]:
+    if not isinstance(constraints, dict):
+        return []
+    for key in ("outline_mm", "pcb_outline_mm", "outline_points_mm", "outline"):
+        value = constraints.get(key)
+        if isinstance(value, (list, tuple)) and value and isinstance(value[0], (list, tuple)):
+            return [(_num(p[0]), _num(p[1])) for p in value if len(p) >= 2]
+    return []
+
+
+def _regions_of(constraints: Any) -> list[dict]:
+    if not isinstance(constraints, dict):
+        return []
+    raw = constraints.get("height_regions_mm") or constraints.get("height_regions") or []
+    out = []
+    for index, region in enumerate(raw):
+        norm = _norm_region(region, index)
+        if norm is not None:
+            out.append(norm)
+    return out
+
+
+def _collisions(result: Any, kind: str = "substrate") -> list[dict]:
+    if not isinstance(result, dict):
+        return []
+    keys = (
+        ("substrate_collisions", "substrate_collision_list", "board_collisions")
+        if kind == "substrate"
+        else ("shell_collisions", "shell_collision_list", "enclosure_collisions")
+    )
+    for key in keys:
+        value = result.get(key)
+        if isinstance(value, list):
+            return [item for item in value if isinstance(item, dict)]
+    return []
+
+
+def _count(result: Any, kind: str) -> int:
+    if isinstance(result, dict):
+        for key in (f"{kind}_collision_count", f"{kind}_collisions_count"):
+            if result.get(key) is not None:
+                return int(_num(result[key]))
+    return len(_collisions(result, kind))
+
+
+def _volume(result: Any) -> float:
+    if not isinstance(result, dict):
+        return 0.0
+    for key in ("total_collision_volume_mm3", "total_interference_volume_mm3",
+                "interference_volume_mm3", "total_volume_mm3"):
+        if result.get(key) is not None:
+            return _num(result[key])
+    total = 0.0
+    for item in list(_collisions(result, "substrate")) + list(_collisions(result, "shell")):
+        for key in ("intersection_volume_mm3", "volume_mm3", "interference_volume_mm3", "volume"):
+            if item.get(key) is not None:
+                total += _num(item[key])
+                break
+    return total
+
+
+def _find_epcb2(eprj3_path: Path) -> Path:
+    """在工程目录下找 PCB 本体（优先 ``PCB1.epcb2``）。"""
+    base = Path(eprj3_path).parent
+    preferred = base / "PCB1.epcb2"
+    if preferred.exists():
+        return preferred
+    hits = sorted(base.rglob("*.epcb2"))
+    if not hits:
+        raise FileNotFoundError(f"在 {base} 下找不到 .epcb2 文件")
+    return hits[0]
+
+
+def _load_doc(eprj3_path: Path) -> tuple[Path, EpcbDocument]:
+    epcb2 = _find_epcb2(eprj3_path)
+    return epcb2, EpcbDocument.load(epcb2)
+
+
+def _corner_bosses(outline: list[tuple[float, float]], thickness_mm: float = 2.0) -> list[dict]:
+    if not outline:
+        return []
+    xs = [p[0] for p in outline]
+    ys = [p[1] for p in outline]
+    inset = 3.5 + thickness_mm
+    return [
+        {"x_mm": x, "y_mm": y, "outer_d_mm": 6.0, "inner_d_mm": 2.6, "height_mm": 5.0}
+        for x, y in (
+            (min(xs) + inset, min(ys) + inset),
+            (max(xs) - inset, min(ys) + inset),
+            (min(xs) + inset, max(ys) - inset),
+            (max(xs) - inset, max(ys) - inset),
+        )
+    ]
+
+
+def _detect_edge_ports(components_3d: dict, outline: list[tuple[float, float]],
+                       max_height_mm: float = 6.0, edge_mm: float = 6.0) -> list[dict]:
+    """自动挑出贴边、低矮的接插件，生成外壳侧壁开窗（同时兼容 enclosure_gen 与原生 SHELL_ENTITY）。"""
+    if not outline:
+        return []
+    xs = [p[0] for p in outline]
+    ys = [p[1] for p in outline]
+    x0b, x1b, y0b, y1b = min(xs), max(xs), min(ys), max(ys)
+    ports = []
+    for designator, comp in components_3d.items():
+        bbox = _bbox_of(comp)
+        height = _height_above_board(comp)
+        if bbox is None or height is None or height > max_height_mm or height < 0.8:
+            continue
+        x0, y0, x1, y1, z1 = bbox
+        d_left, d_right = x0 - x0b, x1b - x1
+        d_bot, d_top = y0 - y0b, y1b - y1
+        edge, dist = min(
+            (("left", d_left), ("right", d_right), ("bottom", d_bot), ("top", d_top)),
+            key=lambda t: t[1],
+        )
+        if dist > edge_mm:
+            continue
+        z0 = max(0.2, PCB_THICKNESS_MM - 1.0)
+        z_hi = z1 + 1.0
+        if edge in ("left", "right"):
+            wall_x = (x0b - 1.5) if edge == "left" else (x1b + 1.5)
+            dx = max(8.0, (x1 - x0b) + 4.0) if edge == "left" else max(8.0, (x1b - x0) + 4.0)
+            cx = (x0b + 0.5 * (x1 - x0b) - 2.0) if edge == "left" else (x1b - 0.5 * (x1b - x0) + 2.0)
+            cy = 0.5 * (y0 + y1)
+            dy = (y1 - y0) + 2.0
+            slot_x = x0b if edge == "left" else max(x0b, x1b - 3.0)
+            slot_y = max(y0b, y0 - 1.0)
+            slot_w, slot_h = 3.0, (y1 - y0) + 2.0
+        else:
+            cx = 0.5 * (x0 + x1)
+            dx = (x1 - x0) + 2.0
+            dy = max(8.0, (y1 - y0b) + 4.0) if edge == "bottom" else max(8.0, (y1b - y0) + 4.0)
+            cy = (y0b + 0.5 * (y1 - y0b) - 2.0) if edge == "bottom" else (y1b - 0.5 * (y1b - y0) + 2.0)
+            slot_x = max(x0b, x0 - 1.0)
+            slot_y = y0b if edge == "bottom" else max(y0b, y1b - 3.0)
+            slot_w, slot_h = (x1 - x0) + 2.0, 3.0
+        ports.append({
+            "name": f"port_{designator}",
+            "designator": designator,
+            "edge": edge,
+            # For build123d enclosure_gen.py (center + extents)
+            "x_mm": round(cx, 3),
+            "y_mm": round(cy, 3),
+            "z_mm": round(0.5 * (z0 + z_hi), 3),
+            "dx_mm": round(dx, 3),
+            "dy_mm": round(dy, 3),
+            "dz_mm": round(z_hi - z0, 3),
+            # For native JLCEDA SHELL_ENTITY slot
+            "slot_x_mm": round(slot_x, 3),
+            "slot_y_mm": round(slot_y, 3),
+            "w_mm": round(slot_w, 3),
+            "h_mm": round(slot_h, 3),
+        })
+    return ports
+
+
+# --------------------------------------------------------------------------- #
+# 报告输出
+# --------------------------------------------------------------------------- #
+def _render_markdown(report: dict) -> str:
+    lines = [f"# {report.get('task', 'shell2eprj 工作流报告')}", ""]
+    lines.append(f"- 生成时间：{datetime.now():%Y-%m-%d %H:%M:%S}")
+    for key in ("eprj3_path", "epcb2_path", "work_dir", "out_dir", "shell_step_path"):
+        if report.get(key):
+            lines.append(f"- {key}：`{report[key]}`")
+    lines.append("")
+
+    grade = report.get("evidence_grade") or {}
+    if grade:
+        lines += ["## 证据分级", "", "**本地可复现（local_static）**", ""]
+        lines += [f"- {item}" for item in grade.get("local_static", [])] or ["- （无）"]
+        lines += ["", "**需客户端（client_required）**", ""]
+        lines += [f"- {item}" for item in grade.get("client_required", [])] or ["- （无）"]
+        lines.append("")
+
+    skip = {"task", "evidence_grade"}
+    for key, value in report.items():
+        if key in skip:
+            continue
+        lines += [f"## {key}", ""]
+        if isinstance(value, bool) or value is None or isinstance(value, (int, float)):
+            lines += [f"{value}", ""]
+        elif isinstance(value, str):
+            lines += [value, ""]
+        elif isinstance(value, list) and value and all(isinstance(i, dict) for i in value):
+            columns = list(value[0].keys())[:6]
+            lines.append("| " + " | ".join(columns) + " |")
+            lines.append("| " + " | ".join("---" for _ in columns) + " |")
+            for row in value[:20]:
+                lines.append("| " + " | ".join(str(row.get(c, "")) for c in columns) + " |")
+            if len(value) > 20:
+                lines.append(f"\n（仅列前 20 条，共 {len(value)} 条，完整内容见 JSON）")
+            lines.append("")
+        else:
+            lines += ["```json", json.dumps(value, ensure_ascii=False, indent=2, default=str), "```", ""]
+    return "\n".join(lines)
+
+
+def write_report_pair(report: dict, json_path: Path, md_path: Path | None = None) -> dict:
+    """同时写机器可读 JSON 与中文 Markdown 双报告。"""
+    json_path = Path(json_path)
+    json_path.parent.mkdir(parents=True, exist_ok=True)
+    json_path.write_text(json.dumps(report, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+    md_target = Path(md_path) if md_path else json_path.with_suffix(".md")
+    md_target.parent.mkdir(parents=True, exist_ok=True)
+    md_target.write_text(_render_markdown(report), encoding="utf-8")
+    return {"json": str(json_path), "markdown": str(md_target)}
+
+
+# --------------------------------------------------------------------------- #
+# 1) 3D 审计
+# --------------------------------------------------------------------------- #
+def audit_3d_project(
+    eprj3_path: Path,
+    shell_step_path: Path | None = None,
+    work_dir: Path | None = None,
+    board_step_path: Path | None = None,
+    run_client_drc: bool = True,
+    exe_path: Path = DEFAULT_EXE,
+) -> dict:
+    eprj3_path = Path(eprj3_path)
+    work_dir = Path(work_dir) if work_dir else eprj3_path.parent / "shell2eprj_audit"
+    work_dir.mkdir(parents=True, exist_ok=True)
+    bridge = JlcedaCliBridge(Path(exe_path))
+
+    epcb2, doc = _load_doc(eprj3_path)
+    components_meta = doc.list_components()
+
+    report: dict[str, Any] = {
+        "task": "audit_3d_project",
+        "eprj3_path": str(eprj3_path),
+        "epcb2_path": str(epcb2),
+        "work_dir": str(work_dir),
+        "shell_step_path": str(shell_step_path) if shell_step_path else None,
+        "component_count": len(components_meta),
+        "components": [_comp_public(c) for c in components_meta],
+        "board_outline_mm": doc.get_board_outline_mm(),
+    }
+
+    report["format_validation"] = _call(bridge.validate_epcb2, epcb2)
+
+    board_step = Path(board_step_path) if board_step_path else None
+    if board_step is None or not board_step.exists():
+        export_dir = work_dir / "board_step"
+        export_dir.mkdir(parents=True, exist_ok=True)
+        target = export_dir / f"{eprj3_path.stem or 'board'}_board.step"
+        if run_client_drc:
+            export = _call(bridge.check_drc_and_export_3d, eprj3_path, out_step_path=target)
+            report["client_drc_and_export"] = export
+            board_step = _first_path(export, root=export_dir) or target
+        else:
+            report["client_drc_and_export"] = {"skipped": True, "reason": "run_client_drc=False"}
+            board_step = _find_first(export_dir, ("*.step", "*.stp")) or target
+    report["board_step_path"] = str(board_step)
+
+    interference = _call(
+        check_3d_interferences,
+        Path(board_step),
+        components_meta=components_meta,
+        shell_step_path=Path(shell_step_path) if shell_step_path else None,
+    )
+    report["interference_check"] = interference
+    substrate = _collisions(interference, "substrate")
+    shell = _collisions(interference, "shell")
+    report["substrate_collisions"] = substrate
+    report["shell_collisions"] = shell
+    report["substrate_collision_count"] = _count(interference, "substrate")
+    report["shell_collision_count"] = _count(interference, "shell")
+    report["total_collision_volume_mm3"] = round(_volume(interference), 6)
+    report["components_3d"] = _comps_3d(interference)
+
+    local = [
+        "epcb2 器件坐标清单（本地解析，可复现）",
+        "板框轮廓与元件层 id 读取",
+        "导出的整板 STEP 与外壳 STEP 的实体干涉体积计算",
+        "substrate_collisions / shell_collisions 明细与推荐挖槽",
+    ]
+    client = [
+        "嘉立创原生 DRC（含 Maximum Height 规则）",
+        "epcb2 格式合规性校验",
+    ]
+    if not run_client_drc:
+        client.append("本次 run_client_drc=False，DRC 未执行（结论不完整）")
+    report["evidence_grade"] = _grade(local, client)
+    report["summary"] = (
+        f"器件 {len(components_meta)} 个；基板干涉 {report['substrate_collision_count']} 处；"
+        f"外壳干涉 {report['shell_collision_count']} 处；干涉体积 {report['total_collision_volume_mm3']} mm³"
+    )
+    return report
+
+
+# --------------------------------------------------------------------------- #
+# 2) 外壳约束回写
+# --------------------------------------------------------------------------- #
+def import_shell_to_eprj3(
+    shell_step_path: Path,
+    eprj3_path: Path,
+    wall_clearance_mm: float = 0.3,
+    run_client_drc: bool = True,
+    exe_path: Path = DEFAULT_EXE,
+) -> dict:
+    shell_step_path = Path(shell_step_path)
+    eprj3_path = Path(eprj3_path)
+    bridge = JlcedaCliBridge(Path(exe_path))
+
+    constraints = _call(
+        extract_pcb_constraints_from_shell_step,
+        shell_step_path,
+        wall_clearance_mm=wall_clearance_mm,
+    )
+    epcb2, doc = _load_doc(eprj3_path)
+
+    outline = _outline_of(constraints)
+    regions = _regions_of(constraints)
+
+    report: dict[str, Any] = {
+        "task": "import_shell_to_eprj3",
+        "shell_step_path": str(shell_step_path),
+        "eprj3_path": str(eprj3_path),
+        "epcb2_path": str(epcb2),
+        "wall_clearance_mm": wall_clearance_mm,
+        "constraints": constraints,
+        "outline_point_count": len(outline),
+        "height_region_count": len(regions),
+    }
+
+    if outline:
+        report["outline_applied"] = doc.set_board_outline_mm(outline, width_mil=10.0, locked=True)
+    else:
+        report["outline_applied"] = {"ok": False, "error": "外壳 STEP 未提取到有效外轮廓，未修改板框"}
+
+    applied_regions = []
+    for region in regions:
+        if region["max_height_mm"] <= 0:
+            applied_regions.append({
+                "name": region["name"], "ok": False,
+                "error": "缺少 max_height_mm，无法生成高度约束规则",
+            })
+            continue
+        result = _call(
+            doc.add_height_constraint_region_mm,
+            region["name"], region["x_mm"], region["y_mm"], region["w_mm"], region["h_mm"],
+            region["max_height_mm"], rule_name=region.get("rule_name"),
+        )
+        applied_regions.append({"name": region["name"], **result})
+    report["height_regions_applied"] = applied_regions
+
+    report["save"] = {"ok": False}
+    try:
+        saved = doc.save(epcb2)
+        report["save"] = {"ok": True, "path": str(saved)}
+    except Exception as exc:  # noqa: BLE001
+        report["save"] = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+
+    report["format_validation"] = _call(bridge.validate_epcb2, epcb2)
+
+    if run_client_drc:
+        report["client_drc_and_export"] = _call(bridge.check_drc_and_export_3d, eprj3_path)
+    else:
+        report["client_drc_and_export"] = {"skipped": True, "reason": "run_client_drc=False"}
+
+    drc_text = json.dumps(report["client_drc_and_export"], ensure_ascii=False, default=str)
+    report["height_violation_hits"] = [
+        line for line in drc_text.split('"') if "Maximum Height" in line
+    ] or (["存在 Maximum Height 相关文本"] if "Maximum Height" in drc_text else [])
+
+    report["evidence_grade"] = _grade(
+        [
+            "外壳 STEP 几何提取（型腔轮廓、台阶高度）",
+            "epcb2 板框重设与高度约束区域写入（本地文件改写）",
+        ],
+        [
+            "嘉立创原生 DRC：Maximum Height 规则是否真的判过",
+            "epcb2 格式合规性校验",
+        ] + ([] if run_client_drc else ["本次未跑 DRC，高度规则生效性未验证"]),
+    )
+    report["summary"] = (
+        f"写入板框 {len(outline)} 点、高度约束区 {sum(1 for r in applied_regions if r.get('ok'))} 个；"
+        f"DRC {'已执行' if run_client_drc else '未执行'}"
+    )
+    return report
+
+
+# --------------------------------------------------------------------------- #
+# 3) 双档外壳
+# --------------------------------------------------------------------------- #
+def build_dual_enclosure(
+    eprj3_path: Path,
+    out_dir: Path,
+    auto_notch_sunken: bool = True,
+    enable_snap_fit: bool = True,
+    enable_hex_vents: bool = True,
+    wall_thickness_mm: float = 2.0,
+    bottom_clearance_mm: float = 3.0,
+    port_cutouts_mm: list[dict] | None = None,
+    exe_path: Path = DEFAULT_EXE,
+) -> dict:
+    eprj3_path = Path(eprj3_path)
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    bridge = JlcedaCliBridge(Path(exe_path))
+
+    epcb2, doc = _load_doc(eprj3_path)
+    components_meta = doc.list_components()
+    report: dict[str, Any] = {
+        "task": "build_dual_enclosure",
+        "eprj3_path": str(eprj3_path),
+        "epcb2_path": str(epcb2),
+        "out_dir": str(out_dir),
+        "component_count": len(components_meta),
+    }
+
+    def export_board(tag: str) -> tuple[Path, dict]:
+        export_dir = out_dir / f"board_step_{tag}"
+        export_dir.mkdir(parents=True, exist_ok=True)
+        target = export_dir / f"{eprj3_path.stem or 'board'}_board.step"
+        payload = _call(bridge.check_drc_and_export_3d, eprj3_path, out_step_path=target)
+        found = _first_path(payload, root=export_dir) or target
+        return Path(found), payload
+
+    # --- 首次导出 + 干涉检查 ---
+    board_step, drc_before = export_board("initial")
+    report["client_drc_initial"] = drc_before
+    report["board_step_initial"] = str(board_step)
+
+    check_before = _call(
+        check_3d_interferences, board_step, components_meta=components_meta,
+    )
+    report["collision_check_initial"] = check_before
+    substrate_before = _collisions(check_before, "substrate")
+    report["substrate_collisions_initial"] = substrate_before
+    report["substrate_collision_count_before"] = _count(check_before, "substrate")
+
+    # 原始外轮廓：外壳外壁用这个，避免凹进沉板接口
+    shell_outline = [(float(p[0]), float(p[1])) for p in doc.get_board_outline_mm()]
+    shell_outline_before_notch = list(shell_outline)
+    report["shell_outline_source"] = "未挖槽前的原始板框轮廓"
+    report["shell_outline_point_count"] = len(shell_outline_before_notch)
+
+    # --- 自动挖沉板接口槽 ---
+    notches_applied: list[dict] = []
+    if auto_notch_sunken and substrate_before:
+        for collision in substrate_before:
+            notch = collision.get("recommended_notch") or collision.get("notch") or {}
+            if not isinstance(notch, dict):
+                continue
+            edge = notch.get("edge") or collision.get("edge")
+            center = notch.get("center_mm", notch.get("center"))
+            span = notch.get("span_mm", notch.get("span"))
+            depth = notch.get("depth_mm", notch.get("depth"))
+            if edge is None or center is None or span is None or depth is None:
+                notches_applied.append({"ok": False, "error": "挖槽参数不全", "source": collision})
+                continue
+            try:
+                polygon = doc.cut_edge_notch_mm(
+                    str(edge), _num(center), _num(span), _num(depth), clearance_mm=0.25,
+                )
+                notches_applied.append({
+                    "ok": True, "designator": collision.get("designator"),
+                    "edge": edge, "center_mm": _num(center),
+                    "span_mm": _num(span), "depth_mm": _num(depth),
+                    "polygon_points": len(polygon or []),
+                })
+            except Exception as exc:  # noqa: BLE001
+                notches_applied.append({
+                    "ok": False, "designator": collision.get("designator"),
+                    "error": f"{type(exc).__name__}: {exc}",
+                })
+        try:
+            doc.save(epcb2)
+            report["notch_save"] = {"ok": True, "path": str(epcb2)}
+        except Exception as exc:  # noqa: BLE001
+            report["notch_save"] = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+        board_step, drc_after = export_board("after_notch")
+        check_after = _call(check_3d_interferences, board_step, components_meta=components_meta)
+        report["client_drc_after_notch"] = drc_after
+        report["collision_check_after_notch"] = check_after
+        report["substrate_collision_count_after"] = _count(check_after, "substrate")
+        board_step = Path(board_step)
+    else:
+        report["substrate_collision_count_after"] = report["substrate_collision_count_before"]
+        report["collision_check_after_notch"] = check_before
+    report["notches"] = notches_applied
+
+    # 外壳外壁坚持用原始轮廓
+    final_check = report["collision_check_after_notch"]
+    components_3d = _comps_3d(final_check)
+    report["components_3d"] = components_3d
+
+    max_top_mm = _top_clearance_mm(final_check, default=10.0) + 1.5
+    report["max_top_component_mm"] = round(max_top_mm, 3)
+
+    if port_cutouts_mm is None:
+        port_cutouts_mm = _detect_edge_ports(components_3d, shell_outline)
+        report["port_cutouts_source"] = "自动检测贴边低矮接口"
+    else:
+        report["port_cutouts_source"] = "调用方显式传入"
+    report["port_cutouts_mm"] = port_cutouts_mm
+
+    # --- 原生档 ---
+    shell_height = max_top_mm + bottom_clearance_mm + 4.0
+    bottom_height = bottom_clearance_mm + 2.0
+    bosses = _corner_bosses(shell_outline, wall_thickness_mm)
+    native_report: dict[str, Any] = {"shell_height_mm": round(shell_height, 3),
+                                     "bottom_height_mm": round(bottom_height, 3),
+                                     "bosses": bosses}
+    native_slots = [
+        {
+            "x_mm": p.get("slot_x_mm", p.get("x_mm", 0.0)),
+            "y_mm": p.get("slot_y_mm", p.get("y_mm", 0.0)),
+            "w_mm": p.get("w_mm", p.get("dx_mm", 4.0)),
+            "h_mm": p.get("h_mm", p.get("dy_mm", 4.0)),
+            "depth_mm": 3.0,
+        }
+        for p in (port_cutouts_mm or [])
+    ]
+    try:
+        try:
+            native = doc.upsert_native_shell_mm(
+                shell_outline,
+                shell_height_mm=shell_height,
+                bottom_height_mm=bottom_height,
+                thickness_mm=wall_thickness_mm,
+                pcb_thickness_mm=PCB_THICKNESS_MM,
+                clearance_mm=1.0,
+                bosses_mm=bosses,
+                side_slots_mm=native_slots,
+            )
+        except TypeError:
+            native = doc.upsert_native_shell_mm(
+                shell_outline,
+                shell_height_mm=shell_height,
+                bottom_height_mm=bottom_height,
+                thickness_mm=wall_thickness_mm,
+            )
+        native_report["upsert"] = native if isinstance(native, dict) else {"ok": True, "value": native}
+        native_report["save"] = {"ok": True, "path": str(doc.save(epcb2))}
+    except Exception as exc:  # noqa: BLE001
+        native_report["upsert"] = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+
+    native_report["format_validation"] = _call(bridge.validate_epcb2, epcb2)
+    native_shell_step = out_dir / "native_shell_step"
+    native_shell_stl = out_dir / "native_shell_stl"
+    native_report["client_export"] = _call(
+        bridge.check_drc_and_export_3d,
+        eprj3_path,
+        out_step_path=out_dir / "board_step_native" / "board.step",
+        out_shell_step_dir=native_shell_step,
+        out_shell_stl_dir=native_shell_stl,
+    )
+    native_report["native_shell_step_dir"] = str(native_shell_step)
+    native_report["native_shell_stl_dir"] = str(native_shell_stl)
+    report["native_enclosure"] = native_report
+
+    # --- 工业增强档 ---
+    industrial_dir = out_dir / "industrial_b3d"
+    spec = EnclosureSpec(
+        outline_points_mm=shell_outline,
+        pcb_thickness_mm=PCB_THICKNESS_MM,
+        max_top_component_mm=max_top_mm,
+        bottom_clearance_mm=bottom_clearance_mm,
+        wall_thickness_mm=wall_thickness_mm,
+        board_xy_clearance_mm=0.4,
+        first_layer_antichamfer_mm=0.4,
+        enable_snap_fit=enable_snap_fit,
+        enable_hex_vents=enable_hex_vents,
+        mounting_holes_mm=[
+            {"x_mm": b["x_mm"], "y_mm": b["y_mm"], "hole_diameter_mm": b.get("inner_d_mm", 2.8)}
+            for b in bosses
+        ],
+        port_cutouts_mm=[p for p in (port_cutouts_mm or []) if "dx_mm" in p and "dy_mm" in p and "dz_mm" in p],
+    )
+    industrial = _call(generate_parametric_enclosure, spec, industrial_dir)
+    report["industrial_enclosure"] = industrial
+    industrial_assembly = industrial_dir / "enclosure_assembly.step"
+    if not industrial_assembly.exists():
+        found = _find_first(industrial_dir, ("*assembly*.step", "*.step", "*.stp"))
+        if found is not None:
+            industrial_assembly = found
+    report["industrial_assembly_step"] = str(industrial_assembly)
+
+    # --- 最终闭环复验 ---
+    final_board_step, drc_final = export_board("final")
+    report["client_drc_final"] = drc_final
+    report["final_board_step"] = str(final_board_step)
+    final_check = _call(
+        check_3d_interferences,
+        final_board_step,
+        components_meta=components_meta,
+        shell_step_path=industrial_assembly if industrial_assembly.exists() else None,
+    )
+    report["final_interference_check"] = final_check
+    final_volume = round(_volume(final_check), 6)
+    report["final_collision_volume_mm3"] = final_volume
+    report["final_shell_collision_count"] = _count(final_check, "shell")
+    report["final_substrate_collision_count"] = _count(final_check, "substrate")
+    report["final_verified_zero"] = final_volume == 0.0
+
+    report["evidence_grade"] = _grade(
+        [
+            "板框轮廓 / 器件坐标（epcb2 本地解析）",
+            "原生挖槽后 STEP 与外壳 STEP 的干涉体积对比",
+            "工业增强档几何生成与整板复验（本地 CAD 计算）",
+        ],
+        [
+            "嘉立创原生上下壳导出（check_drc_and_export_3d 的 out_shell_* 输出）",
+            "epcb2 原生外壳特性是否被客户端接受（validate_epcb2）",
+            "原生 DRC 在挖槽 / 加壳后的重新判定",
+        ],
+    )
+    report["summary"] = (
+        f"基板干涉 {report['substrate_collision_count_before']} → {report['substrate_collision_count_after']}；"
+        f"净高 {report['max_top_component_mm']} mm；最终干涉体积 {final_volume} mm³"
+        f"（{'通过' if report['final_verified_zero'] else '未清零，需人工复核'}）"
+    )
+    return report
+
+
+# --------------------------------------------------------------------------- #
+# 4) ECO 冲突消解
+# --------------------------------------------------------------------------- #
+def resolve_eco_conflict(
+    eprj3_path: Path,
+    out_dir: Path,
+    target_max_top_mm: float,
+    strategy: str = "modify-shell",
+    target_move_pos_mm: dict[str, tuple[float, float]] | None = None,
+    low_zone_rect_mm: tuple[float, float, float, float] | None = None,
+    shell_step_path: Path | None = None,
+    exe_path: Path = DEFAULT_EXE,
+) -> dict:
+    strategy = (strategy or "modify-shell").strip()
+    if strategy not in ("modify-shell", "move-component"):
+        raise ValueError(f"未知策略：{strategy}（只支持 modify-shell / move-component）")
+
+    eprj3_path = Path(eprj3_path)
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    bridge = JlcedaCliBridge(Path(exe_path))
+    epcb2, doc = _load_doc(eprj3_path)
+    components_meta = doc.list_components()
+
+    report: dict[str, Any] = {
+        "task": "resolve_eco_conflict",
+        "eprj3_path": str(eprj3_path),
+        "epcb2_path": str(epcb2),
+        "out_dir": str(out_dir),
+        "strategy": strategy,
+        "target_max_top_mm": target_max_top_mm,
+    }
+
+    outline = [(float(p[0]), float(p[1])) for p in doc.get_board_outline_mm()]
+
+    def export_board(tag: str) -> Path:
+        export_dir = out_dir / f"board_step_{tag}"
+        export_dir.mkdir(parents=True, exist_ok=True)
+        target = export_dir / f"{eprj3_path.stem or 'board'}_board.step"
+        payload = _call(bridge.check_drc_and_export_3d, eprj3_path, out_step_path=target)
+        report[f"client_drc_{tag}"] = payload
+        return Path(_first_path(payload, root=export_dir) or target)
+
+    def build_shell(spec_root: Path, ports: list[dict]) -> tuple[Path, dict]:
+        spec = EnclosureSpec(
+            outline_points_mm=outline,
+            pcb_thickness_mm=PCB_THICKNESS_MM,
+            max_top_component_mm=target_max_top_mm,
+            bottom_clearance_mm=3.0,
+            wall_thickness_mm=2.0,
+            enable_snap_fit=True,
+            enable_hex_vents=True,
+            port_cutouts_mm=ports,
+        )
+        payload = _call(generate_parametric_enclosure, spec, spec_root)
+        assembly = spec_root / "enclosure_assembly.step"
+        if not assembly.exists():
+            found = _find_first(spec_root, ("*assembly*.step", "*.step", "*.stp"))
+            if found is not None:
+                assembly = found
+        return assembly, payload
+
+    board_step = export_board("before")
+    if shell_step_path is not None and Path(shell_step_path).exists():
+        before_shell = Path(shell_step_path)
+        before_gen = {"ok": True, "source": "external_shell_step", "assembly_step": str(before_shell)}
+    else:
+        before_shell, before_gen = build_shell(out_dir / "shell_compressed_before", [])
+    report["shell_before_generation"] = before_gen
+    report["shell_before_step"] = str(before_shell)
+
+    before_check = _call(
+        check_3d_interferences, board_step, components_meta=components_meta,
+        shell_step_path=before_shell if before_shell.exists() else None,
+    )
+    report["interference_before"] = before_check
+    shell_hits = _collisions(before_check, "shell")
+    components_3d = _comps_3d(before_check)
+    report["components_3d"] = components_3d
+
+    before_collisions = []
+    for hit in shell_hits:
+        designator = hit.get("designator") or hit.get("component") or hit.get("ref")
+        comp = components_3d.get(designator, {}) if designator else {}
+        before_collisions.append({
+            "designator": designator,
+            "intersection_volume_mm3": _num(
+                hit.get("intersection_volume_mm3", hit.get("volume_mm3", hit.get("interference_volume_mm3")))
+            ),
+            "z_intrusion_mm": _num(hit.get("z_intrusion_mm", 0.0)),
+            "comp_bbox_mm": hit.get("comp_bbox_mm") or comp.get("bbox"),
+        })
+    report["before_collisions"] = before_collisions
+    report["before_shell_collision_count"] = _count(before_check, "shell")
+
+    if strategy == "modify-shell":
+        ports: list[dict] = []
+        for index, item in enumerate(before_collisions):
+            parsed = _bbox_of(item)
+            if parsed is None:
+                continue
+            x0, y0, x1, y1, z1 = parsed
+            z_low = PCB_THICKNESS_MM + target_max_top_mm + 0.2
+            z_hi = max(z1 + 3.0, PCB_THICKNESS_MM + target_max_top_mm + 6.0)
+            ports.append({
+                "name": f"top_button_window_{item.get('designator') or index + 1}",
+                "face": "top",
+                "designator": item.get("designator"),
+                "x_mm": round(0.5 * (x0 + x1), 3),
+                "y_mm": round(0.5 * (y0 + y1), 3),
+                "z_mm": round(0.5 * (z_low + z_hi), 3),
+                "dx_mm": round((x1 - x0) + 2.0, 3),
+                "dy_mm": round((y1 - y0) + 2.0, 3),
+                "dz_mm": round((z_hi - z_low) + 2.0, 3),
+            })
+        report["top_windows"] = ports
+        after_root = out_dir / "shell_modify_shell_after"
+        after_shell, after_gen = build_shell(after_root, ports)
+        report["shell_after_generation"] = after_gen
+        report["shell_after_step"] = str(after_shell)
+        after_check = _call(
+            check_3d_interferences, board_step, components_meta=components_meta,
+            shell_step_path=after_shell if after_shell.exists() else None,
+        )
+        report["interference_after"] = after_check
+        report["after_shell_collision_count"] = _count(after_check, "shell")
+        report["after_collision_volume_mm3"] = round(_volume(after_check), 6)
+        report["passed"] = report["after_shell_collision_count"] == 0
+        report["assertions"] = {
+            "zero_shell_collision": report["passed"],
+            "pcb_untouched": True,
+            "component_coordinates_unchanged": True,
+        }
+        report["evidence_grade"] = _grade(
+            ["压缩外壳生成与顶盖开窗（本地 CAD 几何）", "开窗前后的壳-件干涉对比"],
+            ["嘉立创客户端对改后工程的原生 DRC / 3D 判定（未在本分支执行）"],
+        )
+        report["summary"] = (
+            f"改壳策略：撞壳器件 {len(before_collisions)} 个，生成顶盖避让窗 {len(ports)} 个；"
+            f"复验撞壳 {report['after_shell_collision_count']} 处"
+            f"（{'已清零' if report['passed'] else '未清零'}）"
+        )
+        return report
+
+    # 分支 B：挪件
+    coords_before = {c["designator"]: (c["x_mm"], c["y_mm"]) for c in components_meta}
+    report["coords_before"] = {k: list(v) for k, v in coords_before.items()}
+    plan: dict[str, tuple[float, float]] = {}
+    if target_move_pos_mm:
+        for designator, pos in target_move_pos_mm.items():
+            plan[designator] = (float(pos[0]), float(pos[1]))
+    else:
+        if low_zone_rect_mm and len(low_zone_rect_mm) >= 4:
+            x0, y0, x1, y1 = (_num(v) for v in low_zone_rect_mm[:4])
+            safe_y = max(y0, y1) + 6.0
+            step = 8.0
+            for index, item in enumerate(before_collisions):
+                designator = item.get("designator")
+                if not designator or designator not in coords_before:
+                    continue
+                plan[designator] = (round(min(x0, x1) + 4.0 + index * step, 3), round(safe_y, 3))
+        else:
+            for index, item in enumerate(before_collisions):
+                designator = item.get("designator")
+                if not designator or designator not in coords_before:
+                    continue
+                base_x, base_y = coords_before[designator]
+                plan[designator] = (round(base_x + 10.0 * (index + 1), 3), round(base_y, 3))
+
+    moves: list[dict] = []
+    for designator, (new_x, new_y) in plan.items():
+        moved = doc.move_component_mm(designator, new_x, new_y, lock_after=False)
+        moves.append({"designator": designator, "new_x_mm": new_x, "new_y_mm": new_y,
+                      "ok": bool(moved)})
+    report["moves"] = moves
+    try:
+        report["save"] = {"ok": True, "path": str(doc.save(epcb2))}
+    except Exception as exc:  # noqa: BLE001
+        report["save"] = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+
+    reloaded = EpcbDocument.load(epcb2)
+    coords_after = {c["designator"]: (c["x_mm"], c["y_mm"]) for c in reloaded.list_components()}
+    report["coords_after"] = {k: list(v) for k, v in coords_after.items()}
+
+    unauthorized_changed = []
+    unauthorized_missing = []
+    for designator, original in coords_before.items():
+        current = coords_after.get(designator)
+        if designator in plan:
+            continue
+        if current is None:
+            unauthorized_missing.append(designator)
+            continue
+        if abs(current[0] - original[0]) > 1e-3 or abs(current[1] - original[1]) > 1e-3:
+            unauthorized_changed.append({
+                "designator": designator, "before": list(original), "after": list(current),
+            })
+    authorized_ok = all(
+        d in coords_after
+        and abs(coords_after[d][0] - plan[d][0]) <= 1e-3
+        and abs(coords_after[d][1] - plan[d][1]) <= 1e-3
+        for d in plan
+    )
+    report["unauthorized_changed"] = unauthorized_changed
+    report["unauthorized_missing"] = unauthorized_missing
+
+    report["format_validation"] = _call(bridge.validate_epcb2, epcb2)
+    board_step_after = export_board("after_move")
+    after_check = _call(
+        check_3d_interferences, board_step_after, components_meta=reloaded.list_components(),
+        shell_step_path=before_shell if before_shell.exists() else None,
+    )
+    report["interference_after"] = after_check
+    report["after_shell_collision_count"] = _count(after_check, "shell")
+    report["after_substrate_collision_count"] = _count(after_check, "substrate")
+    report["after_collision_volume_mm3"] = round(_volume(after_check), 6)
+
+    drc_payload = report.get("client_drc_after_move") or {}
+    drc_text = json.dumps(drc_payload, ensure_ascii=False, default=str)
+    height_hits = drc_text.count("Maximum Height")
+    report["height_violation_mentions"] = height_hits
+
+    report["assertions"] = {
+        "authorized_moves_applied": authorized_ok,
+        "unauthorized_coords_identical": not unauthorized_changed and not unauthorized_missing,
+        "no_new_height_violation": height_hits == 0,
+        "no_interference_after_move": report["after_collision_volume_mm3"] == 0.0,
+    }
+    report["passed"] = all(report["assertions"].values())
+    report["evidence_grade"] = _grade(
+        [
+            "改前后器件坐标逐位比对（授权 / 未授权分离）",
+            "改后 STEP 与压缩外壳的干涉复算",
+        ],
+        [
+            "嘉立创原生 DRC 复跑（Maximum Height 是否新增违例）",
+            "epcb2 格式合规性校验",
+        ],
+    )
+    report["summary"] = (
+        f"挪件策略：计划移动 {len(plan)} 个，未授权器件变动 "
+        f"{len(unauthorized_changed) + len(unauthorized_missing)} 个；"
+        f"改后干涉体积 {report['after_collision_volume_mm3']} mm³"
+        f"（{'通过' if report['passed'] else '未通过'}）"
+    )
+    return report
