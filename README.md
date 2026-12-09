@@ -1,27 +1,31 @@
-# Shell2Eprj：面向嘉立创 `.eprj3` 与 SolidWorks/STEP 的板壳双向编译与三维防废板核验引擎
+# Shell2Eprj：面向嘉立创 `.eprj3` 的 MCAD 反向约束编译与三维防废板回写引擎
 
 #嘉立创EDA AI生态热身赛
 
-## 一、项目定位与核心技术亮点（JLCEDA Pro v4.1.126 全真机通过）
+## 一、项目定位与生态互补价值（与官方 `eext-pcb-enclosure-generator` 精准互补）
 
-`Shell2Eprj` 面向硬件研发中**“电路板（ECAD）与结构外壳（MCAD）互相卡死、沉板接插件忘挖槽导致打样废板、改版换料顶壳返工”**的真实工程痛点，深度结合**嘉立创 EDA 专业版 CLI（v4.1.126+）与 `.eprj3` 明文工程格式**，构建了确定性的板壳双向编译、三维 B-Rep 防废板干涉求解与双档外壳生成工具链，并提供零依赖标准 stdio **MCP Server** 与 **Agent Skill**，兼容多家主流大模型协同调用。
+硬件产品化过程中，**70% 以上属于“先定结构外壳（SolidWorks/CAD），再在受限空间内画 PCB”或“结构改版压薄迫使 PCB 避让”的反向协同场景**。
+
+经源码级调研（详见 [docs/COMPETITOR_DIFFERENTIATION.md](docs/COMPETITOR_DIFFERENTIATION.md)），嘉立创官方开源的 `easyeda/eext-pcb-enclosure-generator`（“壳作”）已出色解决了**正向 GUI 造壳（只读 PCB STEP → 浏览器生成外壳）**，但未涉及向 `.eprj3`/`.epcb2` 回写约束、沉板废板自愈、原生 DRC 闭环与无头 CLI/MCP 自动化。
+
+`Shell2Eprj` **不重复造轮子，而是专门补齐官方生态缺失的“MCAD → `.eprj3` 反向编译与防废板回写闭环”**：深度集成嘉立创 EDA 专业版 CLI（v4.1.126+）与 `.eprj3` 明文工程，实现确定性的异形外壳反向约束编译、沉板防废板自愈与改版 ECO 回写核验，既支持工程师脱离 AI 直接作为无头确定性工具/CI 门禁运行，也提供零依赖 stdio MCP Server 与 Agent Skill 兼容多家主流大模型协同调用。
 
 ### 四大核心能力与已通过的真机实证（19/19 断言全绿）
 
-1. **沉板接插件防废板核验与零误报 B-Rep 求解（Case 01 已通过）**
+1. **外部 SolidWorks / STEP 外壳 → `.eprj3` 反向约束编译与原生限高 DRC（Case 02 已通过 · 核心主力）**
+   - 自动解析外部异形阶梯外壳 `STEP`，零网格误差提取闭合内腔多边形板框（如 6 顶点 L 形板框）、M2/M3 安装孔与低矮阶梯净高区；
+   - 自动写入图层 11 锁定板框、显式多边形 `CONSTRAINT` 区域及 `DEFAULT (50 mm)` + 局部 `NORMAL` `HEIGHT` 规则；
+   - 经 `lceda-pro format validate` 零新增错误，并实测触发嘉立创 4.1.126 原生 `pcb_Drc.check` 精准拦截低矮区超高按键 `SW1`（`566.9 mil > 137.8 mil`）同时放行同区低矮 Type-C `USB1`。
+2. **沉板接插件防废板核验、零误报 B-Rep 求解与自动修板框（Case 01 已通过 · 核心主力）**
    - 通过 Chromium 原生 `CompressionStream('gzip')` 流式压缩 + 超 5 MB 自动分片回传，彻底突破嘉立创 CLI 单次 `invoke` 8 MB (`RESULT_TOO_LARGE`) 返回墙，稳健导出 **7.41 MB+** 含全部真实立创 3D 器件模型的完整整板 `STEP`；
    - 基于 `build123d` / OpenCASCADE 精确区分**真实沉板破板事故**（如立创 `C5354966` `USB4500-03-0-A` 忘挖槽割裂出 `93.604 mm³` 孤立废板残片）与**正常插脚封装**（如 `C2765186` 固定脚精准落入封装孔，绝不假阳性误报）；
    - 一键在图层 11 板框切出沉板开口槽，并将已被外板框接管的封装内重叠 `layerId=11` 引导线安全迁移至文档层（`layerId=12`），消除板厂 Gerber 双重边框重线隐患，复验基板干涉归零。
-2. **外部 SolidWorks / STEP 外壳 → `.eprj3` 约束编译器与原生限高 DRC（Case 02 已通过）**
-   - 自动解析异形阶梯外壳 `STEP`，零网格误差提取闭合内腔多边形板框（如 6 顶点 L 形板框）、M2/M3 安装孔与低矮阶梯净高区；
-   - 自动写入图层 11 锁定板框、显式多边形 `CONSTRAINT` 区域及 `DEFAULT (50 mm)` + 局部 `NORMAL` `HEIGHT` 规则；
-   - 经 `lceda-pro format validate` 零新增错误，并实测触发嘉立创 4.1.126 原生 `pcb_Drc.check` 精准拦截低矮区超高按键 `SW1`（`566.9 mil > 137.8 mil`）同时放行同区低矮 Type-C `USB1`。
-3. **`.eprj3` 原生 3D 外壳直写 + 工业增强版 `STEP/STL` 双档生成（Case 01 已通过）**
-   - **原生档**：严格按官方 Schema 与 LF `|\n` 协议写出 `SHELL`（上下壳 `T&B`）、`BOSS`（M3 螺丝柱/沉头）与 `SHELL_ENTITY`（侧开孔），通过 `get3DShellFile` 由嘉立创引擎成功生成并解压导出 `3DShell_*_T/B.step` 与 `.stl`（可在 EDA 内直接 3D 预览和外壳下单）；
-   - **工业增强档**：基于 `build123d` 输出 SolidWorks 可编辑的精确 B-Rep `STEP` 与 3D 打印 `STL`，吸收 `x0pherl/b3dkit`（MIT）公差优先理念，内置**自动 CCW 逆时针板框校正、免螺丝卡扣、顶盖六边形蜂窝散热孔及 3D 打印首层象脚反倒角公差补偿**，整板闭环静态干涉 `= 0.000 mm³`。
-4. **异常与改版冲突双向闭环（Case 03 已通过）+ 诚实证据分级**
-   - 面对壳体压薄或阶梯压顶冲突，同时提供 **分支 A（`modify-shell` 顶盖自动开窗避让，撞壳 `1 → 0`）** 与 **分支 B（`move-component` 锁死未授权器件、仅挪移冲突器件并重跑原生 DRC 与 3D 干涉全归零）**；
-   - 所有报告同时生成机器可读 JSON 与中文 Markdown，严格遵循 `local_static`（本地确定性几何证据）与 `client_required`（必须经嘉立创客户端复验）双层证据分级，绝不把本地静态检查伪装成整板可制造通过。
+3. **结构改版（ECO）碰撞双向闭环回写 PCB + 原生 DRC 复验（Case 03 已通过 · 核心主力）**
+   - 可直接承接外部 SolidWorks 改版外壳或官方 `eext-pcb-enclosure-generator` 导出的外壳 `STEP`；
+   - 面对壳体压薄或阶梯压顶冲突，同时提供 **分支 A（`modify-shell` 顶盖自动开窗避让，撞壳 `1 → 0`）** 与 **分支 B（`move-component` 锁死未授权器件、仅挪移冲突器件回写 `.epcb2` 并重跑嘉立创原生 DRC 与 3D 干涉全归零）**；
+   - 所有报告同时生成机器可读 JSON、中文 Markdown 与离线单文件 HTML 三维碰撞体检报告，严格区分 `local_static` 与 `client_required` 证据分级。
+4. **`.eprj3` 原生 3D 外壳直写与无头 CI 工业壳生成（Case 01 已通过 · 与官方正向插件互补）**
+   - 在无头 CLI/CI 场景下，支持严格按官方 Schema 与 LF `|\n` 协议回写 `.epcb2` 原生 `SHELL`/`BOSS`/`SHELL_ENTITY`（经 `get3DShellFile` 实测导出 `3DShell_*_T/B.step` 与 `.stl`），以及输出带免螺丝卡扣、蜂窝散热孔与首层反倒角补偿的工业级 `STEP/STL`（整板闭环干涉 `= 0.000 mm³`）。
 
 ---
 

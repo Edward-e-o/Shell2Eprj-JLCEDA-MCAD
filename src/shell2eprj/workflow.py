@@ -21,6 +21,7 @@ from typing import Any, Iterable
 
 from .cli_bridge import JlcedaCliBridge
 from .eprj3_io import EpcbDocument
+from .report_3d_html import generate_3d_html_report
 
 try:  # 工业增强档依赖 build123d；缺依赖时审计 / 约束回写仍然可用
     from .enclosure_gen import EnclosureSpec, generate_parametric_enclosure
@@ -439,15 +440,22 @@ def _render_markdown(report: dict) -> str:
     return "\n".join(lines)
 
 
-def write_report_pair(report: dict, json_path: Path, md_path: Path | None = None) -> dict:
-    """同时写机器可读 JSON 与中文 Markdown 双报告。"""
+def write_report_pair(report: dict, json_path: Path, md_path: Path | None = None, html_path: Path | None = None) -> dict:
+    """同时写机器可读 JSON、中文 Markdown 与离线单文件 3D HTML 三件套报告。"""
     json_path = Path(json_path)
     json_path.parent.mkdir(parents=True, exist_ok=True)
     json_path.write_text(json.dumps(report, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
     md_target = Path(md_path) if md_path else json_path.with_suffix(".md")
     md_target.parent.mkdir(parents=True, exist_ok=True)
     md_target.write_text(_render_markdown(report), encoding="utf-8")
-    return {"json": str(json_path), "markdown": str(md_target)}
+    html_target = Path(html_path) if html_path else json_path.with_name(json_path.stem.replace("_report", "") + "_3d_report.html")
+    out = {"json": str(json_path), "markdown": str(md_target)}
+    try:
+        generate_3d_html_report(report, html_target)
+        out["html_3d"] = str(html_target)
+    except Exception as exc:  # noqa: BLE001
+        out["html_3d_error"] = f"{type(exc).__name__}: {exc}"
+    return out
 
 
 # --------------------------------------------------------------------------- #
@@ -562,6 +570,7 @@ def import_shell_to_eprj3(
         "eprj3_path": str(eprj3_path),
         "epcb2_path": str(epcb2),
         "wall_clearance_mm": wall_clearance_mm,
+        "components": [_comp_public(c) for c in doc.list_components()],
         "constraints": constraints,
         "outline_point_count": len(outline),
         "height_region_count": len(regions),
@@ -677,6 +686,7 @@ def build_dual_enclosure(
     # 原始外轮廓：外壳外壁用这个，避免凹进沉板接口
     shell_outline = [(float(p[0]), float(p[1])) for p in doc.get_board_outline_mm()]
     shell_outline_before_notch = list(shell_outline)
+    report["board_outline_mm"] = shell_outline_before_notch
     report["shell_outline_source"] = "未挖槽前的原始板框轮廓"
     report["shell_outline_point_count"] = len(shell_outline_before_notch)
 
@@ -719,9 +729,11 @@ def build_dual_enclosure(
         report["client_drc_after_notch"] = drc_after
         report["collision_check_after_notch"] = check_after
         report["substrate_collision_count_after"] = _count(check_after, "substrate")
+        report["board_outline_after_mm"] = [(float(p[0]), float(p[1])) for p in doc.get_board_outline_mm()]
         board_step = Path(board_step)
     else:
         report["substrate_collision_count_after"] = report["substrate_collision_count_before"]
+        report["board_outline_after_mm"] = shell_outline_before_notch
         report["collision_check_after_notch"] = check_before
     report["notches"] = notches_applied
 

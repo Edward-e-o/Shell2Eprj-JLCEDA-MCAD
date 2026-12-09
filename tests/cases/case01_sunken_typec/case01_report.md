@@ -1,6 +1,6 @@
 # build_dual_enclosure
 
-- 生成时间：2026-12-09 10:35:32
+- 生成时间：2026-12-09 12:22:49
 - eprj3_path：`<REPO_ROOT>\tests\cases\case01_sunken_typec\work_project\case01_work.eprj3`
 - epcb2_path：`<REPO_ROOT>\tests\cases\case01_sunken_typec\work_project\pcb\PCB1.epcb2`
 - out_dir：`<REPO_ROOT>\tests\cases\case01_sunken_typec\outputs`
@@ -907,6 +907,33 @@
 
 1
 
+## board_outline_mm
+
+```json
+[
+  [
+    0.0,
+    0.0
+  ],
+  [
+    50.8,
+    0.0
+  ],
+  [
+    50.8,
+    38.1
+  ],
+  [
+    0.0,
+    38.1
+  ],
+  [
+    0.0,
+    0.0
+  ]
+]
+```
+
 ## shell_outline_source
 
 未挖槽前的原始板框轮廓
@@ -970,7 +997,7 @@
                     "y": 124.01532
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e37",
                   "obj2Type": "SMD Pad",
@@ -986,7 +1013,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e37"
               ],
               "globalIndex": "err18",
@@ -1027,7 +1054,7 @@
                     "y": 120.86532
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e36",
                   "obj2Type": "SMD Pad",
@@ -1043,7 +1070,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e36"
               ],
               "globalIndex": "err19",
@@ -1084,7 +1111,7 @@
                     "y": 98.81832
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e35",
                   "obj2Type": "SMD Pad",
@@ -1100,7 +1127,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e35"
               ],
               "globalIndex": "err20",
@@ -1141,7 +1168,7 @@
                     "y": 101.96831999999999
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e34",
                   "obj2Type": "SMD Pad",
@@ -1157,7 +1184,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e34"
               ],
               "globalIndex": "err21",
@@ -1198,7 +1225,7 @@
                     "y": 103.93677
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e33",
                   "obj2Type": "SMD Pad",
@@ -1214,7 +1241,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e33"
               ],
               "globalIndex": "err22",
@@ -1255,7 +1282,7 @@
                     "y": 105.90477000000001
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e32",
                   "obj2Type": "SMD Pad",
@@ -1271,7 +1298,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e32"
               ],
               "globalIndex": "err23",
@@ -1312,7 +1339,7 @@
                     "y": 107.87377000000001
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e31",
                   "obj2Type": "SMD Pad",
@@ -1328,7 +1355,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e31"
               ],
               "globalIndex": "err24",
@@ -1369,7 +1396,7 @@
                     "y": 109.84177
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e30",
                   "obj2Type": "SMD Pad",
@@ -1385,7 +1412,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e30"
               ],
               "globalIndex": "err25",
@@ -1426,7 +1453,7 @@
                     "y": 111.81076999999999
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e29",
                   "obj2Type": "SMD Pad",
@@ -1442,7 +1469,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e29"
               ],
               "globalIndex": "err26",
@@ -1483,7 +1510,7 @@
                     "y": 113.77877000000001
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e28",
                   "obj2Type": "SMD Pad",
@@ -1499,7 +1526,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e28"
               ],
               "globalIndex": "err27",
@@ -1540,7 +1567,7 @@
                     "y": 115.74776999999999
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e27",
                   "obj2Type": "SMD Pad",
@@ -1556,7 +1583,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e27"
               ],
               "globalIndex": "err28",
@@ -1597,7 +1624,7 @@
                     "y": 117.71577
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e26",
                   "obj2Type": "SMD Pad",
@@ -1613,7 +1640,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e26"
               ],
               "globalIndex": "err29",
@@ -1667,7 +1694,7 @@
                     "y": 90.59644500000002
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e58",
                   "obj2Type": "TH Pad",
@@ -1683,7 +1710,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e58"
               ],
               "globalIndex": "err30",
@@ -1724,7 +1751,7 @@
                     "y": 90.596445
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e60",
                   "obj2Type": "TH Pad",
@@ -1740,7 +1767,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e60"
               ],
               "globalIndex": "err31",
@@ -1781,7 +1808,7 @@
                     "y": 132.36222
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e61",
                   "obj2Type": "TH Pad",
@@ -1797,7 +1824,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e61"
               ],
               "globalIndex": "err32",
@@ -1838,7 +1865,7 @@
                     "y": 134.816935
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e59",
                   "obj2Type": "TH Pad",
@@ -1854,7 +1881,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e59"
               ],
               "globalIndex": "err34",
@@ -1908,7 +1935,7 @@
                     "y": 132.36132
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e61",
                   "obj2Type": "Hole",
@@ -1924,7 +1951,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e61"
               ],
               "globalIndex": "err33",
@@ -2001,7 +2028,7 @@
   ],
   "export_errors": [],
   "board_step_path": "<REPO_ROOT>\\tests\\cases\\case01_sunken_typec\\outputs\\board_step_after_notch\\case01_work_board.step",
-  "board_step_bytes": 7355693,
+  "board_step_bytes": 7355739,
   "native_shell_step_files": [],
   "native_shell_stl_files": []
 }
@@ -2018,18 +2045,6 @@
   "substrate_collisions": [],
   "shell_collisions": [],
   "components_3d": {
-    "C1": {
-      "bbox": {
-        "min_x": 37.6,
-        "min_y": 18.8,
-        "min_z": 1.6,
-        "max_x": 38.6,
-        "max_y": 19.3,
-        "max_z": 2.1
-      },
-      "volume_mm3": 0.239,
-      "solid_count": 1
-    },
     "USB1": {
       "bbox": {
         "min_x": 5.69,
@@ -2054,6 +2069,18 @@
       "volume_mm3": 747.06,
       "solid_count": 1
     },
+    "C1": {
+      "bbox": {
+        "min_x": 37.6,
+        "min_y": 18.8,
+        "min_z": 1.6,
+        "max_x": 38.6,
+        "max_y": 19.3,
+        "max_z": 2.1
+      },
+      "volume_mm3": 0.239,
+      "solid_count": 1
+    },
     "U1": {
       "bbox": {
         "min_x": -0.175,
@@ -2075,6 +2102,49 @@
 
 0
 
+## board_outline_after_mm
+
+```json
+[
+  [
+    0.0,
+    0.0
+  ],
+  [
+    50.8,
+    0.0
+  ],
+  [
+    50.8,
+    38.1
+  ],
+  [
+    0.0,
+    38.1
+  ],
+  [
+    0.0,
+    34.367
+  ],
+  [
+    6.549,
+    34.367
+  ],
+  [
+    6.549,
+    23.143
+  ],
+  [
+    0.0,
+    23.143
+  ],
+  [
+    0.0,
+    0.0
+  ]
+]
+```
+
 ## notches
 
 | ok | designator | edge | center_mm | span_mm | depth_mm |
@@ -2085,18 +2155,6 @@
 
 ```json
 {
-  "C1": {
-    "bbox": {
-      "min_x": 37.6,
-      "min_y": 18.8,
-      "min_z": 1.6,
-      "max_x": 38.6,
-      "max_y": 19.3,
-      "max_z": 2.1
-    },
-    "volume_mm3": 0.239,
-    "solid_count": 1
-  },
   "USB1": {
     "bbox": {
       "min_x": 5.69,
@@ -2119,6 +2177,18 @@
       "max_z": 16.0
     },
     "volume_mm3": 747.06,
+    "solid_count": 1
+  },
+  "C1": {
+    "bbox": {
+      "min_x": 37.6,
+      "min_y": 18.8,
+      "min_z": 1.6,
+      "max_x": 38.6,
+      "max_y": 19.3,
+      "max_z": 2.1
+    },
+    "volume_mm3": 0.239,
     "solid_count": 1
   },
   "U1": {
@@ -2188,16 +2258,16 @@
     }
   ],
   "upsert": {
-    "shell_id": "aea34d04bfac4ea7",
+    "shell_id": "63b4a503ac6b4575",
     "boss_ids": [
-      "7fa043b73d014c85",
-      "5433242fc9a9478e",
-      "1d258347f4b640c1",
-      "bf6ea2b168504743"
+      "2792d042911346c5",
+      "d428464a1925425a",
+      "c362f519de8c410e",
+      "f17652c46ae44747"
     ],
     "slot_ids": [
-      "926ec63a68f84f84",
-      "500dee5133734dbb"
+      "242f673d95124bf9",
+      "cfd667b5a4e24e63"
     ]
   },
   "save": {
@@ -2354,7 +2424,7 @@
                       "y": 124.01532
                     },
                     "name": "copperThickness1oz",
-                    "obj1": "b7f9c598b30149cd",
+                    "obj1": "f33066a8f01640c9",
                     "obj1Type": "Board Outline",
                     "obj2": "35d4e6b6b1d311c5e37",
                     "obj2Type": "SMD Pad",
@@ -2370,7 +2440,7 @@
                   }
                 },
                 "objs": [
-                  "b7f9c598b30149cd",
+                  "f33066a8f01640c9",
                   "35d4e6b6b1d311c5e37"
                 ],
                 "globalIndex": "err18",
@@ -2411,7 +2481,7 @@
                       "y": 120.86532
                     },
                     "name": "copperThickness1oz",
-                    "obj1": "b7f9c598b30149cd",
+                    "obj1": "f33066a8f01640c9",
                     "obj1Type": "Board Outline",
                     "obj2": "35d4e6b6b1d311c5e36",
                     "obj2Type": "SMD Pad",
@@ -2427,7 +2497,7 @@
                   }
                 },
                 "objs": [
-                  "b7f9c598b30149cd",
+                  "f33066a8f01640c9",
                   "35d4e6b6b1d311c5e36"
                 ],
                 "globalIndex": "err19",
@@ -2468,7 +2538,7 @@
                       "y": 98.81832
                     },
                     "name": "copperThickness1oz",
-                    "obj1": "b7f9c598b30149cd",
+                    "obj1": "f33066a8f01640c9",
                     "obj1Type": "Board Outline",
                     "obj2": "35d4e6b6b1d311c5e35",
                     "obj2Type": "SMD Pad",
@@ -2484,7 +2554,7 @@
                   }
                 },
                 "objs": [
-                  "b7f9c598b30149cd",
+                  "f33066a8f01640c9",
                   "35d4e6b6b1d311c5e35"
                 ],
                 "globalIndex": "err20",
@@ -2525,7 +2595,7 @@
                       "y": 101.96831999999999
                     },
                     "name": "copperThickness1oz",
-                    "obj1": "b7f9c598b30149cd",
+                    "obj1": "f33066a8f01640c9",
                     "obj1Type": "Board Outline",
                     "obj2": "35d4e6b6b1d311c5e34",
                     "obj2Type": "SMD Pad",
@@ -2541,7 +2611,7 @@
                   }
                 },
                 "objs": [
-                  "b7f9c598b30149cd",
+                  "f33066a8f01640c9",
                   "35d4e6b6b1d311c5e34"
                 ],
                 "globalIndex": "err21",
@@ -2582,7 +2652,7 @@
                       "y": 103.93677
                     },
                     "name": "copperThickness1oz",
-                    "obj1": "b7f9c598b30149cd",
+                    "obj1": "f33066a8f01640c9",
                     "obj1Type": "Board Outline",
                     "obj2": "35d4e6b6b1d311c5e33",
                     "obj2Type": "SMD Pad",
@@ -2598,7 +2668,7 @@
                   }
                 },
                 "objs": [
-                  "b7f9c598b30149cd",
+                  "f33066a8f01640c9",
                   "35d4e6b6b1d311c5e33"
                 ],
                 "globalIndex": "err22",
@@ -2639,7 +2709,7 @@
                       "y": 105.90477000000001
                     },
                     "name": "copperThickness1oz",
-                    "obj1": "b7f9c598b30149cd",
+                    "obj1": "f33066a8f01640c9",
                     "obj1Type": "Board Outline",
                     "obj2": "35d4e6b6b1d311c5e32",
                     "obj2Type": "SMD Pad",
@@ -2655,7 +2725,7 @@
                   }
                 },
                 "objs": [
-                  "b7f9c598b30149cd",
+                  "f33066a8f01640c9",
                   "35d4e6b6b1d311c5e32"
                 ],
                 "globalIndex": "err23",
@@ -2696,7 +2766,7 @@
                       "y": 107.87377000000001
                     },
                     "name": "copperThickness1oz",
-                    "obj1": "b7f9c598b30149cd",
+                    "obj1": "f33066a8f01640c9",
                     "obj1Type": "Board Outline",
                     "obj2": "35d4e6b6b1d311c5e31",
                     "obj2Type": "SMD Pad",
@@ -2712,7 +2782,7 @@
                   }
                 },
                 "objs": [
-                  "b7f9c598b30149cd",
+                  "f33066a8f01640c9",
                   "35d4e6b6b1d311c5e31"
                 ],
                 "globalIndex": "err24",
@@ -2753,7 +2823,7 @@
                       "y": 109.84177
                     },
                     "name": "copperThickness1oz",
-                    "obj1": "b7f9c598b30149cd",
+                    "obj1": "f33066a8f01640c9",
                     "obj1Type": "Board Outline",
                     "obj2": "35d4e6b6b1d311c5e30",
                     "obj2Type": "SMD Pad",
@@ -2769,7 +2839,7 @@
                   }
                 },
                 "objs": [
-                  "b7f9c598b30149cd",
+                  "f33066a8f01640c9",
                   "35d4e6b6b1d311c5e30"
                 ],
                 "globalIndex": "err25",
@@ -2810,7 +2880,7 @@
                       "y": 111.81076999999999
                     },
                     "name": "copperThickness1oz",
-                    "obj1": "b7f9c598b30149cd",
+                    "obj1": "f33066a8f01640c9",
                     "obj1Type": "Board Outline",
                     "obj2": "35d4e6b6b1d311c5e29",
                     "obj2Type": "SMD Pad",
@@ -2826,7 +2896,7 @@
                   }
                 },
                 "objs": [
-                  "b7f9c598b30149cd",
+                  "f33066a8f01640c9",
                   "35d4e6b6b1d311c5e29"
                 ],
                 "globalIndex": "err26",
@@ -2867,7 +2937,7 @@
                       "y": 113.77877000000001
                     },
                     "name": "copperThickness1oz",
-                    "obj1": "b7f9c598b30149cd",
+                    "obj1": "f33066a8f01640c9",
                     "obj1Type": "Board Outline",
                     "obj2": "35d4e6b6b1d311c5e28",
                     "obj2Type": "SMD Pad",
@@ -2883,7 +2953,7 @@
                   }
                 },
                 "objs": [
-                  "b7f9c598b30149cd",
+                  "f33066a8f01640c9",
                   "35d4e6b6b1d311c5e28"
                 ],
                 "globalIndex": "err27",
@@ -2924,7 +2994,7 @@
                       "y": 115.74776999999999
                     },
                     "name": "copperThickness1oz",
-                    "obj1": "b7f9c598b30149cd",
+                    "obj1": "f33066a8f01640c9",
                     "obj1Type": "Board Outline",
                     "obj2": "35d4e6b6b1d311c5e27",
                     "obj2Type": "SMD Pad",
@@ -2940,7 +3010,7 @@
                   }
                 },
                 "objs": [
-                  "b7f9c598b30149cd",
+                  "f33066a8f01640c9",
                   "35d4e6b6b1d311c5e27"
                 ],
                 "globalIndex": "err28",
@@ -2981,7 +3051,7 @@
                       "y": 117.71577
                     },
                     "name": "copperThickness1oz",
-                    "obj1": "b7f9c598b30149cd",
+                    "obj1": "f33066a8f01640c9",
                     "obj1Type": "Board Outline",
                     "obj2": "35d4e6b6b1d311c5e26",
                     "obj2Type": "SMD Pad",
@@ -2997,7 +3067,7 @@
                   }
                 },
                 "objs": [
-                  "b7f9c598b30149cd",
+                  "f33066a8f01640c9",
                   "35d4e6b6b1d311c5e26"
                 ],
                 "globalIndex": "err29",
@@ -3051,7 +3121,7 @@
                       "y": 90.59644500000002
                     },
                     "name": "copperThickness1oz",
-                    "obj1": "b7f9c598b30149cd",
+                    "obj1": "f33066a8f01640c9",
                     "obj1Type": "Board Outline",
                     "obj2": "35d4e6b6b1d311c5e58",
                     "obj2Type": "TH Pad",
@@ -3067,7 +3137,7 @@
                   }
                 },
                 "objs": [
-                  "b7f9c598b30149cd",
+                  "f33066a8f01640c9",
                   "35d4e6b6b1d311c5e58"
                 ],
                 "globalIndex": "err30",
@@ -3108,7 +3178,7 @@
                       "y": 90.596445
                     },
                     "name": "copperThickness1oz",
-                    "obj1": "b7f9c598b30149cd",
+                    "obj1": "f33066a8f01640c9",
                     "obj1Type": "Board Outline",
                     "obj2": "35d4e6b6b1d311c5e60",
                     "obj2Type": "TH Pad",
@@ -3124,7 +3194,7 @@
                   }
                 },
                 "objs": [
-                  "b7f9c598b30149cd",
+                  "f33066a8f01640c9",
                   "35d4e6b6b1d311c5e60"
                 ],
                 "globalIndex": "err31",
@@ -3165,7 +3235,7 @@
                       "y": 132.36222
                     },
                     "name": "copperThickness1oz",
-                    "obj1": "b7f9c598b30149cd",
+                    "obj1": "f33066a8f01640c9",
                     "obj1Type": "Board Outline",
                     "obj2": "35d4e6b6b1d311c5e61",
                     "obj2Type": "TH Pad",
@@ -3181,7 +3251,7 @@
                   }
                 },
                 "objs": [
-                  "b7f9c598b30149cd",
+                  "f33066a8f01640c9",
                   "35d4e6b6b1d311c5e61"
                 ],
                 "globalIndex": "err32",
@@ -3222,7 +3292,7 @@
                       "y": 134.816935
                     },
                     "name": "copperThickness1oz",
-                    "obj1": "b7f9c598b30149cd",
+                    "obj1": "f33066a8f01640c9",
                     "obj1Type": "Board Outline",
                     "obj2": "35d4e6b6b1d311c5e59",
                     "obj2Type": "TH Pad",
@@ -3238,7 +3308,7 @@
                   }
                 },
                 "objs": [
-                  "b7f9c598b30149cd",
+                  "f33066a8f01640c9",
                   "35d4e6b6b1d311c5e59"
                 ],
                 "globalIndex": "err34",
@@ -3292,7 +3362,7 @@
                       "y": 132.36132
                     },
                     "name": "copperThickness1oz",
-                    "obj1": "b7f9c598b30149cd",
+                    "obj1": "f33066a8f01640c9",
                     "obj1Type": "Board Outline",
                     "obj2": "35d4e6b6b1d311c5e61",
                     "obj2Type": "Hole",
@@ -3308,7 +3378,7 @@
                   }
                 },
                 "objs": [
-                  "b7f9c598b30149cd",
+                  "f33066a8f01640c9",
                   "35d4e6b6b1d311c5e61"
                 ],
                 "globalIndex": "err33",
@@ -3483,7 +3553,7 @@
                     "y": 124.01532
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e37",
                   "obj2Type": "SMD Pad",
@@ -3499,7 +3569,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e37"
               ],
               "globalIndex": "err18",
@@ -3540,7 +3610,7 @@
                     "y": 120.86532
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e36",
                   "obj2Type": "SMD Pad",
@@ -3556,7 +3626,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e36"
               ],
               "globalIndex": "err19",
@@ -3597,7 +3667,7 @@
                     "y": 98.81832
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e35",
                   "obj2Type": "SMD Pad",
@@ -3613,7 +3683,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e35"
               ],
               "globalIndex": "err20",
@@ -3654,7 +3724,7 @@
                     "y": 101.96831999999999
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e34",
                   "obj2Type": "SMD Pad",
@@ -3670,7 +3740,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e34"
               ],
               "globalIndex": "err21",
@@ -3711,7 +3781,7 @@
                     "y": 103.93677
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e33",
                   "obj2Type": "SMD Pad",
@@ -3727,7 +3797,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e33"
               ],
               "globalIndex": "err22",
@@ -3768,7 +3838,7 @@
                     "y": 105.90477000000001
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e32",
                   "obj2Type": "SMD Pad",
@@ -3784,7 +3854,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e32"
               ],
               "globalIndex": "err23",
@@ -3825,7 +3895,7 @@
                     "y": 107.87377000000001
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e31",
                   "obj2Type": "SMD Pad",
@@ -3841,7 +3911,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e31"
               ],
               "globalIndex": "err24",
@@ -3882,7 +3952,7 @@
                     "y": 109.84177
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e30",
                   "obj2Type": "SMD Pad",
@@ -3898,7 +3968,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e30"
               ],
               "globalIndex": "err25",
@@ -3939,7 +4009,7 @@
                     "y": 111.81076999999999
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e29",
                   "obj2Type": "SMD Pad",
@@ -3955,7 +4025,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e29"
               ],
               "globalIndex": "err26",
@@ -3996,7 +4066,7 @@
                     "y": 113.77877000000001
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e28",
                   "obj2Type": "SMD Pad",
@@ -4012,7 +4082,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e28"
               ],
               "globalIndex": "err27",
@@ -4053,7 +4123,7 @@
                     "y": 115.74776999999999
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e27",
                   "obj2Type": "SMD Pad",
@@ -4069,7 +4139,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e27"
               ],
               "globalIndex": "err28",
@@ -4110,7 +4180,7 @@
                     "y": 117.71577
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e26",
                   "obj2Type": "SMD Pad",
@@ -4126,7 +4196,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e26"
               ],
               "globalIndex": "err29",
@@ -4180,7 +4250,7 @@
                     "y": 90.59644500000002
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e58",
                   "obj2Type": "TH Pad",
@@ -4196,7 +4266,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e58"
               ],
               "globalIndex": "err30",
@@ -4237,7 +4307,7 @@
                     "y": 90.596445
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e60",
                   "obj2Type": "TH Pad",
@@ -4253,7 +4323,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e60"
               ],
               "globalIndex": "err31",
@@ -4294,7 +4364,7 @@
                     "y": 132.36222
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e61",
                   "obj2Type": "TH Pad",
@@ -4310,7 +4380,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e61"
               ],
               "globalIndex": "err32",
@@ -4351,7 +4421,7 @@
                     "y": 134.816935
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e59",
                   "obj2Type": "TH Pad",
@@ -4367,7 +4437,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e59"
               ],
               "globalIndex": "err34",
@@ -4421,7 +4491,7 @@
                     "y": 132.36132
                   },
                   "name": "copperThickness1oz",
-                  "obj1": "b7f9c598b30149cd",
+                  "obj1": "f33066a8f01640c9",
                   "obj1Type": "Board Outline",
                   "obj2": "35d4e6b6b1d311c5e61",
                   "obj2Type": "Hole",
@@ -4437,7 +4507,7 @@
                 }
               },
               "objs": [
-                "b7f9c598b30149cd",
+                "f33066a8f01640c9",
                 "35d4e6b6b1d311c5e61"
               ],
               "globalIndex": "err33",

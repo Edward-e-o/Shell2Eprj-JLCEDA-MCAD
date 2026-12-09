@@ -1,6 +1,6 @@
 # import_shell_to_eprj3
 
-- 生成时间：2026-12-09 10:35:49
+- 生成时间：2026-12-09 12:23:06
 - eprj3_path：`<REPO_ROOT>\tests\cases\case02_l_step_shell\work_project\case02_work.eprj3`
 - epcb2_path：`<REPO_ROOT>\tests\cases\case02_l_step_shell\work_project\pcb\PCB1.epcb2`
 - shell_step_path：`<REPO_ROOT>\tests\cases\case02_l_step_shell\input_l_stepped_shell.step`
@@ -32,6 +32,14 @@
 ## wall_clearance_mm
 
 0.3
+
+## components
+
+| designator | x_mm | y_mm | layer_id | angle | locked |
+| --- | --- | --- | --- | --- | --- |
+| USB1 | 10.16 | 19.05 | 1 | 0.0 | False |
+| SW1 | 14.0 | 11.0 | 1 | 0.0 | False |
+| C1 | 38.1 | 19.05 | 1 | 0.0 | False |
 
 ## constraints
 
@@ -119,13 +127,13 @@
 
 ## outline_applied
 
-06eb8f5a426e4fce
+cfd06d77ffa14ee9
 
 ## height_regions_applied
 
 | name | rule | region_id | ok |
 | --- | --- | --- | --- |
-| LOW_Z_1 | LOW_Z_1 | 66d11feaff714d64 | True |
+| LOW_Z_1 | LOW_Z_1 | dfeeb78f99374837 | True |
 
 ## save
 

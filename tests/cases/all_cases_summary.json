@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-09T10:33:53",
+  "generated_at": "2026-12-09T12:21:17",
   "python": "3.13.17",
   "cases_dir": "<REPO_ROOT>\\tests\\cases",
   "cases": [
@@ -45,7 +45,8 @@
         "final_collision_volume_mm3": 0.0,
         "reports": {
           "json": "<REPO_ROOT>\\tests\\cases\\case01_sunken_typec\\case01_report.json",
-          "markdown": "<REPO_ROOT>\\tests\\cases\\case01_sunken_typec\\case01_report.md"
+          "markdown": "<REPO_ROOT>\\tests\\cases\\case01_sunken_typec\\case01_report.md",
+          "html_3d": "<REPO_ROOT>\\tests\\cases\\case01_sunken_typec\\case01_3d_report.html"
         }
       }
     },
@@ -98,7 +99,8 @@
         "height_violation_hits": 4,
         "reports": {
           "json": "<REPO_ROOT>\\tests\\cases\\case02_l_step_shell\\case02_report.json",
-          "markdown": "<REPO_ROOT>\\tests\\cases\\case02_l_step_shell\\case02_report.md"
+          "markdown": "<REPO_ROOT>\\tests\\cases\\case02_l_step_shell\\case02_report.md",
+          "html_3d": "<REPO_ROOT>\\tests\\cases\\case02_l_step_shell\\case02_3d_report.html"
         }
       }
     },
@@ -162,7 +164,8 @@
         "branch_b_after_volume_mm3": 0.0,
         "reports": {
           "json": "<REPO_ROOT>\\tests\\cases\\case03_eco_conflict\\case03_report.json",
-          "markdown": "<REPO_ROOT>\\tests\\cases\\case03_eco_conflict\\case03_report.md"
+          "markdown": "<REPO_ROOT>\\tests\\cases\\case03_eco_conflict\\case03_report.md",
+          "html_3d": "<REPO_ROOT>\\tests\\cases\\case03_eco_conflict\\case03_3d_report.html"
         }
       }
     }

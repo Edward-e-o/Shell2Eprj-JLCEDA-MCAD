@@ -4,6 +4,32 @@
   "eprj3_path": "<REPO_ROOT>\\tests\\cases\\case02_l_step_shell\\work_project\\case02_work.eprj3",
   "epcb2_path": "<REPO_ROOT>\\tests\\cases\\case02_l_step_shell\\work_project\\pcb\\PCB1.epcb2",
   "wall_clearance_mm": 0.3,
+  "components": [
+    {
+      "designator": "USB1",
+      "x_mm": 10.16,
+      "y_mm": 19.05,
+      "layer_id": 1,
+      "angle": 0.0,
+      "locked": false
+    },
+    {
+      "designator": "SW1",
+      "x_mm": 14.0,
+      "y_mm": 11.0,
+      "layer_id": 1,
+      "angle": 0.0,
+      "locked": false
+    },
+    {
+      "designator": "C1",
+      "x_mm": 38.1,
+      "y_mm": 19.05,
+      "layer_id": 1,
+      "angle": 0.0,
+      "locked": false
+    }
+  ],
   "constraints": {
     "shell_bbox_mm": {
       "min_x": -2.5,
@@ -77,12 +103,12 @@
   },
   "outline_point_count": 6,
   "height_region_count": 1,
-  "outline_applied": "06eb8f5a426e4fce",
+  "outline_applied": "cfd06d77ffa14ee9",
   "height_regions_applied": [
     {
       "name": "LOW_Z_1",
       "rule": "LOW_Z_1",
-      "region_id": "66d11feaff714d64",
+      "region_id": "dfeeb78f99374837",
       "ok": true
     }
   ],

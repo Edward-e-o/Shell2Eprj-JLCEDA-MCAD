@@ -210,7 +210,33 @@ class JlcedaCliBridge:
         out_step_path: Path | None = None,
         out_shell_step_dir: Path | None = None,
         out_shell_stl_dir: Path | None = None,
-        timeout_sec: int = 120,
+        timeout_sec: int = 90,
+        max_attempts: int = 2,
+    ) -> dict:
+        last_result: dict = {}
+        for attempt in range(max(1, int(max_attempts))):
+            last_result = self._check_drc_and_export_3d_once(
+                eprj3_path=eprj3_path,
+                out_step_path=out_step_path,
+                out_shell_step_dir=out_shell_step_dir,
+                out_shell_stl_dir=out_shell_stl_dir,
+                timeout_sec=timeout_sec,
+            )
+            if last_result.get("ok"):
+                return last_result
+            err = last_result.get("invoke_error")
+            code = err.get("code") if isinstance(err, dict) else ""
+            if code != "REQUEST_TIMEOUT" or attempt + 1 >= max_attempts:
+                return last_result
+        return last_result
+
+    def _check_drc_and_export_3d_once(
+        self,
+        eprj3_path: Path,
+        out_step_path: Path | None = None,
+        out_shell_step_dir: Path | None = None,
+        out_shell_stl_dir: Path | None = None,
+        timeout_sec: int = 90,
     ) -> dict:
         want_step = out_step_path is not None
         want_sh_step = out_shell_step_dir is not None

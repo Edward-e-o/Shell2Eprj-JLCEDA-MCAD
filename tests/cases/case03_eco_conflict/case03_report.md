@@ -1,6 +1,6 @@
 # case03_eco_conflict
 
-- 生成时间：2026-12-09 10:36:59
+- 生成时间：2026-12-09 12:24:12
 
 ## branch_a
 
@@ -135,18 +135,6 @@
         "volume_mm3": 0.239,
         "solid_count": 1
       },
-      "USB1": {
-        "bbox": {
-          "min_x": 5.69,
-          "min_y": 14.06,
-          "min_z": 0.7,
-          "max_x": 14.63,
-          "max_y": 21.64,
-          "max_z": 4.86
-        },
-        "volume_mm3": 115.446,
-        "solid_count": 2
-      },
       "SW1": {
         "bbox": {
           "min_x": 18.6,
@@ -158,6 +146,18 @@
         },
         "volume_mm3": 747.06,
         "solid_count": 1
+      },
+      "USB1": {
+        "bbox": {
+          "min_x": 5.69,
+          "min_y": 14.06,
+          "min_z": 0.7,
+          "max_x": 14.63,
+          "max_y": 21.64,
+          "max_z": 4.86
+        },
+        "volume_mm3": 115.446,
+        "solid_count": 2
       }
     },
     "ok": true
@@ -175,18 +175,6 @@
       "volume_mm3": 0.239,
       "solid_count": 1
     },
-    "USB1": {
-      "bbox": {
-        "min_x": 5.69,
-        "min_y": 14.06,
-        "min_z": 0.7,
-        "max_x": 14.63,
-        "max_y": 21.64,
-        "max_z": 4.86
-      },
-      "volume_mm3": 115.446,
-      "solid_count": 2
-    },
     "SW1": {
       "bbox": {
         "min_x": 18.6,
@@ -198,6 +186,18 @@
       },
       "volume_mm3": 747.06,
       "solid_count": 1
+    },
+    "USB1": {
+      "bbox": {
+        "min_x": 5.69,
+        "min_y": 14.06,
+        "min_z": 0.7,
+        "max_x": 14.63,
+        "max_y": 21.64,
+        "max_z": 4.86
+      },
+      "volume_mm3": 115.446,
+      "solid_count": 2
     }
   },
   "before_collisions": [
@@ -278,18 +278,6 @@
         "volume_mm3": 0.239,
         "solid_count": 1
       },
-      "USB1": {
-        "bbox": {
-          "min_x": 5.69,
-          "min_y": 14.06,
-          "min_z": 0.7,
-          "max_x": 14.63,
-          "max_y": 21.64,
-          "max_z": 4.86
-        },
-        "volume_mm3": 115.446,
-        "solid_count": 2
-      },
       "SW1": {
         "bbox": {
           "min_x": 18.6,
@@ -301,6 +289,18 @@
         },
         "volume_mm3": 747.06,
         "solid_count": 1
+      },
+      "USB1": {
+        "bbox": {
+          "min_x": 5.69,
+          "min_y": 14.06,
+          "min_z": 0.7,
+          "max_x": 14.63,
+          "max_y": 21.64,
+          "max_z": 4.86
+        },
+        "volume_mm3": 115.446,
+        "solid_count": 2
       }
     },
     "ok": true
@@ -458,7 +458,7 @@
     ],
     "export_errors": [],
     "board_step_path": "<REPO_ROOT>\\tests\\cases\\case03_eco_conflict\\out_branch_b\\board_step_before\\case03_branch_b_board.step",
-    "board_step_bytes": 4243162,
+    "board_step_bytes": 4243194,
     "native_shell_step_files": [],
     "native_shell_stl_files": []
   },
@@ -491,18 +491,6 @@
       }
     ],
     "components_3d": {
-      "C1": {
-        "bbox": {
-          "min_x": 37.6,
-          "min_y": 18.8,
-          "min_z": 1.6,
-          "max_x": 38.6,
-          "max_y": 19.3,
-          "max_z": 2.1
-        },
-        "volume_mm3": 0.239,
-        "solid_count": 1
-      },
       "USB1": {
         "bbox": {
           "min_x": 5.69,
@@ -526,23 +514,23 @@
         },
         "volume_mm3": 747.06,
         "solid_count": 1
+      },
+      "C1": {
+        "bbox": {
+          "min_x": 37.6,
+          "min_y": 18.8,
+          "min_z": 1.6,
+          "max_x": 38.6,
+          "max_y": 19.3,
+          "max_z": 2.1
+        },
+        "volume_mm3": 0.239,
+        "solid_count": 1
       }
     },
     "ok": true
   },
   "components_3d": {
-    "C1": {
-      "bbox": {
-        "min_x": 37.6,
-        "min_y": 18.8,
-        "min_z": 1.6,
-        "max_x": 38.6,
-        "max_y": 19.3,
-        "max_z": 2.1
-      },
-      "volume_mm3": 0.239,
-      "solid_count": 1
-    },
     "USB1": {
       "bbox": {
         "min_x": 5.69,
@@ -565,6 +553,18 @@
         "max_z": 16.0
       },
       "volume_mm3": 747.06,
+      "solid_count": 1
+    },
+    "C1": {
+      "bbox": {
+        "min_x": 37.6,
+        "min_y": 18.8,
+        "min_z": 1.6,
+        "max_x": 38.6,
+        "max_y": 19.3,
+        "max_z": 2.1
+      },
+      "volume_mm3": 0.239,
       "solid_count": 1
     }
   },
@@ -812,18 +812,6 @@
         "volume_mm3": 0.239,
         "solid_count": 1
       },
-      "USB1": {
-        "bbox": {
-          "min_x": 5.69,
-          "min_y": 14.06,
-          "min_z": 0.7,
-          "max_x": 14.63,
-          "max_y": 21.64,
-          "max_z": 4.86
-        },
-        "volume_mm3": 115.446,
-        "solid_count": 2
-      },
       "SW1": {
         "bbox": {
           "min_x": 38.2,
@@ -835,6 +823,18 @@
         },
         "volume_mm3": 747.06,
         "solid_count": 1
+      },
+      "USB1": {
+        "bbox": {
+          "min_x": 5.69,
+          "min_y": 14.06,
+          "min_z": 0.7,
+          "max_x": 14.63,
+          "max_y": 21.64,
+          "max_z": 4.86
+        },
+        "volume_mm3": 115.446,
+        "solid_count": 2
       }
     },
     "ok": true
