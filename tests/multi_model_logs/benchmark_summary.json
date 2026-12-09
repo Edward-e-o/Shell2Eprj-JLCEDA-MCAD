@@ -1,0 +1,194 @@
+{
+  "artwork": "shell2eprj v0.1.0",
+  "tool_count": 4,
+  "timeout_s": 90,
+  "generated_at": "2026-12-09T10:42:35",
+  "models": [
+    {
+      "vendor": "DeepSeek",
+      "model": "opencode/deepseek-v4.1-flash-free",
+      "tasks_passed": 3,
+      "tasks_total": 3,
+      "pass_rate": 100.0,
+      "avg_elapsed_s": 8.89,
+      "command": "\"<USER_HOME>\\AppData\\Local\\Programs\\ai.opencode.desktop\\resources\\opencode-cli.exe\" --standalone run --model opencode/deepseek-v4.1-flash-free --format json \"<prompt>\"",
+      "per_task": {
+        "T1": {
+          "passed": true,
+          "elapsed_s": 7.33,
+          "errors": []
+        },
+        "T2": {
+          "passed": true,
+          "elapsed_s": 10.12,
+          "errors": []
+        },
+        "T3": {
+          "passed": true,
+          "elapsed_s": 9.21,
+          "errors": []
+        }
+      }
+    },
+    {
+      "vendor": "Xiaomi (小米)",
+      "model": "opencode/mimo-v2.6-flash-free",
+      "tasks_passed": 3,
+      "tasks_total": 3,
+      "pass_rate": 100.0,
+      "avg_elapsed_s": 13.78,
+      "command": "\"<USER_HOME>\\AppData\\Local\\Programs\\ai.opencode.desktop\\resources\\opencode-cli.exe\" --standalone run --model opencode/mimo-v2.6-flash-free --format json \"<prompt>\"",
+      "per_task": {
+        "T1": {
+          "passed": true,
+          "elapsed_s": 15.77,
+          "errors": []
+        },
+        "T2": {
+          "passed": true,
+          "elapsed_s": 10.63,
+          "errors": []
+        },
+        "T3": {
+          "passed": true,
+          "elapsed_s": 14.93,
+          "errors": []
+        }
+      }
+    },
+    {
+      "vendor": "Tencent (腾讯混元)",
+      "model": "opencode/hy4-flash-free",
+      "tasks_passed": 3,
+      "tasks_total": 3,
+      "pass_rate": 100.0,
+      "avg_elapsed_s": 10.74,
+      "command": "\"<USER_HOME>\\AppData\\Local\\Programs\\ai.opencode.desktop\\resources\\opencode-cli.exe\" --standalone run --model opencode/hy4-flash-free --format json \"<prompt>\"",
+      "per_task": {
+        "T1": {
+          "passed": true,
+          "elapsed_s": 8.46,
+          "errors": []
+        },
+        "T2": {
+          "passed": true,
+          "elapsed_s": 12.34,
+          "errors": []
+        },
+        "T3": {
+          "passed": true,
+          "elapsed_s": 11.41,
+          "errors": []
+        }
+      }
+    },
+    {
+      "vendor": "NVIDIA",
+      "model": "opencode/nemotron-3.5-lightning-free",
+      "tasks_passed": 3,
+      "tasks_total": 3,
+      "pass_rate": 100.0,
+      "avg_elapsed_s": 11.18,
+      "command": "\"<USER_HOME>\\AppData\\Local\\Programs\\ai.opencode.desktop\\resources\\opencode-cli.exe\" --standalone run --model opencode/nemotron-3.5-lightning-free --format json \"<prompt>\"",
+      "per_task": {
+        "T1": {
+          "passed": true,
+          "elapsed_s": 10.29,
+          "errors": []
+        },
+        "T2": {
+          "passed": true,
+          "elapsed_s": 13.17,
+          "errors": []
+        },
+        "T3": {
+          "passed": true,
+          "elapsed_s": 10.09,
+          "errors": []
+        }
+      }
+    },
+    {
+      "vendor": "Recursive",
+      "model": "opencode/flint-40b-free",
+      "tasks_passed": 1,
+      "tasks_total": 3,
+      "pass_rate": 33.3,
+      "avg_elapsed_s": 34.57,
+      "command": "\"<USER_HOME>\\AppData\\Local\\Programs\\ai.opencode.desktop\\resources\\opencode-cli.exe\" --standalone run --model opencode/flint-40b-free --format json \"<prompt>\"",
+      "per_task": {
+        "T1": {
+          "passed": true,
+          "elapsed_s": 13.66,
+          "errors": []
+        },
+        "T2": {
+          "passed": false,
+          "elapsed_s": 90.03,
+          "errors": [
+            "timeout after 90s"
+          ]
+        },
+        "T3": {
+          "passed": false,
+          "elapsed_s": 0.01,
+          "errors": [
+            "cli exit 3221225794: "
+          ]
+        }
+      }
+    },
+    {
+      "vendor": "SubQ",
+      "model": "opencode/subq-savant-1.4-free",
+      "tasks_passed": 3,
+      "tasks_total": 3,
+      "pass_rate": 100.0,
+      "avg_elapsed_s": 9.38,
+      "command": "\"<USER_HOME>\\AppData\\Local\\Programs\\ai.opencode.desktop\\resources\\opencode-cli.exe\" --standalone run --model opencode/subq-savant-1.4-free --format json \"<prompt>\"",
+      "per_task": {
+        "T1": {
+          "passed": true,
+          "elapsed_s": 10.14,
+          "errors": []
+        },
+        "T2": {
+          "passed": true,
+          "elapsed_s": 11.02,
+          "errors": []
+        },
+        "T3": {
+          "passed": true,
+          "elapsed_s": 6.97,
+          "errors": []
+        }
+      }
+    },
+    {
+      "vendor": "Our-Free / Kilo Auto",
+      "model": "our-free/kilo-auto/free",
+      "tasks_passed": 3,
+      "tasks_total": 3,
+      "pass_rate": 100.0,
+      "avg_elapsed_s": 6.96,
+      "command": "\"<USER_HOME>\\AppData\\Local\\Programs\\ai.opencode.desktop\\resources\\opencode-cli.exe\" --standalone run --model our-free/kilo-auto/free --format json \"<prompt>\"",
+      "per_task": {
+        "T1": {
+          "passed": true,
+          "elapsed_s": 5.93,
+          "errors": []
+        },
+        "T2": {
+          "passed": true,
+          "elapsed_s": 8.2,
+          "errors": []
+        },
+        "T3": {
+          "passed": true,
+          "elapsed_s": 6.76,
+          "errors": []
+        }
+      }
+    }
+  ]
+}

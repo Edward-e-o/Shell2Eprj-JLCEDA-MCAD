@@ -1,0 +1,171 @@
+{
+  "generated_at": "2026-12-09T10:33:53",
+  "python": "3.13.17",
+  "cases_dir": "<REPO_ROOT>\\tests\\cases",
+  "cases": [
+    {
+      "case": "case01_sunken_typec",
+      "passed": true,
+      "assertions": [
+        {
+          "field": "substrate_collision_count_before",
+          "ok": true,
+          "actual": 1,
+          "expected": ">= 1"
+        },
+        {
+          "field": "substrate_collision_count_after",
+          "ok": true,
+          "actual": 0,
+          "expected": "== 0"
+        },
+        {
+          "field": "native_enclosure.format_validation.ok_authored",
+          "ok": true,
+          "actual": true,
+          "expected": "is True"
+        },
+        {
+          "field": "len(native_enclosure.client_export.native_shell_step_files)",
+          "ok": true,
+          "actual": 2,
+          "expected": ">= 1"
+        },
+        {
+          "field": "final_verified_zero",
+          "ok": true,
+          "actual": true,
+          "expected": "is True"
+        }
+      ],
+      "details": {
+        "substrate_collision_count_before": 1,
+        "substrate_collision_count_after": 0,
+        "native_shell_step_files": 2,
+        "final_collision_volume_mm3": 0.0,
+        "reports": {
+          "json": "<REPO_ROOT>\\tests\\cases\\case01_sunken_typec\\case01_report.json",
+          "markdown": "<REPO_ROOT>\\tests\\cases\\case01_sunken_typec\\case01_report.md"
+        }
+      }
+    },
+    {
+      "case": "case02_l_step_shell",
+      "passed": true,
+      "assertions": [
+        {
+          "field": "outline_point_count",
+          "ok": true,
+          "actual": 6,
+          "expected": "== 6"
+        },
+        {
+          "field": "len(constraints.mounting_holes_mm)",
+          "ok": true,
+          "actual": 3,
+          "expected": "== 3"
+        },
+        {
+          "field": "height_region_count",
+          "ok": true,
+          "actual": 1,
+          "expected": ">= 1"
+        },
+        {
+          "field": "constraints.height_regions_mm[0].max_component_height_mm",
+          "ok": true,
+          "actual": 3.5,
+          "expected": "2.5 ~ 3.5"
+        },
+        {
+          "field": "format_validation.ok_authored",
+          "ok": true,
+          "actual": true,
+          "expected": "is True"
+        },
+        {
+          "field": "len(height_violation_hits)",
+          "ok": true,
+          "actual": 4,
+          "expected": ">= 1"
+        }
+      ],
+      "details": {
+        "outline_point_count": 6,
+        "mounting_holes": 3,
+        "height_region_count": 1,
+        "first_region_max_height_mm": 3.5,
+        "height_violation_hits": 4,
+        "reports": {
+          "json": "<REPO_ROOT>\\tests\\cases\\case02_l_step_shell\\case02_report.json",
+          "markdown": "<REPO_ROOT>\\tests\\cases\\case02_l_step_shell\\case02_report.md"
+        }
+      }
+    },
+    {
+      "case": "case03_eco_conflict",
+      "passed": true,
+      "assertions": [
+        {
+          "field": "branch_a.before_shell_collision_count",
+          "ok": true,
+          "actual": 1,
+          "expected": ">= 1"
+        },
+        {
+          "field": "branch_a.after_shell_collision_count",
+          "ok": true,
+          "actual": 0,
+          "expected": "== 0"
+        },
+        {
+          "field": "branch_a.passed",
+          "ok": true,
+          "actual": true,
+          "expected": "is True"
+        },
+        {
+          "field": "branch_b.before_shell_collision_count",
+          "ok": true,
+          "actual": 1,
+          "expected": ">= 1"
+        },
+        {
+          "field": "branch_b.assertions.authorized_moves_applied",
+          "ok": true,
+          "actual": true,
+          "expected": "is True"
+        },
+        {
+          "field": "branch_b.assertions.unauthorized_coords_identical",
+          "ok": true,
+          "actual": true,
+          "expected": "is True"
+        },
+        {
+          "field": "branch_b.assertions.no_new_height_violation",
+          "ok": true,
+          "actual": true,
+          "expected": "is True"
+        },
+        {
+          "field": "branch_b.assertions.no_interference_after_move",
+          "ok": true,
+          "actual": true,
+          "expected": "is True"
+        }
+      ],
+      "details": {
+        "branch_a_before": 1,
+        "branch_a_after": 0,
+        "branch_b_before": 1,
+        "branch_b_after_volume_mm3": 0.0,
+        "reports": {
+          "json": "<REPO_ROOT>\\tests\\cases\\case03_eco_conflict\\case03_report.json",
+          "markdown": "<REPO_ROOT>\\tests\\cases\\case03_eco_conflict\\case03_report.md"
+        }
+      }
+    }
+  ],
+  "all_passed": true
+}

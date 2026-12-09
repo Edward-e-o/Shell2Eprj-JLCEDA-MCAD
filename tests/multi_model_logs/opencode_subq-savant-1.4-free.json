@@ -1,0 +1,108 @@
+{
+  "vendor": "SubQ",
+  "model": "opencode/subq-savant-1.4-free",
+  "safe_name": "opencode_subq-savant-1.4-free",
+  "tasks_total": 3,
+  "tasks_passed": 3,
+  "pass_rate": 100.0,
+  "avg_elapsed_s": 9.38,
+  "ran_at": "2026-12-09T10:41:25",
+  "command": "\"<USER_HOME>\\AppData\\Local\\Programs\\ai.opencode.desktop\\resources\\opencode-cli.exe\" --standalone run --model opencode/subq-savant-1.4-free --format json \"<prompt>\"",
+  "results": [
+    {
+      "task": "T1",
+      "case": "Case 01 沉板 Type-C 自动挖槽 + 双档外壳",
+      "cmd": [
+        "<USER_HOME>\\AppData\\Local\\Programs\\ai.opencode.desktop\\resources\\opencode-cli.exe",
+        "--standalone",
+        "run",
+        "--model",
+        "opencode/subq-savant-1.4-free",
+        "--format",
+        "<prompt>"
+      ],
+      "prompt": "帮我对 C:/work/sunken_typec_board.eprj3 生成双档外壳输出到 C:/work/out_c1，开启沉板自动挖槽、免螺丝卡扣和蜂窝散热孔，壁厚 2.0mm。",
+      "stdout_text": "",
+      "stderr": "",
+      "returncode": 0,
+      "elapsed_s": 10.14,
+      "raw_reply": "{\"tool\": \"shell2eprj_build_enclosure\", \"arguments\": {\"eprj3_path\": \"C:/work/sunken_typec_board.eprj3\", \"out_dir\": \"C:/work/out_c1\", \"auto_notch_sunken\": true, \"enable_snap_fit\": true, \"enable_hex_vents\": true, \"wall_thickness_mm\": 2.0}, \"rationale\": \"用户要求生成双档外壳并开启沉板自动挖槽、免螺丝卡扣、蜂窝散热孔，壁厚2.0mm，正好对应 build_enclosure 的全部可选参数\"}",
+      "parsed": {
+        "tool": "shell2eprj_build_enclosure",
+        "arguments": {
+          "eprj3_path": "C:/work/sunken_typec_board.eprj3",
+          "out_dir": "C:/work/out_c1",
+          "auto_notch_sunken": true,
+          "enable_snap_fit": true,
+          "enable_hex_vents": true,
+          "wall_thickness_mm": 2.0
+        },
+        "rationale": "用户要求生成双档外壳并开启沉板自动挖槽、免螺丝卡扣、蜂窝散热孔，壁厚2.0mm，正好对应 build_enclosure 的全部可选参数"
+      },
+      "passed": true,
+      "errors": []
+    },
+    {
+      "task": "T2",
+      "case": "Case 02 外部 L 形阶梯外壳 STEP 反推约束 + 原生限高 DRC",
+      "cmd": [
+        "<USER_HOME>\\AppData\\Local\\Programs\\ai.opencode.desktop\\resources\\opencode-cli.exe",
+        "--standalone",
+        "run",
+        "--model",
+        "opencode/subq-savant-1.4-free",
+        "--format",
+        "<prompt>"
+      ],
+      "prompt": "把 SolidWorks 导出的异形阶梯外壳 C:/work/l_shell.step 反向编译进 C:/work/board.eprj3，板边间隙 0.3mm，写完后立刻执行嘉立创原生 DRC 检查限高违例。",
+      "stdout_text": "",
+      "stderr": "",
+      "returncode": 0,
+      "elapsed_s": 11.02,
+      "raw_reply": "{\"tool\": \"shell2eprj_import_shell\", \"arguments\": {\"shell_step_path\": \"C:/work/l_shell.step\", \"eprj3_path\": \"C:/work/board.eprj3\", \"wall_clearance_mm\": 0.3, \"run_client_drc\": true}, \"rationale\": \"把异形阶梯外壳 STEP 按 0.3mm 板边间隙导入 EasyEDA Pro 工程，并在导入后立即运行嘉立创原生 DRC 检查限高违例。\"}",
+      "parsed": {
+        "tool": "shell2eprj_import_shell",
+        "arguments": {
+          "shell_step_path": "C:/work/l_shell.step",
+          "eprj3_path": "C:/work/board.eprj3",
+          "wall_clearance_mm": 0.3,
+          "run_client_drc": true
+        },
+        "rationale": "把异形阶梯外壳 STEP 按 0.3mm 板边间隙导入 EasyEDA Pro 工程，并在导入后立即运行嘉立创原生 DRC 检查限高违例。"
+      },
+      "passed": true,
+      "errors": []
+    },
+    {
+      "task": "T3",
+      "case": "Case 03 改版压薄外壳触发 SW1 撞壳冲突消解",
+      "cmd": [
+        "<USER_HOME>\\AppData\\Local\\Programs\\ai.opencode.desktop\\resources\\opencode-cli.exe",
+        "--standalone",
+        "run",
+        "--model",
+        "opencode/subq-savant-1.4-free",
+        "--format",
+        "<prompt>"
+      ],
+      "prompt": "项目 C:/work/board.eprj3 改版要把板面净高压缩到 6.0mm，结果高按键 SW1 顶壳了；请在不动 PCB 布局的前提下通过改壳开窗方案解决冲突，产物放到 C:/work/out_eco。",
+      "stdout_text": "",
+      "stderr": "",
+      "returncode": 0,
+      "elapsed_s": 6.97,
+      "raw_reply": "{\"tool\": \"shell2eprj_resolve_conflict\", \"arguments\": {\"eprj3_path\": \"C:/work/board.eprj3\", \"out_dir\": \"C:/work/out_eco\", \"target_max_top_mm\": 6.0, \"strategy\": \"modify-shell\"}, \"rationale\": \"板面净高需压到6.0mm且不能动PCB布局，因此选择改壳方案，由modify-shell策略在壳上开窗/避让SW1并输出到C:/work/out_eco。\"}",
+      "parsed": {
+        "tool": "shell2eprj_resolve_conflict",
+        "arguments": {
+          "eprj3_path": "C:/work/board.eprj3",
+          "out_dir": "C:/work/out_eco",
+          "target_max_top_mm": 6.0,
+          "strategy": "modify-shell"
+        },
+        "rationale": "板面净高需压到6.0mm且不能动PCB布局，因此选择改壳方案，由modify-shell策略在壳上开窗/避让SW1并输出到C:/work/out_eco。"
+      },
+      "passed": true,
+      "errors": []
+    }
+  ]
+}
