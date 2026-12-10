@@ -1,4 +1,6 @@
-# Shell2Eprj：面向嘉立创 `.eprj3` 的 MCAD 反向约束编译与三维防废板回写引擎
+# Shell2Eprj：嘉立创板壳防废板
+
+> 面向嘉立创 `.eprj3`/`.epro2` 的 MCAD 反向约束编译、三维防废板回写与双档外壳生成插件
 
 #嘉立创EDA AI生态热身赛
 
@@ -94,6 +96,8 @@ python tests/benchmark_models.py
 ## 三、报名立项填报草稿（工具生态赛道）
 
 > 报名页面：`https://oshwhub.com/activities/ai-hardware-tool-ecosystem`（推荐赛道：**工具生态赛道**）
+> - **项目名称（≤20 字）**：`Shell2Eprj：嘉立创板壳防废板`（19 字）
+> - **已验证全球模型厂商**：`OpenAI、Anthropic (Claude)、Google (Gemini)、DeepSeek (深度求索)、NVIDIA (英伟达)、Meta、Xiaomi (小米)、Tencent (腾讯混元)`（完整名单及待明日额度刷新补测项见 [docs/VERIFIED_MODELS_ROSTER.md](docs/VERIFIED_MODELS_ROSTER.md)）
 
 - **场景与痛点**：硬件产品化阶段 ECAD 与 MCAD 割裂导致三大高频返工：① 外部 SolidWorks 异形壳体与低矮限高区靠人工量尺寸抄进 PCB 极易偏位或漏设规则；② 沉板式 Type-C（如立创 `C5354966`）忘挖板框槽或封装内边框重线，常规 2D DRC 难以直观拦截但打样必废板；③ 改版压缩壳厚或器件换高后缺乏自动化三维实体干涉定位与双向修复闭环。
 - **核心功能**：① 外部外壳 STEP → `.eprj3` 约束编译器（自动生成锁定板框、安装孔与嘉立创原生 `CONSTRAINT/HEIGHT` 分区 DRC 规则）；② 三维 B-Rep 防废板核验器（突破 8 MB IPC 限制，精准检出沉板基板残片/干涉与壳件碰撞且对正常插脚零误报，一键自动挖槽）；③ 双档外壳协同生成器（同步输出嘉立创原生 `SHELL/BOSS/SHELL_ENTITY` 与带卡扣/蜂窝散热/首层反倒角补偿的工业级 `STEP/STL`）；④ 零依赖 MCP Server 与 Agent Skill 多模型接口。

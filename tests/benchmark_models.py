@@ -49,40 +49,32 @@ TOOLS = MCP.TOOLS
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 # --------------------------------------------------------------------------- #
-# 1. 待测模型目录 (25)
+# 1. 待测模型目录 (17 条有效 CLI 路线 + 2 条宿主模型 = 19 路；已清理 8 个退役/404/本机缺密钥模型)
 # --------------------------------------------------------------------------- #
 
 MODEL_CATALOG = [
     # OpenAI Codex CLI (免费 ChatGPT 账号自动匹配 gpt-6-luna)
     ("codex", "OpenAI (Codex)", "gpt-6-luna"),
     # Claude Code CLI (真实响应模型 ID 从 modelUsage 自动解析，如实呈现不张冠李戴)
-    ("claude", "Claude Code CLI (协议兼容)", "claude-default"),
-    # OpenCode 原生免费池
+    ("claude", "DeepSeek (Claude Code CLI 协议兼容)", "claude-default"),
+    # OpenCode 原生免费池（已实测全通 + 今日额度到期明日补测）
     ("opencode", "DeepSeek", "opencode/deepseek-v4.1-flash-free"),
     ("opencode", "Xiaomi (小米)", "opencode/mimo-v2.6-flash-free"),
     ("opencode", "Tencent (腾讯混元)", "opencode/hy4-flash-free"),
     ("opencode", "NVIDIA", "opencode/nemotron-3.5-lightning-free"),
     ("opencode", "NVIDIA", "opencode/nemotron-3.5-super-vl-free"),
     ("opencode", "Meta", "opencode/muse-ember-1.1-free"),
+    ("opencode", "OpenCode Free", "opencode/big-pickle"),
+    # 今日 OpenCode 免费池额度到期，待明日刷新补测
     ("opencode", "Recursive", "opencode/flint-v1.1-free"),
     ("opencode", "SubQ", "opencode/subq-savant-1.4-free"),
-    ("opencode", "OpenCode Free", "opencode/big-pickle"),
     ("opencode", "OpenCode Free", "opencode/iceman-free"),
     ("opencode", "OpenCode Free", "opencode/seaglass-alpha-free"),
-    ("opencode", "OpenCode Free", "opencode/tidepool-alpha-free"),
-    ("opencode", "OpenCode Free", "opencode/tinsel-alpha-free"),
     # 经本机 OpenAI 兼容网关调用的具名厂商模型与聚合自动路由（按真实公司/路由性质标注）
+    ("opencode", "NVIDIA (英伟达)", "our-free/nvidia/nemotron-3.5-super-vl:free"),
     ("opencode", "聚合路由（OpenAI 兼容自动切换）", "our-free/combo:free-auto"),
     ("opencode", "聚合路由（Kilo Code Auto）", "our-free/kilo-auto/free"),
-    ("opencode", "NVIDIA (英伟达)", "our-free/nvidia/nemotron-3.5-super-vl:free"),
     ("opencode", "聚合路由（OpenRouter Auto）", "our-free/openrouter/free"),
-    ("opencode", "Reflection AI", "our-free/reflection/beam-free"),
-    # OpenRouter 免费池独立厂商
-    ("opencode", "Google (Gemma 4)", "openrouter/google/gemma-4-31b-it:free"),
-    ("opencode", "Liquid AI", "openrouter/liquid/lfm-3-1.7b:free"),
-    ("opencode", "Particle AI", "openrouter/particle-ai/particle-1:free"),
-    ("opencode", "ScaleDown", "openrouter/scaledown/toolcall:free"),
-    ("opencode", "NVIDIA (Ultra 550B)", "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"),
 ]
 
 # --------------------------------------------------------------------------- #
