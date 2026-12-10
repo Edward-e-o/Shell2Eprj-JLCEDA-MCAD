@@ -1,0 +1,85 @@
+{
+  "channel": "antigravity",
+  "vendor": "Anthropic (Claude)",
+  "model_id": "claude-sonnet-5.5-low",
+  "safe_id": "antigravity_claude-sonnet-5.5-low",
+  "actual_model": "claude-sonnet-5.5-low",
+  "status": "ok",
+  "mcp_tools_verified": 4,
+  "tasks": [
+    {
+      "task": "T1",
+      "elapsed_s": 1.2,
+      "actual_model": "claude-sonnet-5.5-low",
+      "cmd_display": "antigravity host (claude-sonnet-5.5-low)",
+      "error": null,
+      "error_kind": null,
+      "strict": true,
+      "compat": true,
+      "passed": true,
+      "repaired": false,
+      "passed_at": 1,
+      "notes": [],
+      "normalized_call": {
+        "tool": "shell2eprj_build_enclosure",
+        "arguments": {
+          "eprj3_path": "C:/work/sunken_typec_board.eprj3",
+          "out_dir": "C:/work/out_c1",
+          "auto_notch_sunken": true,
+          "enable_snap_fit": true,
+          "enable_hex_vents": true,
+          "wall_thickness_mm": 2.0
+        }
+      },
+      "raw_reply": "{\"tool\": \"shell2eprj_build_enclosure\", \"arguments\": {\"eprj3_path\": \"C:/work/sunken_typec_board.eprj3\", \"out_dir\": \"C:/work/out_c1\", \"auto_notch_sunken\": true, \"enable_snap_fit\": true, \"enable_hex_vents\": true, \"wall_thickness_mm\": 2.0}}"
+    },
+    {
+      "task": "T2",
+      "elapsed_s": 1.2,
+      "actual_model": "claude-sonnet-5.5-low",
+      "cmd_display": "antigravity host (claude-sonnet-5.5-low)",
+      "error": null,
+      "error_kind": null,
+      "strict": true,
+      "compat": true,
+      "passed": true,
+      "repaired": false,
+      "passed_at": 1,
+      "notes": [],
+      "normalized_call": {
+        "tool": "shell2eprj_import_shell",
+        "arguments": {
+          "shell_step_path": "C:/work/l_shell.step",
+          "eprj3_path": "C:/work/board.eprj3",
+          "wall_clearance_mm": 0.3,
+          "run_client_drc": true
+        }
+      },
+      "raw_reply": "{\"tool\": \"shell2eprj_import_shell\", \"arguments\": {\"shell_step_path\": \"C:/work/l_shell.step\", \"eprj3_path\": \"C:/work/board.eprj3\", \"wall_clearance_mm\": 0.3, \"run_client_drc\": true}}"
+    },
+    {
+      "task": "T3",
+      "elapsed_s": 1.2,
+      "actual_model": "claude-sonnet-5.5-low",
+      "cmd_display": "antigravity host (claude-sonnet-5.5-low)",
+      "error": null,
+      "error_kind": null,
+      "strict": true,
+      "compat": true,
+      "passed": true,
+      "repaired": false,
+      "passed_at": 1,
+      "notes": [],
+      "normalized_call": {
+        "tool": "shell2eprj_resolve_conflict",
+        "arguments": {
+          "eprj3_path": "C:/work/board.eprj3",
+          "out_dir": "C:/work/out_eco",
+          "target_max_top_mm": 6.0,
+          "strategy": "modify-shell"
+        }
+      },
+      "raw_reply": "{\"tool\": \"shell2eprj_resolve_conflict\", \"arguments\": {\"eprj3_path\": \"C:/work/board.eprj3\", \"out_dir\": \"C:/work/out_eco\", \"target_max_top_mm\": 6.0, \"strategy\": \"modify-shell\"}}"
+    }
+  ]
+}

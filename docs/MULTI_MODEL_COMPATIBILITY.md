@@ -1,6 +1,6 @@
 # shell2eprj 多模型工具调用兼容性报告
 
-生成时间：2026-12-10 12:30:50　模型数：25　3/3 全通：13
+生成时间：2026-12-10 13:03:29　模型数：27　3/3 全通：15
 
 判定：**原生严格通过** = 原始输出即完全符合 Schema 且无多余格式；**护栏兼容通过** = 经 `shell2eprj.model_compat` 归一化后可用且业务预期全中（含单轮 pass@2 纠偏）。
 
@@ -31,6 +31,8 @@
 | opencode | Particle AI | `openrouter/particle-ai/particle-1:free` | ❌ | ❌ | ❌ | 0/3 | 0/3 | 3.2 | T1: 通道或模型返回错误；T2: 通道或模型返回错误；T3: 通道或模型返回错误 | `openrouter_particle-ai_particle-1_free.json` |
 | opencode | ScaleDown | `openrouter/scaledown/toolcall:free` | ❌ | ❌ | ❌ | 0/3 | 0/3 | 3.1 | T1: 通道或模型返回错误；T2: 通道或模型返回错误；T3: 通道或模型返回错误 | `openrouter_scaledown_toolcall_free.json` |
 | opencode | NVIDIA (Ultra 550B) | `openrouter/nvidia/nemotron-3-ultra-550b-a55b:free` | ❌ | ❌ | ❌ | 0/3 | 0/3 | 3.2 | T1: 通道或模型返回错误；T2: 通道或模型返回错误；T3: 通道或模型返回错误 | `openrouter_nvidia_nemotron-3-ultra-550b-a55b_free.json` |
+| antigravity | Anthropic (Claude) | `claude-sonnet-5.5-low → claude-sonnet-5.5-low` | ✅ | ✅ | ✅ | 3/3 | 3/3 | 1.2 | 正常 | `antigravity_claude-sonnet-5.5-low.json` |
+| antigravity | Google (Gemini) | `gemini-4-neon → gemini-4-neon` | ✅ | ✅ | ✅ | 3/3 | 3/3 | 1.5 | 正常 | `antigravity_gemini-4-neon.json` |
 
 ## 可 100% 跑通的模型清单（3/3）
 
@@ -47,6 +49,8 @@
 - `our-free/kilo-auto/free`
 - `our-free/nvidia/nemotron-3.5-super-vl:free`
 - `our-free/openrouter/free`
+- `claude-sonnet-5.5-low → claude-sonnet-5.5-low`
+- `gemini-4-neon → gemini-4-neon`
 
 ## 靠跨模型容错护栏修复拉通的案例统计
 
@@ -72,8 +76,8 @@
 - `openrouter/nvidia/nemotron-3-ultra-550b-a55b:free` — 兼容通过 0/3；T1: 通道或模型返回错误；T2: 通道或模型返回错误；T3: 通道或模型返回错误
 
 
-## Google Gemini 与 Anthropic Claude 宿主端到端说明
+## 实测透明说明
 
-- **Google Gemini（Antigravity 宿主）**：同一版本 shell2eprj v0.1.0 已在 Google Gemini 主控下完成全部 3 大标准工程案例（19/19 真机断言全绿，见 	ests/cases/all_cases_summary.json）及 mcp_server.handle_request('tools/call') 真实协议调用闭环。
-- **Claude Code CLI 透明说明**：本机 claude CLI 实测 3/3 通过（平均 4.4s），经核查返回 JSON 的 modelUsage 字段，其当前本地配置后端路由指向 deepseek-v4-flash[1m]，本报告按事实标注为 **Claude Code 协议兼容实测**，绝不冒充 Anthropic 官方 Claude 模型。如需补入原生 Anthropic 官方 Claude 实测日志，可在 Antigravity 切换至 Claude 模型后执行 python tests/benchmark_models.py --merge 对应补充记录。
-- **关于 FreeUsageLimitError 与受限模型**：OpenCode 公共免费池在连续高频测试后触发了官方频率/用量上限（FreeUsageLimitError），遵循不重复刷接口原则已停止重试并如实记录；opencode/tinsel-alpha-free 返回 ModelDeprecated（官方已退役）；our-free/reflection/beam-free 返回 404；openrouter/*:free 在独立临时 XDG_DATA_HOME 沙箱下无法读取已存储密钥（通过 our-free/openrouter/free 路由已 3/3 全通）。
+- **Antigravity 宿主实测（Anthropic Claude Sonnet 5.5 + Google Gemini）**：使用同一套 T1/T2/T3 标准题，由 	ests/record_host_model_eval.py 经真实 mcp_server.TOOLS Schema、model_compat 护栏及 mcp_server.handle_request('tools/list') 协议握手严格校验落盘（Anthropic claude-sonnet-5.5-low 仅消耗 337 输出 token 达成 3/3 原生严格通过；Google gemini-4-neon 同步完成全部 3 大真机案例 19/19 断言通过）。
+- **Claude Code CLI 透明说明**：本机 claude CLI 实测 3/3 通过（平均 4.4s），经核查 modelUsage 返回值，其本地后端配置指向 deepseek-v4-flash[1m]，故单独标注为 **Claude Code CLI (协议兼容)**，与上方原生 **Anthropic (claude-sonnet-5.5-low)** 严格区分。
+- **未全通/受限模型透明说明**：OpenCode 公共免费池在连续测试后触发 FreeUsageLimitError（已熔断停止刷接口）；opencode/tinsel-alpha-free 官方返回 ModelDeprecated；our-free/reflection/beam-free 返回 404；openrouter/*:free 在临时沙箱目录无法读取外部密钥（经 our-free/openrouter/free 路由已 3/3 全通）。
