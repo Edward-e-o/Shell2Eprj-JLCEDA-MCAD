@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Shell2Eprj 嘉立创内嵌插件窗口</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; font-family: "Microsoft YaHei UI", sans-serif; background: #f4f6f9; color: #142033; }
+  .wrap { display: flex; flex-direction: column; height: 100%; }
+  .bar {
+    background: #10203a; color: #fff; padding: 8px 14px; font-size: 12.5px;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+  .bar code { background: rgba(255,255,255,0.14); padding: 2px 6px; border-radius: 4px; }
+  .btn {
+    border: 1px solid rgba(255,255,255,0.28); background: #1b6ef3; color: #fff;
+    padding: 5px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: 600;
+  }
+  iframe { flex: 1; border: none; width: 100%; background: #fff; display: none; }
+  .offline {
+    max-width: 680px; margin: 36px auto; background: #fff; border: 1px solid #dfe5ef;
+    border-radius: 12px; padding: 24px; box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+  }
+  .offline h2 { margin-top: 0; font-size: 18px; }
+  .offline ol { padding-left: 20px; line-height: 1.8; font-size: 14px; }
+  .offline pre { background: #111827; color: #e5e7eb; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 12.5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <div>
+      <strong>Shell2Eprj 嘉立创内嵌插件</strong>
+      <span id="ctxInfo" style="margin-left:8px; color:#a9bedd;"></span>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <span id="connBadge">连接本机几何引擎中…</span>
+      <button class="btn" onclick="checkEngine()">重新连接</button>
+    </div>
+  </div>
+
+  <iframe id="studioFrame"></iframe>
+
+  <div id="offlineBox" class="offline" style="display:none;">
+    <h2>请先启动本机 Shell2Eprj 几何引擎服务</h2>
+    <p style="color:#5a6b82; font-size:13.5px;">
+      嘉立创 EDA 浏览器沙箱无法直接运行 OpenCASCADE 三维布尔求解器与本地文件系统读写，因此本插件通过本机 <code>127.0.0.1:18765</code> 伴侣服务完成毫秒级 3D 防废板体检、STEP 反推与双档外壳生成。
+    </p>
+    <ol>
+      <li>双击项目文件夹里的 <strong><code>启动_Shell2Eprj插件工作台.bat</code></strong>（或在终端运行下方命令）；</li>
+      <li>保持弹出的黑色窗口处于开启状态；</li>
+      <li>点击右上角 <strong>「重新连接」</strong>，本窗口会立即加载完整的中文可视化操作台！</li>
+    </ol>
+    <pre>python -m shell2eprj.cli ui</pre>
+    <div style="margin-top:14px;">
+      <button class="btn" style="padding:8px 16px; font-size:13.5px;" onclick="checkEngine()">已启动，立即连接 →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const BASE = "http://127.0.0.1:18765";
+const qs = new URLSearchParams(location.search);
+const proj = qs.get("proj") || "";
+const pcb = qs.get("pcb") || "";
+if (proj || pcb) {
+  document.getElementById("ctxInfo").textContent = "当前工程：" + [proj, pcb].filter(Boolean).join(" / ");
+}
+
+async function checkEngine() {
+  const badge = document.getElementById("connBadge");
+  const frame = document.getElementById("studioFrame");
+  const off = document.getElementById("offlineBox");
+  badge.textContent = "检测中…";
+  try {
+    const resp = await fetch(BASE + "/api/health", { mode: "cors" });
+    const data = await resp.json();
+    if (data && data.ok) {
+      badge.textContent = "已连接本机引擎 (127.0.0.1:18765)";
+      off.style.display = "none";
+      const targetQs = new URLSearchParams();
+      if (qs.get("tab")) targetQs.set("tab", qs.get("tab"));
+      if (qs.get("task")) targetQs.set("task", qs.get("task"));
+      frame.src = BASE + "/?" + targetQs.toString();
+      frame.style.display = "block";
+      return;
+    }
+  } catch (e) {}
+  badge.textContent = "未检测到本机引擎";
+  frame.style.display = "none";
+  off.style.display = "block";
+}
+checkEngine();
+</script>
+</body>
+</html>

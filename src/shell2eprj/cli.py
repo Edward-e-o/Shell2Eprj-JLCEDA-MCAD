@@ -66,7 +66,7 @@ def build_parser() -> argparse.ArgumentParser:
     imp = subs.add_parser("import-shell", help="把外壳 STEP 的板框与高度约束写回 .epcb2")
     imp.add_argument("--shell-step", type=Path, required=True, help="外壳 STEP 文件")
     imp.add_argument("--eprj3", type=Path, required=True, help=".eprj3 工程文件")
-    imp.add_argument("--wall-clearance", type=float, default=0.3, help="外壳壁到板边余量（mm）")
+    imp.add_argument("--wall-clearance", "--wall-clearance-mm", dest="wall_clearance", type=float, default=0.3, help="外壳壁到板边余量（mm）")
     imp.add_argument("--no-drc", action="store_true", help="不跑客户端原生 DRC")
     _add_common(imp)
 
@@ -76,7 +76,7 @@ def build_parser() -> argparse.ArgumentParser:
     build.add_argument("--no-auto-notch", action="store_true", help="关闭沉板接口自动挖槽")
     build.add_argument("--no-snap-fit", action="store_true", help="工业档关闭卡扣")
     build.add_argument("--no-hex-vents", action="store_true", help="工业档关闭六角散热孔")
-    build.add_argument("--wall-thickness", type=float, default=2.0, help="壁厚（mm）")
+    build.add_argument("--wall-thickness", "--wall-thickness-mm", dest="wall_thickness", type=float, default=2.0, help="壁厚（mm）")
     build.add_argument("--bottom-clearance", type=float, default=3.0, help="板底净空（mm）")
     _add_common(build)
 
@@ -91,11 +91,39 @@ def build_parser() -> argparse.ArgumentParser:
                      help="外部阶梯外壳 STEP（可选；提供时按该外壳判定碰撞）")
     _add_common(eco)
 
+    conv = subs.add_parser("convert-epro2", help="把旧版 .epro2 工程无损转换为本地 .eprj3 文件夹")
+    conv.add_argument("--epro2", type=Path, required=True, help=".epro2 归档文件")
+    conv.add_argument("--out-dir", type=Path, required=True, help="输出文件夹")
+    conv.add_argument("--pcb-name", default=None, help="多板工程时指定目标 PCB 名（如 PCB1_11）")
+    conv.add_argument("--exe", type=Path, default=DEFAULT_EXE, help="lceda-pro 可执行文件路径")
+
+    ui = subs.add_parser("ui", help="启动中文可视化插件工作台窗口（兼作嘉立创 .eext 插件本地后端）")
+    ui.add_argument("--host", default="127.0.0.1", help="监听地址（默认 127.0.0.1）")
+    ui.add_argument("--port", type=int, default=18765, help="监听端口（默认 18765）")
+    ui.add_argument("--exe", type=Path, default=DEFAULT_EXE, help="lceda-pro 可执行文件路径")
+    ui.add_argument("--no-open", action="store_true", help="不自动打开浏览器")
+
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "ui":
+        from .ui_server import run_studio_server
+        run_studio_server(
+            host=args.host,
+            port=args.port,
+            exe_path=Path(args.exe),
+            open_browser=not args.no_open,
+        )
+        return 0
+    if args.command == "convert-epro2":
+        from .cli_bridge import JlcedaCliBridge
+        bridge = JlcedaCliBridge(Path(args.exe))
+        res = bridge.convert_epro2_to_eprj3(args.epro2, args.out_dir, target_pcb_name=args.pcb_name)
+        print(_pretty(res))
+        return 0 if res.get("ok") else 1
+
     out_report = Path(args.out_report) if args.out_report else None
     exe_path = Path(args.exe)
 

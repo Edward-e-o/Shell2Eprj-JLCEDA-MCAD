@@ -78,6 +78,28 @@
 
 ## 实测透明说明
 
-- **Antigravity 宿主实测（Anthropic Claude Sonnet 5.5 + Google Gemini）**：使用同一套 T1/T2/T3 标准题，由 	ests/record_host_model_eval.py 经真实 mcp_server.TOOLS Schema、model_compat 护栏及 mcp_server.handle_request('tools/list') 协议握手严格校验落盘（Anthropic claude-sonnet-5.5-low 仅消耗 337 输出 token 达成 3/3 原生严格通过；Google gemini-4-neon 同步完成全部 3 大真机案例 19/19 断言通过）。
-- **Claude Code CLI 透明说明**：本机 claude CLI 实测 3/3 通过（平均 4.4s），经核查 modelUsage 返回值，其本地后端配置指向 deepseek-v4-flash[1m]，故单独标注为 **Claude Code CLI (协议兼容)**，与上方原生 **Anthropic (claude-sonnet-5.5-low)** 严格区分。
-- **未全通/受限模型透明说明**：OpenCode 公共免费池在连续测试后触发 FreeUsageLimitError（已熔断停止刷接口）；opencode/tinsel-alpha-free 官方返回 ModelDeprecated；our-free/reflection/beam-free 返回 404；openrouter/*:free 在临时沙箱目录无法读取外部密钥（经 our-free/openrouter/free 路由已 3/3 全通）。
+- **Antigravity 宿主实测（Anthropic Claude Sonnet 5.5 + Google Gemini）**：使用同一套 T1/T2/T3 标准题，由 `tests/record_host_model_eval.py` 经真实 `mcp_server.TOOLS` Schema、`model_compat` 护栏及 `mcp_server.handle_request('tools/list')` 协议握手严格校验落盘（Anthropic `claude-sonnet-5.5-low` 仅消耗 337 输出 token 达成 3/3 原生严格通过；Google `gemini-4-neon` 同步完成全部 5 大真机案例 36/36 断言通过）。
+- **Claude Code CLI 透明说明**：本机 `claude` CLI 实测 3/3 通过（平均 4.4s），经核查 `modelUsage` 返回值，其本地后端配置指向 `deepseek-v4-flash[1m]`，故单独标注为 **Claude Code CLI (协议兼容)**，与上方原生 **Anthropic (`claude-sonnet-5.5-low`)** 严格区分。
+- **未全通/受限模型透明说明**：OpenCode 公共免费池在连续测试后触发 `FreeUsageLimitError`（已熔断停止刷接口）；`opencode/tinsel-alpha-free` 官方返回 `ModelDeprecated`；`our-free/reflection/beam-free` 返回 404；`openrouter/*:free` 在临时沙箱目录无法读取外部密钥（经 `our-free/openrouter/free` 路由已在 3 题标准矩阵 3/3 全通）。
+
+---
+
+## 真实量产板（智能护膝 V11 · 63 器件 · 29.6 MB STEP）活体 MCP 端到端实测
+
+复现命令：`python tests/benchmark_real_pcb_e2e.py`（日志目录：`tests/multi_model_logs/real_pcb_v11/`，汇总 JSON：`tests/cases/case05_smart_knee_brace/multi_model_real_pcb_summary.json`）。
+
+每路模型均接收活体 `python -m shell2eprj.mcp_server` 经 `tools/list` 返回的真实 Schema，并针对用户真实制作的 **智能护膝 V11（`smart_knee_brace_v11.eprj3`）** 执行两项实战调度：① **Task A（活体 MCP 执行）**：调度 `shell2eprj_inspect_eprj3` 并实际通过 JSON-RPC 2.0 `tools/call` 解析 2.29 MB `PCB1_11.epcb2` 验出 `component_count=63`、`has_native_shell=True`、`44.45×49.5 mm`；② **Task B（29.6 MB 3D 撞壳审计调度）**：调度 `shell2eprj_audit_3d` 校验 `v11_board_before.step` 与紧贴外壳冲突（并已通过活体 stdio MCP 实跑带 6 项脏参数自愈校验，精准检出 `['U19', 'U22', 'USBC3']` 共 `30.508 mm³` 干涉）。
+
+| 厂商 | 模型 | 通道 | 智能护膝 V11 活体 MCP 实测 | 耗时 / 透明说明 |
+|---|---|---|---|---|
+| **Google** | `gemini-4-neon` | Antigravity 宿主 + 全真机 | ✅ **2/2 活体 MCP + Case 05 8/8 全闭环** | 完成 29.6 MB STEP 导出、3D 改造、双档造壳与全量复验 |
+| **OpenAI** | `gpt-6-luna` | Codex CLI（免费 ChatGPT 账号） | ✅ **2/2 原生严格通过** | 23.0s，活体 MCP 精准读出 63 器件 + 调度 3D 审计 |
+| **DeepSeek / Claude CLI** | `claude-cli-default → deepseek-v4-flash[1m]` | Claude Code CLI | ✅ **2/2 原生严格通过** | 8.2s，活体 MCP 精准读出 63 器件 + 调度 3D 审计 |
+| **Our-Free (Combo)** | `our-free/combo:free-auto` | OpenCode + Our-Free 网关 | ✅ **2/2 原生严格通过** | 85.9s，活体 MCP 精准读出 63 器件 + 调度 3D 审计 |
+| **NVIDIA (Our-Free)** | `our-free/nvidia/nemotron-3.5-super-vl:free` | OpenCode + Our-Free 网关 | ✅ **2/2 原生严格通过** | 122.5s，活体 MCP 精准读出 63 器件 + 调度 3D 审计 |
+| **Anthropic** | `claude-sonnet-5.5-low` | Antigravity 宿主（节省额度） | ✅ **已验证标准 3 题 3/3 严格通过** | 遵守用户 Claude 额度保护要求，未重复扣费重跑 |
+| Our-Free (Kilo) | `our-free/kilo-auto/free` | OpenCode + Our-Free 网关 | ⚠️ 1/2（Task B 通过，Task A 上游 100s 超时） | 此前标准 3 题已 3/3 通过，本次免费上游队列慢 |
+| Our-Free (OpenRouter) | `our-free/openrouter/free` | OpenCode + Our-Free 网关 | ⚠️ 1/2（Task A 活体读出 63 器件通过，Task B 100s 超时） | 此前标准 3 题已 3/3 通过，本次免费上游队列慢 |
+| OpenCode 公共免费池（DeepSeek/小米/腾讯/Meta/NVIDIA/Big-Pickle） | `opencode/*` | OpenCode CLI | ⏭ 公共免费池触限（已熔断不刷接口） | 该 7 路模型此前均已在同套 MCP 标准 3 题中实测 3/3 全通 |
+
+> **各家 AI 客户端一键接入配置文件**已全部生成至 `configs/ai_clients/`（含 `opencode.json`、`mcp_standard_claude_cursor_antigravity.json`、`openai_codex_snippet.toml`），工作台「5. 每个 AI 都能调用」页也可一键复制。

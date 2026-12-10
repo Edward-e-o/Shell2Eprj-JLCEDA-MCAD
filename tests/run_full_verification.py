@@ -39,25 +39,34 @@ def main() -> int:
         results.append(("Cases 01-03 end-to-end JLCEDA+build123d", _run([sys.executable, "tests/run_all_cases.py"], "Cases 01-03")))
         results.append(("Case 04 8-part dual-step industrial controller", _run([sys.executable, "tests/run_case04.py"], "Case 04")))
     else:
-        # Verify all 4 saved case reports and 3D HTML artifacts exist & passed
+        # Verify all 5 saved case reports, 3D HTML artifacts, .eext plugin & real-PCB multi-model logs exist & passed
         expected = [
             ROOT / "tests/cases/case01_sunken_typec/case01_3d_report.html",
             ROOT / "tests/cases/case02_l_step_shell/case02_3d_report.html",
             ROOT / "tests/cases/case03_eco_conflict/case03_3d_report.html",
             ROOT / "tests/cases/case04_multistep_industrial/case04_3d_report.html",
+            ROOT / "tests/cases/case05_smart_knee_brace/case05_knee_brace_3d_report.html",
             ROOT / "tests/cases/all_cases_summary.json",
             ROOT / "tests/cases/case04_multistep_industrial/case04_report.json",
+            ROOT / "tests/cases/case05_smart_knee_brace/case05_knee_brace_report.json",
+            ROOT / "tests/cases/case05_smart_knee_brace/multi_model_real_pcb_summary.json",
+            ROOT / "extension/dist/eext-shell2eprj-studio_v1.0.0.eext",
+            ROOT / "src/shell2eprj/ui_server.py",
+            ROOT / "src/shell2eprj/ui_studio.html",
             ROOT / "docs/MULTI_MODEL_COMPATIBILITY.md",
+            ROOT / "docs/USER_GUIDE_PLAIN_ZH.md",
         ]
         missing = [str(p.relative_to(ROOT)) for p in expected if not p.exists()]
         c123_ok = False
         c4_ok = False
+        c5_ok = False
         if not missing:
             c123_ok = bool(json.loads((ROOT / "tests/cases/all_cases_summary.json").read_text(encoding="utf-8")).get("all_passed"))
             c4_ok = bool(json.loads((ROOT / "tests/cases/case04_multistep_industrial/case04_report.json").read_text(encoding="utf-8")).get("passed"))
-        ok = (not missing) and c123_ok and c4_ok
-        print(f"\n>>> [Saved Artifacts & Reports Audit] missing={missing} c123_ok={c123_ok} c4_ok={c4_ok}")
-        results.append(("Saved 4-case reports & 3D HTML audit", ok))
+            c5_ok = bool(json.loads((ROOT / "tests/cases/case05_smart_knee_brace/case05_knee_brace_report.json").read_text(encoding="utf-8")).get("passed"))
+        ok = (not missing) and c123_ok and c4_ok and c5_ok
+        print(f"\n>>> [Saved Artifacts & Reports Audit] missing={missing} c123_ok={c123_ok} c4_ok={c4_ok} c5_ok={c5_ok}")
+        results.append(("Saved 5-case reports, 3D HTML, .eext plugin & AI matrix audit", ok))
 
     print("\n================ FULL VERIFICATION SUMMARY ================")
     for name, ok in results:

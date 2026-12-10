@@ -10,22 +10,21 @@
 
 `Shell2Eprj` **不重复造轮子，而是专门补齐官方生态缺失的“MCAD → `.eprj3` 反向编译与防废板回写闭环”**：深度集成嘉立创 EDA 专业版 CLI（v4.1.126+）与 `.eprj3` 明文工程，实现确定性的异形外壳反向约束编译、沉板防废板自愈与改版 ECO 回写核验，既支持工程师脱离 AI 直接作为无头确定性工具/CI 门禁运行，也提供零依赖 stdio MCP Server 与 Agent Skill 兼容多家主流大模型协同调用。
 
-### 四大核心能力与已通过的真机实证（4 大工程案例 · 28/28 断言全绿）
+### 四大核心能力与已通过的真机实证（5 大工程案例 · 36/36 断言全绿 · 含真实 63 器件智能护膝主板）
 
-1. **外部 SolidWorks / STEP 外壳 → `.eprj3` 反向约束编译与原生多区限高 DRC（Case 02 6/6 + Case 04 9/9 已通过 · 核心主力）**
+1. **零门槛插件形态：中文可视化工作台窗口 + 嘉立创 EDA 原生 `.eext` 菜单插件（开箱即用，不敲命令）**
+   - 双击根目录 **`启动_Shell2Eprj插件工作台.bat`**（或运行 `python -m shell2eprj.cli ui`）即可打开中文图形化工作台：鼠标浏览 `.eprj3` / `.epro2`（自动无损转换且**自动复制副本，绝不改动原工程**）、一键运行、实时看 3D 交互碰撞图、一键打开输出目录或直接拉起嘉立创 EDA 专业版查看；
+   - 同步提供按官方规范打包的嘉立创 EDA 专业版原生插件 [eext-shell2eprj-studio_v1.0.0.eext](extension/dist/eext-shell2eprj-studio_v1.0.0.eext)，安装后在 PCB 顶部菜单新增 **「Shell2Eprj 机电闭环」**，点开内嵌窗口直连本机几何引擎。小白 3 分钟图解手册见 [docs/USER_GUIDE_PLAIN_ZH.md](docs/USER_GUIDE_PLAIN_ZH.md)。
+2. **真实产品板实战验证：63 器件智能护膝 V11 主板非破坏性改造（Case 05 8/8 全绿）**
+   - 直接从旧版 `.epro2`（15.8 MB）无损转成 `.eprj3` 并通过 Gzip+分片突破 8 MB IPC 限制，导出 **29.6 MB** 完整整板 STEP（63/63 器件全映射、0 基板误报）；
+   - 自动捕获普通紧贴外壳会触发的 **3 处真实撞壳隐患（`30.508 mm³`）**：`U22` ESP32-C3 蓝牙天线顶边外伸 `+7.28 mm`、`U19` 拨动开关（`6.90 mm` 高、左伸 `0.30 mm`、下伸 `-1.00 mm`）、`USBC3` Type-C 左伸 `0.73 mm`；
+   - 在**不动 1046 条原铜线、原生 DRC 零回归错误**的前提下，自动外扩 ESP32-C3 塑胶天线保护舱（`Y→74.58 mm`）并切出左壁接口窗，输出拓竹可打印卡扣/蜂窝外壳（63 器件全量 B-Rep 复验 **`0.000 mm³`**），同步回写嘉立创原生双壳并导出 2 件 `.step` + 2 件 `.stl`（对比图见 [case05_knee_brace_showcase.png](tests/cases/case05_smart_knee_brace/case05_knee_brace_showcase.png)）。
+3. **外部 SolidWorks / STEP 外壳 → `.eprj3` 反向约束编译与原生多区限高 DRC（Case 02 6/6 + Case 04 9/9 全绿）**
    - 自动解析外部异形多阶梯外壳 `STEP`，零网格误差提取闭合内腔多边形板框（如 6 顶点 L 形板框与 **8 顶点 T 型双阶梯工业控制盒**）、多个 M2/M3 安装孔与**多级独立低矮净高区**（如 `LOW_Z_1 = 3.5 mm` 电池压顶区 + `LOW_Z_2 = 6.5 mm` 散热筋压顶区）；
-   - 自动写入图层 11 锁定板框、显式多边形 `CONSTRAINT` 区域及 `DEFAULT (50 mm)` + 多组局部 `NORMAL` `HEIGHT` 规则；
-   - 经 `lceda-pro format validate` 零新增错误，并实测触发嘉立创 4.1.126 原生 `pcb_Drc.check` 精准同时拦截双区超高按键 `SW1`/`SW2`（误差精确到封装边界越区），同时放行同区低矮 Type-C `USB1` 及贴片电容 `C1..C5`。
-2. **沉板接插件防废板核验、零误报 B-Rep 求解与自动修板框（Case 01 已通过 · 核心主力）**
-   - 通过 Chromium 原生 `CompressionStream('gzip')` 流式压缩 + 超 5 MB 自动分片回传，彻底突破嘉立创 CLI 单次 `invoke` 8 MB (`RESULT_TOO_LARGE`) 返回墙，稳健导出 **7.41 MB+** 含全部真实立创 3D 器件模型的完整整板 `STEP`；
-   - 基于 `build123d` / OpenCASCADE 精确区分**真实沉板破板事故**（如立创 `C5354966` `USB4500-03-0-A` 忘挖槽割裂出 `93.604 mm³` 孤立废板残片）与**正常插脚封装**（如 `C2765186` 固定脚精准落入封装孔，绝不假阳性误报）；
-   - 一键在图层 11 板框切出沉板开口槽，并将已被外板框接管的封装内重叠 `layerId=11` 引导线安全迁移至文档层（`layerId=12`），消除板厂 Gerber 双重边框重线隐患，复验基板干涉归零。
-3. **结构改版（ECO）碰撞双向闭环回写 PCB + 原生 DRC 复验（Case 03 已通过 · 核心主力）**
-   - 可直接承接外部 SolidWorks 改版外壳或官方 `eext-pcb-enclosure-generator` 导出的外壳 `STEP`；
-   - 面对壳体压薄或阶梯压顶冲突，同时提供 **分支 A（`modify-shell` 顶盖自动开窗避让，撞壳 `1 → 0`）** 与 **分支 B（`move-component` 锁死未授权器件、仅挪移冲突器件回写 `.epcb2` 并重跑嘉立创原生 DRC 与 3D 干涉全归零）**；
-   - 所有报告同时生成机器可读 JSON、中文 Markdown 与离线单文件 HTML 三维碰撞体检报告，严格区分 `local_static` 与 `client_required` 证据分级。
-4. **`.eprj3` 原生 3D 外壳直写与无头 CI 工业壳生成（Case 01 已通过 · 与官方正向插件互补）**
-   - 在无头 CLI/CI 场景下，支持严格按官方 Schema 与 LF `|\n` 协议回写 `.epcb2` 原生 `SHELL`/`BOSS`/`SHELL_ENTITY`（经 `get3DShellFile` 实测导出 `3DShell_*_T/B.step` 与 `.stl`），以及输出带免螺丝卡扣、蜂窝散热孔与首层反倒角补偿的工业级 `STEP/STL`（整板闭环干涉 `= 0.000 mm³`）。
+   - 自动写入图层 11 锁定板框、显式多边形 `CONSTRAINT` 区域及 `DEFAULT (50 mm)` + 多组局部 `NORMAL` `HEIGHT` 规则，实测触发嘉立创 4.1.126 原生 `pcb_Drc.check` 精准同时拦截双区超高按键 `SW1`/`SW2`，同时放行同区低矮 Type-C `USB1` 及贴片电容 `C1..C5`。
+4. **沉板接插件防废板自愈 & 改版（ECO）双向闭环（Case 01 5/5 + Case 03 8/8 全绿）**
+   - 精准区分真沉板破板事故（立创 `C5354966` 割裂 `93.604 mm³` 废板残片 → 一键挖槽+重线迁出清零）与正常插脚封装（`C2765186` 零误报）；
+   - 结构改版压薄顶坏器件时，支持 **分支 A（`modify-shell` 顶盖自动开窗）** 与 **分支 B（`move-component` 锁死未授权器件局部/批量挪件 + 原生 DRC 与 3D 干涉归零）**，并全部生成零 CDN 单文件离线 3D 交互 HTML 报告。
 
 ---
 
@@ -35,19 +34,25 @@
 - Windows + 嘉立创 EDA 专业版 `v4.1.126+`（默认路径 `D:/lceda-pro/lceda-pro.exe`，可通过 `--exe` 覆盖）
 - Python 3.11+ 与 `build123d`（本机推荐用 `uvx --no-config --managed-python --python 3.13 --from cadgen==0.7.26 python` 零配置秒开）
 
-### 1. 一键复现全部 4 个标准赛事测试案例（28 项真机断言 + 离线 3D 报告）
+### 0. 零命令行图形化插件启动（最推荐）
+- **独立中文工作台窗口**：直接双击仓库根目录的 **`启动_Shell2Eprj插件工作台.bat`**（或执行 `python -m shell2eprj.cli ui`），自动打开 `http://127.0.0.1:18765`。
+- **嘉立创 EDA 专业版原生插件（`.eext`）**：在嘉立创 EDA `扩展 → 扩展管理器 → 安装本地扩展` 选中 [eext-shell2eprj-studio_v1.0.0.eext](extension/dist/eext-shell2eprj-studio_v1.0.0.eext)，开启外部交互权限后即可在 PCB 顶部菜单 **「Shell2Eprj 机电闭环」** 一键弹出内嵌窗口。
+- 大白话图文操作指南：[docs/USER_GUIDE_PLAIN_ZH.md](docs/USER_GUIDE_PLAIN_ZH.md)。
+
+### 1. 一键复现全部 5 个标准赛事与真实产品板案例（36 项真机断言 + 离线 3D 报告）
 ```powershell
-# 快速复核（<3秒：验证 model_compat 护栏单元测试、MCP 协议握手与已落盘 4 大案例报告/3D HTML）
+# 快速复核（<3秒：验证 model_compat 单元测试、MCP 握手、.eext 插件包与已落盘 5 大案例报告/3D HTML）
 python tests/run_full_verification.py --fast
 
-# 完整真机端到端复验（调用嘉立创 EDA 专业版 v4.1.126 + build123d 重跑 Case 01-04 全部 28 项断言）
+# 完整真机端到端复验（调用嘉立创 EDA 专业版 v4.1.126 + build123d）
 uvx --no-config --managed-python --python 3.13 --from cadgen==0.7.26 python tests/run_full_verification.py
 
-# 也可单独运行 Case 01-03 或 Case 04（8 顶点双阶梯工业控制盒）
+# 也可单独运行 Case 01-03、Case 04（8 顶点双阶梯工业盒）或 Case 05（63 器件智能护膝 V11 真实板）
 uvx --no-config --managed-python --python 3.13 --from cadgen==0.7.26 python tests/run_all_cases.py
 uvx --no-config --managed-python --python 3.13 --from cadgen==0.7.26 python tests/run_case04.py
+uvx --no-config --managed-python --python 3.13 --from cadgen==0.7.26 python tests/run_case05_knee_brace.py
 ```
-验收汇总报告见 [ACCEPTANCE_MATRIX.md](ACCEPTANCE_MATRIX.md)、[tests/cases/all_cases_summary.json](tests/cases/all_cases_summary.json) 与 [tests/cases/case04_multistep_industrial/case04_report.md](tests/cases/case04_multistep_industrial/case04_report.md)；零 CDN 离线 3D 交互碰撞体检页见 `tests/cases/*/case0*_3d_report.html`。
+验收汇总报告见 [ACCEPTANCE_MATRIX.md](ACCEPTANCE_MATRIX.md)、[tests/cases/all_cases_summary.json](tests/cases/all_cases_summary.json)、[case04_report.md](tests/cases/case04_multistep_industrial/case04_report.md) 与 [case05_knee_brace_report.md](tests/cases/case05_smart_knee_brace/case05_knee_brace_report.md)；零 CDN 离线 3D 交互碰撞体检页见 `tests/cases/*/case0*_3d_report.html`。
 
 ### 2. CLI 四大子命令
 ```powershell
@@ -101,38 +106,50 @@ python tests/benchmark_models.py
 
 ```text
 shell2eprj/
+├── 启动_Shell2Eprj插件工作台.bat       # 双击即开中文图形化插件工作台（0 命令行门槛）
 ├── README.md                          # 项目总览、快速上手与立项说明
-├── ACCEPTANCE_MATRIX.md               # 赛事目标验收表（G1-G5 全部真机核验）
+├── ACCEPTANCE_MATRIX.md               # 赛事目标验收表（5 大案例 36/36 真机断言全绿）
 ├── THIRD_PARTY_NOTICES.md             # 开源参考与 MIT 许可证合规声明
-├── pyproject.toml                     # Python 包配置与 CLI/MCP 入口
+├── pyproject.toml                     # Python 包配置与 CLI/MCP/UI 入口
+├── extension/                         # 嘉立创 EDA 专业版原生菜单插件包（含 .eext 安装包）
+│   ├── extension.json                 # 官方扩展清单元数据（headerMenus.pcb 5 项菜单）
+│   └── dist/                          # IIFE 入口、内嵌 iframe 面板与打包好的 .eext
+├── configs/ai_clients/                # OpenCode / Claude / OpenAI Codex / Cursor / Antigravity 一键 MCP 配置
 ├── docs/
+│   ├── USER_GUIDE_PLAIN_ZH.md         # 零门槛 3 分钟大白话图文操作手册
 │   ├── github_ideas_digest.md         # GitHub 6 仓开源设计调研报告
 │   ├── COMPETITOR_DIFFERENTIATION.md  # 与官方 eext-pcb-enclosure-generator 源码级互补对比
-│   ├── MULTI_MODEL_COMPATIBILITY.md   # 27 路跨厂商模型兼容实测报告（15 路 3/3 满贯）
-│   └── DEMO_VIDEO_SCRIPT.md           # 3 分 30 秒冲奖演示视频分镜脚本
+│   ├── MULTI_MODEL_COMPATIBILITY.md   # 跨厂商多模型实测报告（含智能护膝 V11 真实 MCP 实测）
+│   └── DEMO_VIDEO_SCRIPT.md           # 3 分 35 秒冲奖演示视频分镜脚本
 ├── skills/shell2eprj/
-│   └── SKILL.md                       # AI Agent 标准化技能说明（含证据分级规范）
+│   └── SKILL.md                       # AI Agent 标准化技能说明（含 5 大 MCP 工具与证据分级）
 ├── tools/
+│   ├── package_eext.py                # 零依赖 .eext 原生插件打包器
+│   ├── setup_ai_clients.py            # 各家 AI 客户端 MCP 配置文件生成器
+│   ├── render_case05_showcase.py      # 智能护膝 V11 改造前后 3D 对比渲染器
 │   └── sw2025_export_case04_shell.vbs # SolidWorks 2025 参数化轮廓/安装孔导出脚本（cscript）
 ├── src/shell2eprj/
-│   ├── eprj3_io.py                    # .eprj3/.epcb2 记录流读写（LF 规范、沉板槽、原生 SHELL 与多区 HEIGHT 规则）
-│   ├── cli_bridge.py                  # JLCEDA Pro v4.1.126+ 安全无头桥接（Gzip+分片突破 8MB 导出限制与超时重试）
+│   ├── eprj3_io.py                    # .eprj3/.epcb2 记录流读写（LF 规范、墓碑记录无损、沉板槽、原生 SHELL 与多区 HEIGHT）
+│   ├── cli_bridge.py                  # JLCEDA Pro v4.1.126+ 安全无头桥接（.epro2→.eprj3 转换、Gzip+分片突破 8MB 限制）
 │   ├── mcad_step.py                   # 外部外壳 STEP 逆向约束提取与三维 B-Rep 防废板干涉求解器
-│   ├── enclosure_gen.py               # 工业增强档 build123d 外壳与 8 顶点双阶梯壳生成器（卡扣/蜂窝/反倒角/CCW 校正）
+│   ├── enclosure_gen.py               # 工业增强档 build123d 外壳生成器（卡扣/蜂窝/反倒角/CCW 校正）
 │   ├── report_3d_html.py              # 零 CDN 单文件离线 3D 交互碰撞体检报告生成器
 │   ├── model_compat.py                # 跨模型工具调用提取、别名/单位自愈与中英双语纠偏护栏
-│   ├── workflow.py                    # 四大端到端业务编排与 JSON/Markdown/3D HTML 三联报告器
-│   ├── cli.py                         # 统一命令行接口
-│   └── mcp_server.py                  # 零依赖标准 stdio JSON-RPC 2.0 MCP Server
+│   ├── ui_server.py & ui_studio.html  # 零依赖本地中文插件工作台窗口与 .eext 伴侣 HTTP 服务
+│   ├── workflow.py                    # 五大端到端业务编排与 JSON/Markdown/3D HTML 三联报告器
+│   ├── cli.py                         # 统一命令行接口（含 ui / convert-epro2）
+│   └── mcp_server.py                  # 零依赖标准 stdio JSON-RPC 2.0 MCP Server（5 大工具）
 ├── probes/                            # v4.1.126 底层可行性探针脚本与实测 JSON 证据
 └── tests/
     ├── fixtures/                      # 内置轻量纯文本 .eprj3 测试模板（含 8 器件工业控制板）
     ├── test_model_compat.py           # 跨模型容错护栏与 MCP 握手单元测试
     ├── run_all_cases.py               # Case 01-03 真机验收脚本（19/19 通过）
     ├── run_case04.py                  # Case 04 8 顶点双阶梯工业控制盒真机验收脚本（9/9 通过）
+    ├── run_case05_knee_brace.py       # Case 05 真实 63 器件智能护膝 V11 主板改造实测脚本（8/8 通过）
     ├── run_full_verification.py       # 一键全量/快速复核总入口（--fast / 全真机）
-    ├── benchmark_models.py            # 多模型厂商兼容批量实测脚本
+    ├── benchmark_models.py            # 27 路多模型标准 3 题批量实测脚本
+    ├── benchmark_real_pcb_e2e.py      # 跨 AI 真实智能护膝 V11 活体 MCP 实测脚本
     ├── record_host_model_eval.py      # 宿主直连模型低 Token 评测记账脚本
-    ├── cases/                         # 四大案例 JSON/Markdown/3D HTML 报告与汇总 JSON
-    └── multi_model_logs/              # 各模型厂商原始评测日志
+    ├── cases/                         # 五大案例 JSON/Markdown/3D HTML 报告与对比图
+    └── multi_model_logs/              # 各模型厂商原始评测日志（含 real_pcb_v11/）
 ```

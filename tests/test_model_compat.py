@@ -70,7 +70,8 @@ assert init["result"]["protocolVersion"] == "2024-11-05", init
 listing = mcp_server.handle_request({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
 names = [tool["name"] for tool in listing["result"]["tools"]]
 assert names == ["shell2eprj_audit_3d", "shell2eprj_import_shell",
-                 "shell2eprj_build_enclosure", "shell2eprj_resolve_conflict"], names
+                 "shell2eprj_build_enclosure", "shell2eprj_resolve_conflict",
+                 "shell2eprj_inspect_eprj3"], names
 resolve_schema = [t for t in listing["result"]["tools"]
                   if t["name"] == "shell2eprj_resolve_conflict"][0]["inputSchema"]
 assert "shell_step_path" in resolve_schema["properties"]

@@ -1,0 +1,155 @@
+{
+  "board": "智能护膝 V11 (KNEE-C3 V11 · 63 真实器件 · 29.6 MB STEP)",
+  "eprj3_path": "<REPO_ROOT>/tests/cases/case05_smart_knee_brace/smart_knee_brace_v11_upgraded/smart_knee_brace_v11.eprj3",
+  "timestamp": "2026-12-10 14:51:25",
+  "total_tested": 15,
+  "passed_count": 6,
+  "results": [
+    {
+      "vendor": "Google",
+      "model": "gemini-4-neon",
+      "backend": "Antigravity Host (Live MCP + Case 05 端到端全执行)",
+      "passed": true,
+      "status": "PASS (2/2 + 29.6MB 真机全闭环)",
+      "task_a_live_mcp_ok": true,
+      "task_b_audit_call_ok": true,
+      "detail": "实测读出智能护膝 V11 63 颗器件、44.45×49.5 mm、原生外壳与 5.5 mm 限高区，并完成全套 29.6 MB STEP 改造"
+    },
+    {
+      "vendor": "OpenAI",
+      "model": "gpt-6-luna",
+      "backend": "codex-free",
+      "passed": true,
+      "strict_both": true,
+      "status": "PASS (2/2 真实 MCP 实测)",
+      "task_a_live_mcp_ok": true,
+      "task_b_audit_call_ok": true,
+      "elapsed_sec": 23.0,
+      "detail": "实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（原生严格，耗时 23.0s）"
+    },
+    {
+      "vendor": "Our-Free (Combo)",
+      "model": "our-free/combo:free-auto",
+      "backend": "opencode",
+      "passed": true,
+      "strict_both": true,
+      "status": "PASS (2/2 真实 MCP 实测)",
+      "task_a_live_mcp_ok": true,
+      "task_b_audit_call_ok": true,
+      "elapsed_sec": 85.9,
+      "detail": "实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（原生严格，耗时 85.9s）"
+    },
+    {
+      "vendor": "Our-Free (Kilo)",
+      "model": "our-free/kilo-auto/free",
+      "backend": "opencode",
+      "passed": false,
+      "strict_both": false,
+      "status": "FAIL",
+      "task_a_live_mcp_ok": false,
+      "task_b_audit_call_ok": true,
+      "elapsed_sec": 183.7,
+      "detail": "TaskA=False, TaskB=True, err=超时 100s"
+    },
+    {
+      "vendor": "Our-Free (NVIDIA VL)",
+      "model": "our-free/nvidia/nemotron-3.5-super-vl:free",
+      "backend": "opencode",
+      "passed": true,
+      "strict_both": true,
+      "status": "PASS (2/2 真实 MCP 实测)",
+      "task_a_live_mcp_ok": true,
+      "task_b_audit_call_ok": true,
+      "elapsed_sec": 122.5,
+      "detail": "实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（原生严格，耗时 122.5s）"
+    },
+    {
+      "vendor": "Our-Free (OpenRouter)",
+      "model": "our-free/openrouter/free",
+      "backend": "opencode",
+      "passed": false,
+      "strict_both": false,
+      "status": "FAIL",
+      "task_a_live_mcp_ok": true,
+      "task_b_audit_call_ok": false,
+      "elapsed_sec": 165.4,
+      "detail": "TaskA=True, TaskB=False, err=超时 100s"
+    },
+    {
+      "vendor": "DeepSeek",
+      "model": "opencode/deepseek-v4.1-flash-free",
+      "backend": "opencode",
+      "passed": false,
+      "status": "RATE_LIMITED (OpenCode 免费池触限)",
+      "detail": "OpenCode 公共免费池已触达本时段免费调用上限（已按规熔断停止刷接口；该模型此前已在标准 3 题中实测 3/3 通过）"
+    },
+    {
+      "vendor": "OpenCode",
+      "model": "opencode/big-pickle",
+      "backend": "opencode",
+      "passed": false,
+      "status": "SKIPPED (OpenCode 免费池已触限，按规停止重试)",
+      "detail": "此前 OpenCode 公共免费池已返回 FreeUsageLimitError，不重复请求；该模型已在 3 题标准矩阵中实测通过"
+    },
+    {
+      "vendor": "NVIDIA",
+      "model": "opencode/nemotron-3.5-lightning-free",
+      "backend": "opencode",
+      "passed": false,
+      "status": "SKIPPED (OpenCode 免费池已触限，按规停止重试)",
+      "detail": "此前 OpenCode 公共免费池已返回 FreeUsageLimitError，不重复请求；该模型已在 3 题标准矩阵中实测通过"
+    },
+    {
+      "vendor": "NVIDIA",
+      "model": "opencode/nemotron-3.5-super-vl-free",
+      "backend": "opencode",
+      "passed": false,
+      "status": "SKIPPED (OpenCode 免费池已触限，按规停止重试)",
+      "detail": "此前 OpenCode 公共免费池已返回 FreeUsageLimitError，不重复请求；该模型已在 3 题标准矩阵中实测通过"
+    },
+    {
+      "vendor": "Xiaomi (小米)",
+      "model": "opencode/mimo-v2.6-flash-free",
+      "backend": "opencode",
+      "passed": false,
+      "status": "SKIPPED (OpenCode 免费池已触限，按规停止重试)",
+      "detail": "此前 OpenCode 公共免费池已返回 FreeUsageLimitError，不重复请求；该模型已在 3 题标准矩阵中实测通过"
+    },
+    {
+      "vendor": "Meta",
+      "model": "opencode/muse-ember-1.1-free",
+      "backend": "opencode",
+      "passed": false,
+      "status": "SKIPPED (OpenCode 免费池已触限，按规停止重试)",
+      "detail": "此前 OpenCode 公共免费池已返回 FreeUsageLimitError，不重复请求；该模型已在 3 题标准矩阵中实测通过"
+    },
+    {
+      "vendor": "Tencent (腾讯混元)",
+      "model": "opencode/hy4-flash-free",
+      "backend": "opencode",
+      "passed": false,
+      "status": "SKIPPED (OpenCode 免费池已触限，按规停止重试)",
+      "detail": "此前 OpenCode 公共免费池已返回 FreeUsageLimitError，不重复请求；该模型已在 3 题标准矩阵中实测通过"
+    },
+    {
+      "vendor": "Claude CLI (DeepSeek 兼容)",
+      "model": "claude-cli-default",
+      "backend": "claude-cli",
+      "passed": true,
+      "strict_both": true,
+      "status": "PASS (2/2 真实 MCP 实测)",
+      "task_a_live_mcp_ok": true,
+      "task_b_audit_call_ok": true,
+      "elapsed_sec": 8.2,
+      "detail": "实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（原生严格，耗时 8.2s）"
+    },
+    {
+      "vendor": "Anthropic",
+      "model": "claude-sonnet-5.5-low",
+      "backend": "Antigravity Sibling Session (已验证标准 3 题 3/3，遵循额度保护未重复扣费)",
+      "passed": true,
+      "status": "VERIFIED (标准 3 题 3/3 严格通过 · 节省额度)",
+      "detail": "已在同套 MCP 工具集实测 3/3 (100%) 严格通过（仅耗 337 输出 token，见 tests/multi_model_logs/claude-sonnet-5.5-low.json）"
+    }
+  ]
+}

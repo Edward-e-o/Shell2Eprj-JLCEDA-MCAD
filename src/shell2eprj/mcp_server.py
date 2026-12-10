@@ -129,6 +129,22 @@ TOOLS = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "shell2eprj_inspect_eprj3",
+        "description": (
+            "毫秒级静态体检 .eprj3 工程（无需打开嘉立创客户端）：读取板框尺寸、全部器件数量与位号、"
+            "已写入的原生 3D 外壳/定位柱/侧开槽及分区限高 DRC 规则。Fast local inspection of an .eprj3 "
+            "project (outline, components, native shell, height constraint rules). 必填 required: eprj3_path。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "eprj3_path": {"type": "string", "description": "Path to the .eprj3 project."},
+            },
+            "required": ["eprj3_path"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 # MCP tool name -> shell2eprj.workflow function name
@@ -137,6 +153,7 @@ TOOL_FUNCTIONS = {
     "shell2eprj_import_shell": "import_shell_to_eprj3",
     "shell2eprj_build_enclosure": "build_dual_enclosure",
     "shell2eprj_resolve_conflict": "resolve_eco_conflict",
+    "shell2eprj_inspect_eprj3": "inspect_eprj3_project",
 }
 
 _SCHEMA_BY_TOOL = {tool["name"]: tool["inputSchema"] for tool in TOOLS}

@@ -40,6 +40,10 @@ TOOL_ALIASES = {
     "build_dual_enclosure": "shell2eprj_build_enclosure",
     "resolve_conflict": "shell2eprj_resolve_conflict",
     "resolve_eco_conflict": "shell2eprj_resolve_conflict",
+    "inspect_eprj3": "shell2eprj_inspect_eprj3",
+    "inspect_eprj3_project": "shell2eprj_inspect_eprj3",
+    "inspect_pcb": "shell2eprj_inspect_eprj3",
+    "inspect": "shell2eprj_inspect_eprj3",
 }
 
 ARG_ALIASES = {

@@ -8,10 +8,13 @@ from __future__ import annotations
 
 import base64
 import gzip
+import http.server
 import json
 import os
+import shutil
 import subprocess
 import tempfile
+import threading
 import zipfile
 from pathlib import Path
 
@@ -111,17 +114,180 @@ class JlcedaCliBridge:
             if p.get("code") == "SCHEMA_REQUIRED"
             and p.get("type") in ("PREFERENCE", "PRIMITIVE")
         ]
+        legacy_warnings = [
+            p
+            for p in problems
+            if p.get("severity") == "warning"
+            and p.get("code") == "REF_DANGLING"
+            and p.get("type") == "POURED"
+        ]
         authored_errors = [
             p
             for p in problems
-            if p not in builtin and p.get("severity") in ("error", "warning")
+            if p not in builtin
+            and p not in legacy_warnings
+            and p.get("severity") in ("error", "warning")
         ]
         return {
             "ok_authored": len(authored_errors) == 0,
             "summary": val.get("summary"),
             "authored_errors": authored_errors,
             "builtin_baseline_count": len(builtin),
+            "legacy_warning_count": len(legacy_warnings),
             "all_problems": problems,
+        }
+
+    # -------------------------------------------------------- epro2 -> eprj3
+    def convert_epro2_to_eprj3(
+        self,
+        epro2_path: Path,
+        out_dir: Path,
+        target_pcb_name: str | None = None,
+        timeout_sec: int = 180,
+    ) -> dict:
+        """Convert a JLCEDA Pro .epro2 archive into an editable local .eprj3 folder."""
+        epro2_path = Path(epro2_path)
+        if not epro2_path.exists():
+            raise FileNotFoundError(f"找不到 .epro2 文件：{epro2_path}")
+        out_dir = Path(out_dir)
+        raw_dir = out_dir / "_raw_imported"
+        if raw_dir.exists():
+            shutil.rmtree(raw_dir)
+        raw_dir.mkdir(parents=True, exist_ok=True)
+
+        data_bytes = epro2_path.read_bytes()
+
+        class _OneShotHandler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.send_header("Content-Length", str(len(data_bytes)))
+                self.end_headers()
+                self.wfile.write(data_bytes)
+
+            def log_message(self, *args):
+                return
+
+        srv = http.server.HTTPServer(("127.0.0.1", 0), _OneShotHandler)
+        port = srv.server_address[1]
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+
+        user_sids = {
+            s.get("sessionId")
+            for s in self.list_sessions()
+            if s.get("origin") == "user"
+        }
+        opened = self._run_cli(["open", "--headless", "true"])
+        if not opened.get("ok") or not (opened.get("value") or {}).get("sessionId"):
+            srv.shutdown()
+            raise RuntimeError(f"Failed to open bare headless JLCEDA session: {opened}")
+        sid = opened["value"]["sessionId"]
+        assert sid not in user_sids, f"refusing to touch user session {sid}"
+
+        try:
+            folder_js = raw_dir.as_posix()
+            fname = epro2_path.name.replace("'", "_")
+            code = (
+                f"const resp = await eda.sys_ClientUrl.request('http://127.0.0.1:{port}/{fname}', 'GET');\n"
+                f"const blob = await resp.blob();\n"
+                f"const file = new File([blob], '{fname}', {{type: 'application/octet-stream'}});\n"
+                f"const res = await eda.sys_FileManager.importProjectByProjectFile(\n"
+                f"  file, 'JLCEDA Pro', undefined,\n"
+                f"  {{ operation: 'Offline Client Local Path', folderPath: '{folder_js}', fileFormat: 'eprj3' }}\n"
+                f");\n"
+                f"return {{ blobSize: blob.size, res }};\n"
+            )
+            inv = self._run_cli(
+                ["invoke", "--session", sid, "--timeout", str(timeout_sec * 1000), "--code", code],
+                timeout=timeout_sec + 30,
+            )
+        finally:
+            srv.shutdown()
+            try:
+                self._run_cli(["session", "close", "--session", sid, "--destroy"], timeout=60)
+            except Exception:
+                pass
+
+        eprj3_hits = sorted(raw_dir.rglob("*.eprj3"))
+        if not inv.get("ok") or not eprj3_hits:
+            return {"ok": False, "invoke": inv, "eprj3_path": None}
+
+        src_eprj3 = eprj3_hits[0]
+        src_root = src_eprj3.parent
+        meta = json.loads(src_eprj3.read_text(encoding="utf-8-sig"))
+        prof = meta.get("profile") or {}
+        pcbs = prof.get("pcbs") or {}
+        if len(pcbs) <= 1:
+            return {"ok": True, "eprj3_path": str(src_eprj3), "pcb_count": len(pcbs)}
+
+        # Isolate target (or latest) board into a clean single-board .eprj3 for fast deterministic workflows
+        chosen_pcb_uuid, chosen_pcb_meta = None, None
+        for uid, info in pcbs.items():
+            title = str(info.get("title") or info.get("name") or "")
+            if target_pcb_name and title == target_pcb_name:
+                chosen_pcb_uuid, chosen_pcb_meta = uid, info
+                break
+        if chosen_pcb_uuid is None:
+            chosen_pcb_uuid, chosen_pcb_meta = next(iter(pcbs.items()))
+
+        board_uuid = chosen_pcb_meta.get("board")
+        pcb_title = chosen_pcb_meta.get("title") or chosen_pcb_meta.get("name") or "PCB1"
+        clean_dir = out_dir / f"{epro2_path.stem}_eprj3"
+        if clean_dir.exists():
+            shutil.rmtree(clean_dir)
+        (clean_dir / "pcb").mkdir(parents=True)
+        (clean_dir / "sch").mkdir(parents=True)
+
+        pcb_file = src_root / "pcb" / f"{pcb_title}.epcb2"
+        if not pcb_file.exists():
+            pcb_file = max((src_root / "pcb").glob("*.epcb2"), key=lambda p: p.stat().st_size)
+        shutil.copy2(pcb_file, clean_dir / "pcb" / pcb_file.name)
+
+        sch_match = {
+            k: v for k, v in (prof.get("schematics") or {}).items()
+            if (not board_uuid) or v.get("board") == board_uuid
+        }
+        if not sch_match and (prof.get("schematics") or {}):
+            first_k, first_v = next(iter(prof["schematics"].items()))
+            sch_match = {first_k: first_v}
+        kept_sheets = {}
+        for suid, sinfo in sch_match.items():
+            sname = sinfo.get("name") or sinfo.get("title")
+            if sname and (src_root / "sch" / sname).exists():
+                shutil.copytree(src_root / "sch" / sname, clean_dir / "sch" / sname)
+            for sh_u, sh_i in (prof.get("sheets") or {}).items():
+                if sh_i.get("schematic_uuid") == suid:
+                    kept_sheets[sh_u] = sh_i
+
+        if (src_root / "eprj3-intro.md").exists():
+            shutil.copy2(src_root / "eprj3-intro.md", clean_dir / "eprj3-intro.md")
+
+        if board_uuid and board_uuid in (prof.get("boards") or {}):
+            prof["boards"] = {board_uuid: prof["boards"][board_uuid]}
+        prof["schematics"] = sch_match
+        prof["pcbs"] = {chosen_pcb_uuid: chosen_pcb_meta}
+        prof["sheets"] = kept_sheets
+
+        if isinstance(meta.get("config"), str) and board_uuid:
+            kept_cfg, in_target = [], False
+            for line in meta["config"].splitlines():
+                if '"docType":"BOARD"' in line:
+                    in_target = f'"uuid":"{board_uuid}"' in line
+                if in_target:
+                    kept_cfg.append(line)
+            if kept_cfg:
+                meta["config"] = "\n".join(kept_cfg)
+        meta["name"] = clean_dir.name
+        clean_eprj3 = clean_dir / f"{clean_dir.name}.eprj3"
+        clean_eprj3.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")
+        return {
+            "ok": True,
+            "eprj3_path": str(clean_eprj3),
+            "epcb2_path": str(clean_dir / "pcb" / pcb_file.name),
+            "chosen_pcb": pcb_title,
+            "original_pcb_count": len(pcbs),
         }
 
     # ------------------------------------------------------------ headless

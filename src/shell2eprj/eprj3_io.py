@@ -80,13 +80,18 @@ class EpcbDocument:
             if "||" in line:
                 left, right = line.split("||", 1)
                 header = json.loads(left)
-                body = json.loads(right.rstrip("|"))
-                doc.records.append(("rec", header, body))
-                if header.get("type") == DOCHEAD and body.get("docType") == "PCB":
-                    doc.pcb_start_idx = len(doc.records) - 1
                 ticket = header.get("ticket")
                 if isinstance(ticket, int) and ticket > doc.max_ticket:
                     doc.max_ticket = ticket
+                body_raw = right.rstrip("|").strip()
+                if not body_raw:
+                    # JLCEDA tombstone/deleted record (e.g. header|||): preserve verbatim for lossless round-trip
+                    doc.records.append(("raw", line))
+                    continue
+                body = json.loads(body_raw)
+                doc.records.append(("rec", header, body))
+                if header.get("type") == DOCHEAD and isinstance(body, dict) and body.get("docType") == "PCB":
+                    doc.pcb_start_idx = len(doc.records) - 1
             else:
                 doc.records.append(("raw", line))
         return doc
@@ -383,6 +388,10 @@ class EpcbDocument:
                 and '"HEIGHT"' in str(h.get("id") or "")
                 and b.get("ruleState") == "DEFAULT"
             ):
+                rc = b.get("ruleContext")
+                if isinstance(rc, dict) and float(rc.get("maxHeight") or 0) <= 0:
+                    # JLCEDA disables the Height DRC checker when DEFAULT maxHeight == 0
+                    rc["maxHeight"] = mm_to_mil(default_max_height_mm)
                 has_default = True
                 break
         if not has_default:

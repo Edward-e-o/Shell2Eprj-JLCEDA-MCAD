@@ -1,0 +1,49 @@
+{
+  "spec": {
+    "vendor": "Our-Free (Kilo)",
+    "model": "our-free/kilo-auto/free",
+    "backend": "opencode"
+  },
+  "record": {
+    "vendor": "Our-Free (Kilo)",
+    "model": "our-free/kilo-auto/free",
+    "backend": "opencode",
+    "passed": false,
+    "strict_both": false,
+    "status": "FAIL",
+    "task_a_live_mcp_ok": false,
+    "task_b_audit_call_ok": true,
+    "elapsed_sec": 183.7,
+    "detail": "TaskA=False, TaskB=True, err=超时 100s"
+  },
+  "task_a": {
+    "raw": "",
+    "err": "超时 100s",
+    "normalized": {
+      "compat_ok": false,
+      "strict_ok": false,
+      "errors": [
+        "超时 100s"
+      ]
+    },
+    "live_mcp_response": null
+  },
+  "task_b": {
+    "raw": "{\"tool\":\"shell2eprj_audit_3d\",\"arguments\":{\"eprj3_path\":\"<REPO_ROOT>/tests/cases/case05_smart_knee_brace/smart_knee_brace_v11_upgraded/smart_knee_brace_v11.eprj3\",\"board_step_path\":\"<REPO_ROOT>/tests/cases/case05_smart_knee_brace/v11_board_before.step\",\"shell_step_path\":\"<REPO_ROOT>/tests/cases/case05_smart_knee_brace/out_naive_shell_before/enclosure_assembly.step\",\"run_client_drc\":false}}",
+    "err": "",
+    "normalized": {
+      "tool": "shell2eprj_audit_3d",
+      "arguments": {
+        "eprj3_path": "<REPO_ROOT>/tests/cases/case05_smart_knee_brace/smart_knee_brace_v11_upgraded/smart_knee_brace_v11.eprj3",
+        "board_step_path": "<REPO_ROOT>/tests/cases/case05_smart_knee_brace/v11_board_before.step",
+        "shell_step_path": "<REPO_ROOT>/tests/cases/case05_smart_knee_brace/out_naive_shell_before/enclosure_assembly.step",
+        "run_client_drc": false
+      },
+      "strict_ok": true,
+      "compat_ok": true,
+      "normalizations": [],
+      "errors": [],
+      "repair_hint": ""
+    }
+  }
+}

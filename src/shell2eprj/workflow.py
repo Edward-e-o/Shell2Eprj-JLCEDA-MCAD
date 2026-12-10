@@ -303,14 +303,26 @@ def _volume(result: Any) -> float:
 
 
 def _find_epcb2(eprj3_path: Path) -> Path:
-    """在工程目录下找 PCB 本体（优先 ``PCB1.epcb2``）。"""
-    base = Path(eprj3_path).parent
-    preferred = base / "PCB1.epcb2"
-    if preferred.exists():
-        return preferred
+    """在工程目录下找主 PCB 本体（优先读取 .eprj3 profile.pcbs，次选最大非空 .epcb2）。"""
+    eprj3_path = Path(eprj3_path)
+    base = eprj3_path.parent
+    try:
+        meta = json.loads(eprj3_path.read_text(encoding="utf-8-sig"))
+        pcbs = (meta.get("profile") or {}).get("pcbs") or {}
+        for info in pcbs.values():
+            title = (info.get("title") or info.get("name") or "").strip()
+            if title:
+                for cand in (base / "pcb" / f"{title}.epcb2", base / f"{title}.epcb2"):
+                    if cand.exists() and cand.stat().st_size > 1024:
+                        return cand
+    except Exception:
+        pass
     hits = sorted(base.rglob("*.epcb2"))
     if not hits:
         raise FileNotFoundError(f"在 {base} 下找不到 .epcb2 文件")
+    non_stub = [p for p in hits if p.stat().st_size > 1024]
+    if non_stub:
+        return max(non_stub, key=lambda p: p.stat().st_size)
     return hits[0]
 
 
@@ -1117,3 +1129,69 @@ def resolve_eco_conflict(
         f"（{'通过' if report['passed'] else '未通过'}）"
     )
     return report
+
+
+# --------------------------------------------------------------------------- #
+# 5) 毫秒级静态工程体检（无需启动客户端即可给任意 AI 返回板框、器件、原生外壳与限高区）
+# --------------------------------------------------------------------------- #
+def inspect_eprj3_project(eprj3_path: Path) -> dict:
+    """Fast local inspection of a .eprj3/.epcb2 project (<0.5s, zero JLCEDA launch)."""
+    eprj3_path = Path(eprj3_path)
+    epcb2, doc = _load_doc(eprj3_path)
+    outline = [(round(float(x), 3), round(float(y), 3)) for x, y in doc.get_board_outline_mm()]
+    comps = doc.list_components()
+
+    xs = [p[0] for p in outline] if outline else [0.0]
+    ys = [p[1] for p in outline] if outline else [0.0]
+    has_native_shell = False
+    boss_count = 0
+    slot_count = 0
+    height_regions: list[dict] = []
+    height_rules: dict[str, float] = {}
+
+    for _i, h, b in doc._recs(doc.pcb_start_idx):
+        t = h.get("type")
+        if t == "SHELL":
+            has_native_shell = True
+        elif t == "BOSS":
+            boss_count += 1
+        elif t == "SHELL_ENTITY":
+            slot_count += 1
+        elif t == "RULE" and isinstance(h.get("id"), str) and '"HEIGHT"' in h["id"]:
+            try:
+                rid = json.loads(h["id"])
+                rname = rid[2] if len(rid) >= 3 else str(rid)
+                mh = (b.get("ruleContext") or {}).get("maxHeight")
+                if mh is not None:
+                    height_rules[rname] = round(float(mh) * 0.0254, 3)
+            except Exception:
+                pass
+        elif t == "REGION" and b.get("regionType") == "CONSTRAINT":
+            height_regions.append({
+                "name": b.get("name"),
+                "layer_id": b.get("layerId"),
+                "id": h.get("id"),
+            })
+
+    return {
+        "ok": True,
+        "task": "inspect_eprj3_project",
+        "eprj3_path": str(eprj3_path),
+        "epcb2_path": str(epcb2),
+        "board_width_mm": round(max(xs) - min(xs), 3) if outline else 0.0,
+        "board_height_mm": round(max(ys) - min(ys), 3) if outline else 0.0,
+        "board_bbox_mm": {"min_x": min(xs), "min_y": min(ys), "max_x": max(xs), "max_y": max(ys)} if outline else {},
+        "outline_point_count": len(outline),
+        "component_count": len(comps),
+        "sample_designators": [c["designator"] for c in comps[:15]],
+        "has_native_shell": has_native_shell,
+        "native_boss_count": boss_count,
+        "native_slot_count": slot_count,
+        "height_constraint_regions": height_regions,
+        "height_rules_mm": height_rules,
+        "summary": (
+            f"工程 {eprj3_path.name}（{epcb2.name}）：板框 {round(max(xs)-min(xs),2)}×{round(max(ys)-min(ys),2)} mm，"
+            f"器件 {len(comps)} 颗，原生3D外壳={'有' if has_native_shell else '无'}（定位柱 {boss_count} / 侧槽 {slot_count}），"
+            f"分区限高约束 {len(height_regions)} 处。"
+        ),
+    }

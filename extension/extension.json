@@ -1,0 +1,57 @@
+{
+	"name": "eext-shell2eprj-studio",
+	"uuid": "e2e5c1a4907d4f28b9a6c31f084d7e11",
+	"displayName": "Shell2Eprj 机电闭环插件",
+	"description": "面向嘉立创 .eprj3/.epro2 的 MCAD 反向约束编译、三维防废板体检、双档外壳生成与改版撞壳急救插件。",
+	"version": "1.0.0",
+	"publisher": "LHS-Shell2Eprj",
+	"engines": {
+		"eda": "^4.1.0"
+	},
+	"license": "MIT",
+	"categories": "PCB",
+	"keywords": ["PCB", "MCAD", "STEP", "DRC", "3D", "外壳", "防废板", "eprj3"],
+	"images": {
+		"logo": "./images/logo.png"
+	},
+	"activationEvents": {},
+	"entry": "./dist/index",
+	"dependentExtensions": {},
+	"headerMenus": {
+		"home": [],
+		"sch": [],
+		"pcb": [
+			{
+				"id": "shell2eprj-menu",
+				"title": "Shell2Eprj 机电闭环",
+				"menuItems": [
+					{
+						"id": "shell2eprj-open-studio",
+						"title": "打开机电闭环插件工作台…",
+						"registerFn": "openStudio"
+					},
+					{
+						"id": "shell2eprj-audit-3d",
+						"title": "① 沉板防废板 3D 体检",
+						"registerFn": "openAudit"
+					},
+					{
+						"id": "shell2eprj-import-shell",
+						"title": "② 外部外壳 STEP 反推板框与限高 DRC",
+						"registerFn": "openImportShell"
+					},
+					{
+						"id": "shell2eprj-build-enclosure",
+						"title": "③ 一键双档造壳（原生外壳 + 3D 打印）",
+						"registerFn": "openBuildEnclosure"
+					},
+					{
+						"id": "shell2eprj-resolve-conflict",
+						"title": "④ 改版撞壳急救（开窗 / 挪件）",
+						"registerFn": "openResolveConflict"
+					}
+				]
+			}
+		]
+	}
+}
