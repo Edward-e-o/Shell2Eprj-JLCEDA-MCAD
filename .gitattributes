@@ -1,0 +1,10 @@
+# Force LF for JLCEDA Pro v4.1+ plain-text project streams (CRLF breaks format validate)
+*.epcb2 text eol=lf
+*.esch2 text eol=lf
+*.epan2 text eol=lf
+*.eprj3 text eol=lf
+*.ecfg text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.vbs text eol=crlf
