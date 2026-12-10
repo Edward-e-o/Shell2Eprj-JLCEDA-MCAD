@@ -1,0 +1,59 @@
+{
+  "channel": "opencode",
+  "vendor": "ScaleDown",
+  "model_id": "openrouter/scaledown/toolcall:free",
+  "safe_id": "openrouter_scaledown_toolcall_free",
+  "actual_model": null,
+  "status": "ok",
+  "tasks": [
+    {
+      "task": "T1",
+      "elapsed_s": 3.2,
+      "actual_model": null,
+      "cmd_display": "opencode-cli.exe run --model openrouter/scaledown/toolcall:free --format json <prompt>",
+      "error": "通道或模型返回错误",
+      "error_kind": "model_error",
+      "strict": false,
+      "compat": false,
+      "passed": false,
+      "repaired": false,
+      "passed_at": null,
+      "notes": [
+        "通道或模型返回错误"
+      ]
+    },
+    {
+      "task": "T2",
+      "elapsed_s": 3.1,
+      "actual_model": null,
+      "cmd_display": "opencode-cli.exe run --model openrouter/scaledown/toolcall:free --format json <prompt>",
+      "error": "通道或模型返回错误",
+      "error_kind": "model_error",
+      "strict": false,
+      "compat": false,
+      "passed": false,
+      "repaired": false,
+      "passed_at": null,
+      "notes": [
+        "通道或模型返回错误"
+      ]
+    },
+    {
+      "task": "T3",
+      "elapsed_s": 3.1,
+      "actual_model": null,
+      "cmd_display": "opencode-cli.exe run --model openrouter/scaledown/toolcall:free --format json <prompt>",
+      "error": "通道或模型返回错误",
+      "error_kind": "model_error",
+      "strict": false,
+      "compat": false,
+      "passed": false,
+      "repaired": false,
+      "passed_at": null,
+      "notes": [
+        "通道或模型返回错误"
+      ]
+    }
+  ],
+  "timestamp": "2026-12-10 12:22:25"
+}

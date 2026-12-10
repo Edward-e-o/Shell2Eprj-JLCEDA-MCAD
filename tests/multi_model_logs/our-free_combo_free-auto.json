@@ -1,0 +1,53 @@
+{
+  "channel": "opencode",
+  "vendor": "Our-Free (Combo)",
+  "model_id": "our-free/combo:free-auto",
+  "safe_id": "our-free_combo_free-auto",
+  "actual_model": null,
+  "status": "ok",
+  "tasks": [
+    {
+      "task": "T1",
+      "elapsed_s": 32.6,
+      "actual_model": null,
+      "cmd_display": "opencode-cli.exe run --model our-free/combo:free-auto --format json <prompt>",
+      "error": null,
+      "error_kind": null,
+      "strict": true,
+      "compat": true,
+      "passed": true,
+      "repaired": false,
+      "passed_at": 1,
+      "notes": []
+    },
+    {
+      "task": "T2",
+      "elapsed_s": 34.2,
+      "actual_model": null,
+      "cmd_display": "opencode-cli.exe run --model our-free/combo:free-auto --format json <prompt>",
+      "error": null,
+      "error_kind": null,
+      "strict": true,
+      "compat": true,
+      "passed": true,
+      "repaired": false,
+      "passed_at": 1,
+      "notes": []
+    },
+    {
+      "task": "T3",
+      "elapsed_s": 57.7,
+      "actual_model": null,
+      "cmd_display": "opencode-cli.exe run --model our-free/combo:free-auto --format json <prompt>",
+      "error": null,
+      "error_kind": null,
+      "strict": true,
+      "compat": true,
+      "passed": true,
+      "repaired": false,
+      "passed_at": 1,
+      "notes": []
+    }
+  ],
+  "timestamp": "2026-12-10 12:16:56"
+}

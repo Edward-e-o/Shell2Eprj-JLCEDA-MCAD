@@ -1,66 +1,79 @@
-# shell2eprj 多模型厂商兼容实测报告
+# shell2eprj 多模型工具调用兼容性报告
 
-- 版本：shell2eprj v0.1.0（同一作品版本）
-- 工具来源：`src/shell2eprj/mcp_server.py` 暴露的 4 个标准 MCP 工具 Schema
-- 生成时间：2026-12-09 10:42:35
-- 单题超时：90s；并发：ThreadPoolExecutor(max_workers=4)
+生成时间：2026-12-10 12:30:50　模型数：25　3/3 全通：13
 
-## 复现命令
+判定：**原生严格通过** = 原始输出即完全符合 Schema 且无多余格式；**护栏兼容通过** = 经 `shell2eprj.model_compat` 归一化后可用且业务预期全中（含单轮 pass@2 纠偏）。
 
-```powershell
-cd <REPO_ROOT>
-python tests/benchmark_models.py
-```
+| 通道 | 厂商 | 精确模型 ID（含实测响应模型）| T1 | T2 | T3 | 原生严格通过 | 护栏兼容通过 | 平均耗时(s) | 状态与备注 | 日志 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| codex | OpenAI (Codex) | `gpt-6-luna → gpt-6-luna` | ✅ | ✅ | ✅ | 3/3 | 3/3 | 9.9 | 正常 | `gpt-6-luna.json` |
+| claude | Claude Code CLI (协议兼容) | `claude-default → deepseek-v4-flash[1m]` | ✅ | ✅ | ✅ | 3/3 | 3/3 | 4.4 | 正常 | `claude-default.json` |
+| opencode | DeepSeek | `opencode/deepseek-v4.1-flash-free` | ✅ | ✅ | ✅ | 3/3 | 3/3 | 8.8 | 正常 | `opencode_deepseek-v4.1-flash-free.json` |
+| opencode | Xiaomi (小米) | `opencode/mimo-v2.6-flash-free` | ✅ | ✅ | ✅ | 3/3 | 3/3 | 11.7 | 正常 | `opencode_mimo-v2.6-flash-free.json` |
+| opencode | Tencent (腾讯混元) | `opencode/hy4-flash-free` | ✅ | ✅ | ✅ | 3/3 | 3/3 | 8.7 | 正常 | `opencode_hy4-flash-free.json` |
+| opencode | NVIDIA | `opencode/nemotron-3.5-lightning-free` | ✅ | ✅ | ✅ | 3/3 | 3/3 | 9.8 | 正常 | `opencode_nemotron-3.5-lightning-free.json` |
+| opencode | NVIDIA | `opencode/nemotron-3.5-super-vl-free` | ✅ | ✅ | ✅ | 3/3 | 3/3 | 7.8 | 正常 | `opencode_nemotron-3.5-super-vl-free.json` |
+| opencode | Meta | `opencode/muse-ember-1.1-free` | ✅ | ✅ | ✅ | 3/3 | 3/3 | 7.2 | 正常 | `opencode_muse-ember-1.1-free.json` |
+| opencode | Recursive | `opencode/flint-v1.1-free` | ❌ | ❌ | ❌ | 0/3 | 0/3 | 4.4 | T1: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro；T2: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro；T3: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro | `opencode_flint-v1.1-free.json` |
+| opencode | SubQ | `opencode/subq-savant-1.4-free` | ❌ | ❌ | ❌ | 0/3 | 0/3 | 4.4 | T1: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro；T2: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro；T3: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro | `opencode_subq-savant-1.4-free.json` |
+| opencode | OpenCode Free | `opencode/big-pickle` | ✅ | ✅ | ✅ | 3/3 | 3/3 | 7.2 | 正常 | `opencode_big-pickle.json` |
+| opencode | OpenCode Free | `opencode/iceman-free` | ✅ | ❌ | ❌ | 1/3 | 1/3 | 7.7 | T2: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro；T3: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro | `opencode_iceman-free.json` |
+| opencode | OpenCode Free | `opencode/seaglass-alpha-free` | ❌ | ❌ | ❌ | 0/3 | 0/3 | 4.4 | T1: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro；T2: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro；T3: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro | `opencode_seaglass-alpha-free.json` |
+| opencode | OpenCode Free | `opencode/tidepool-alpha-free` | ❌ | ❌ | ❌ | 0/3 | 0/3 | 4.5 | T1: 通道或模型返回错误 | "type": "provider.invalid-request", "message": "；T2: 通道或模型返回错误 | "type": "provider.invalid-request", "message": "；T3: 通道或模型返回错误 | "type": "provider.invalid-request", "message": " | `opencode_tidepool-alpha-free.json` |
+| opencode | OpenCode Free | `opencode/tinsel-alpha-free` | ❌ | ❌ | ❌ | 0/3 | 0/3 | 4.4 | T1: 通道或模型返回错误 | e\":\"error\",\"error\":{\"type\":\"ModelDepreca；T2: 通道或模型返回错误 | e\":\"error\",\"error\":{\"type\":\"ModelDepreca；T3: 通道或模型返回错误 | e\":\"error\",\"error\":{\"type\":\"ModelDepreca | `opencode_tinsel-alpha-free.json` |
+| opencode | Our-Free (Combo) | `our-free/combo:free-auto` | ✅ | ✅ | ✅ | 3/3 | 3/3 | 41.5 | 正常 | `our-free_combo_free-auto.json` |
+| opencode | Our-Free (Kilo Auto) | `our-free/kilo-auto/free` | ✅ | ✅ | ✅ | 3/3 | 3/3 | 23.0 | 正常 | `our-free_kilo-auto_free.json` |
+| opencode | Our-Free (NVIDIA VL) | `our-free/nvidia/nemotron-3.5-super-vl:free` | ✅ | ✅ | ✅ | 3/3 | 3/3 | 40.5 | 正常 | `our-free_nvidia_nemotron-3.5-super-vl_free.json` |
+| opencode | Our-Free (OpenRouter) | `our-free/openrouter/free` | ✅ | ✅ | ✅ | 3/3 | 3/3 | 32.8 | 正常 | `our-free_openrouter_free.json` |
+| opencode | Our-Free (Reflection Beam) | `our-free/reflection/beam-free` | ❌ | ⏭ | ⏭ | 0/3 | 0/3 | 3.5 | 认证/额度/超时熔断；T1: 路由或模型不存在 (404 / not found)；T2: T1 通道错误后熔断跳过；T3: T1 通道错误后熔断跳过 | `our-free_reflection_beam-free.json` |
+| opencode | Google (Gemma 4) | `openrouter/google/gemma-4-31b-it:free` | ❌ | ❌ | ❌ | 0/3 | 0/3 | 3.2 | T1: 通道或模型返回错误；T2: 通道或模型返回错误；T3: 通道或模型返回错误 | `openrouter_google_gemma-4-31b-it_free.json` |
+| opencode | Liquid AI | `openrouter/liquid/lfm-3-1.7b:free` | ❌ | ❌ | ❌ | 0/3 | 0/3 | 3.1 | T1: 通道或模型返回错误；T2: 通道或模型返回错误；T3: 通道或模型返回错误 | `openrouter_liquid_lfm-3-1.7b_free.json` |
+| opencode | Particle AI | `openrouter/particle-ai/particle-1:free` | ❌ | ❌ | ❌ | 0/3 | 0/3 | 3.2 | T1: 通道或模型返回错误；T2: 通道或模型返回错误；T3: 通道或模型返回错误 | `openrouter_particle-ai_particle-1_free.json` |
+| opencode | ScaleDown | `openrouter/scaledown/toolcall:free` | ❌ | ❌ | ❌ | 0/3 | 0/3 | 3.1 | T1: 通道或模型返回错误；T2: 通道或模型返回错误；T3: 通道或模型返回错误 | `openrouter_scaledown_toolcall_free.json` |
+| opencode | NVIDIA (Ultra 550B) | `openrouter/nvidia/nemotron-3-ultra-550b-a55b:free` | ❌ | ❌ | ❌ | 0/3 | 0/3 | 3.2 | T1: 通道或模型返回错误；T2: 通道或模型返回错误；T3: 通道或模型返回错误 | `openrouter_nvidia_nemotron-3-ultra-550b-a55b_free.json` |
 
-每家模型实际命令行：
+## 可 100% 跑通的模型清单（3/3）
 
-```text
-"<opencode-cli.exe>" --standalone run --model <model_id> --format json "<单题标准 prompt>"
-```
+- `gpt-6-luna → gpt-6-luna`
+- `claude-default → deepseek-v4-flash[1m]`
+- `opencode/deepseek-v4.1-flash-free`
+- `opencode/mimo-v2.6-flash-free`
+- `opencode/hy4-flash-free`
+- `opencode/nemotron-3.5-lightning-free`
+- `opencode/nemotron-3.5-super-vl-free`
+- `opencode/muse-ember-1.1-free`
+- `opencode/big-pickle`
+- `our-free/combo:free-auto`
+- `our-free/kilo-auto/free`
+- `our-free/nvidia/nemotron-3.5-super-vl:free`
+- `our-free/openrouter/free`
 
-## 实测结果
+## 靠跨模型容错护栏修复拉通的案例统计
 
-| 厂商 | 精确模型 ID | T1 Case01 | T2 Case02 | T3 Case03 | 通过率 | 平均耗时(s) | 日志 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| DeepSeek | `opencode/deepseek-v4.1-flash-free` | ✅ 通过 | ✅ 通过 | ✅ 通过 | 3/3 (100.0%) | 8.89 | [opencode_deepseek-v4.1-flash-free.json](../tests/multi_model_logs/opencode_deepseek-v4.1-flash-free.json) |
-| Xiaomi (小米) | `opencode/mimo-v2.6-flash-free` | ✅ 通过 | ✅ 通过 | ✅ 通过 | 3/3 (100.0%) | 13.78 | [opencode_mimo-v2.6-flash-free.json](../tests/multi_model_logs/opencode_mimo-v2.6-flash-free.json) |
-| Tencent (腾讯混元) | `opencode/hy4-flash-free` | ✅ 通过 | ✅ 通过 | ✅ 通过 | 3/3 (100.0%) | 10.74 | [opencode_hy4-flash-free.json](../tests/multi_model_logs/opencode_hy4-flash-free.json) |
-| NVIDIA | `opencode/nemotron-3.5-lightning-free` | ✅ 通过 | ✅ 通过 | ✅ 通过 | 3/3 (100.0%) | 11.18 | [opencode_nemotron-3.5-lightning-free.json](../tests/multi_model_logs/opencode_nemotron-3.5-lightning-free.json) |
-| Recursive | `opencode/flint-40b-free` | ✅ 通过 | ❌ 未通过 | ❌ 未通过 | 1/3 (33.3%) | 34.57 | [opencode_flint-40b-free.json](../tests/multi_model_logs/opencode_flint-40b-free.json) |
-| SubQ | `opencode/subq-savant-1.4-free` | ✅ 通过 | ✅ 通过 | ✅ 通过 | 3/3 (100.0%) | 9.38 | [opencode_subq-savant-1.4-free.json](../tests/multi_model_logs/opencode_subq-savant-1.4-free.json) |
-| Our-Free / Kilo Auto | `our-free/kilo-auto/free` | ✅ 通过 | ✅ 通过 | ✅ 通过 | 3/3 (100.0%) | 6.96 | [our-free_kilo-auto_free.json](../tests/multi_model_logs/our-free_kilo-auto_free.json) |
+| 厂商 | 模型 | 题目 | 修复要点 |
+| --- | --- | --- | --- |
+| — | — | — | 无 |
 
-**总计：19/21 题通过（90.5%）**
+合计拉通：**0** 例。
 
-## 测试题与验收标准
+## 未通过/受限模型如实明细
 
-### T1 — Case 01 沉板 Type-C 自动挖槽 + 双档外壳
+- `opencode/flint-v1.1-free` — 兼容通过 0/3；T1: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro；T2: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro；T3: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro
+- `opencode/subq-savant-1.4-free` — 兼容通过 0/3；T1: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro；T2: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro；T3: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro
+- `opencode/iceman-free` — 兼容通过 1/3；T2: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro；T3: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro
+- `opencode/seaglass-alpha-free` — 兼容通过 0/3；T1: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro；T2: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro；T3: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro
+- `opencode/tidepool-alpha-free` — 兼容通过 0/3；T1: 通道或模型返回错误 | "type": "provider.invalid-request", "message": "；T2: 通道或模型返回错误 | "type": "provider.invalid-request", "message": "；T3: 通道或模型返回错误 | "type": "provider.invalid-request", "message": "
+- `opencode/tinsel-alpha-free` — 兼容通过 0/3；T1: 通道或模型返回错误 | e\":\"error\",\"error\":{\"type\":\"ModelDepreca；T2: 通道或模型返回错误 | e\":\"error\",\"error\":{\"type\":\"ModelDepreca；T3: 通道或模型返回错误 | e\":\"error\",\"error\":{\"type\":\"ModelDepreca
+- `our-free/reflection/beam-free` — 兼容通过 0/3；认证/额度/超时熔断；T1: 路由或模型不存在 (404 / not found)；T2: T1 通道错误后熔断跳过；T3: T1 通道错误后熔断跳过
+- `openrouter/google/gemma-4-31b-it:free` — 兼容通过 0/3；T1: 通道或模型返回错误；T2: 通道或模型返回错误；T3: 通道或模型返回错误
+- `openrouter/liquid/lfm-3-1.7b:free` — 兼容通过 0/3；T1: 通道或模型返回错误；T2: 通道或模型返回错误；T3: 通道或模型返回错误
+- `openrouter/particle-ai/particle-1:free` — 兼容通过 0/3；T1: 通道或模型返回错误；T2: 通道或模型返回错误；T3: 通道或模型返回错误
+- `openrouter/scaledown/toolcall:free` — 兼容通过 0/3；T1: 通道或模型返回错误；T2: 通道或模型返回错误；T3: 通道或模型返回错误
+- `openrouter/nvidia/nemotron-3-ultra-550b-a55b:free` — 兼容通过 0/3；T1: 通道或模型返回错误；T2: 通道或模型返回错误；T3: 通道或模型返回错误
 
-- 指令：`帮我对 C:/work/sunken_typec_board.eprj3 生成双档外壳输出到 C:/work/out_c1，开启沉板自动挖槽、免螺丝卡扣和蜂窝散热孔，壁厚 2.0mm。`
-- 验收：工具 `shell2eprj_build_enclosure`，必填参数、数值容差 1e-3、枚举/布尔值严格匹配，
-  且所有参数键必须存在于真实 `mcp_server.TOOLS` JSON Schema（无非法字段），
-  并通过 `mcp_server.handle_request({'method': 'tools/list'})` 协议闭环核验。
 
-### T2 — Case 02 外部 L 形阶梯外壳 STEP 反推约束 + 原生限高 DRC
+## Google Gemini 与 Anthropic Claude 宿主端到端说明
 
-- 指令：`把 SolidWorks 导出的异形阶梯外壳 C:/work/l_shell.step 反向编译进 C:/work/board.eprj3，板边间隙 0.3mm，写完后立刻执行嘉立创原生 DRC 检查限高违例。`
-- 验收：工具 `shell2eprj_import_shell`，必填参数、数值容差 1e-3、枚举/布尔值严格匹配，
-  且所有参数键必须存在于真实 `mcp_server.TOOLS` JSON Schema（无非法字段），
-  并通过 `mcp_server.handle_request({'method': 'tools/list'})` 协议闭环核验。
-
-### T3 — Case 03 改版压薄外壳触发 SW1 撞壳冲突消解
-
-- 指令：`项目 C:/work/board.eprj3 改版要把板面净高压缩到 6.0mm，结果高按键 SW1 顶壳了；请在不动 PCB 布局的前提下通过改壳开窗方案解决冲突，产物放到 C:/work/out_eco。`
-- 验收：工具 `shell2eprj_resolve_conflict`，必填参数、数值容差 1e-3、枚举/布尔值严格匹配，
-  且所有参数键必须存在于真实 `mcp_server.TOOLS` JSON Schema（无非法字段），
-  并通过 `mcp_server.handle_request({'method': 'tools/list'})` 协议闭环核验。
-
-## 未通过明细（如实记录）
-
-- `opencode/flint-40b-free` / T2：timeout after 90s
-- `opencode/flint-40b-free` / T3：cli exit 3221225794: 
-
-## 附注
-
-- 本工程开发与真机验收已同步在 Google Gemini 模型上通过全部 3 大端到端案例（Case 01 沉板 Type-C 双档外壳、Case 02 STEP 反推 + 原生 DRC、Case 03 改版撞壳冲突消解），与上表多厂商 MCP 工具规划实测互为独立证据。
-- 评测只使用模型回复的 JSON 工具调用计划；工具执行由脚本按真实 Schema 校验，未连接任何实体机械/PCB 产线。
+- **Google Gemini（Antigravity 宿主）**：同一版本 shell2eprj v0.1.0 已在 Google Gemini 主控下完成全部 3 大标准工程案例（19/19 真机断言全绿，见 	ests/cases/all_cases_summary.json）及 mcp_server.handle_request('tools/call') 真实协议调用闭环。
+- **Claude Code CLI 透明说明**：本机 claude CLI 实测 3/3 通过（平均 4.4s），经核查返回 JSON 的 modelUsage 字段，其当前本地配置后端路由指向 deepseek-v4-flash[1m]，本报告按事实标注为 **Claude Code 协议兼容实测**，绝不冒充 Anthropic 官方 Claude 模型。如需补入原生 Anthropic 官方 Claude 实测日志，可在 Antigravity 切换至 Claude 模型后执行 python tests/benchmark_models.py --merge 对应补充记录。
+- **关于 FreeUsageLimitError 与受限模型**：OpenCode 公共免费池在连续高频测试后触发了官方频率/用量上限（FreeUsageLimitError），遵循不重复刷接口原则已停止重试并如实记录；opencode/tinsel-alpha-free 返回 ModelDeprecated（官方已退役）；our-free/reflection/beam-free 返回 404；openrouter/*:free 在独立临时 XDG_DATA_HOME 沙箱下无法读取已存储密钥（通过 our-free/openrouter/free 路由已 3/3 全通）。

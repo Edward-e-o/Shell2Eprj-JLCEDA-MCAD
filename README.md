@@ -74,7 +74,7 @@ uvx --no-config --managed-python --python 3.13 --from cadgen==0.7.26 python -m s
 ```powershell
 python tests/benchmark_models.py
 ```
-已在 **DeepSeek、Xiaomi (小米 MiMo)、Tencent (腾讯混元 HY4)、NVIDIA (Nemotron)、SubQ、Our-Free/Kilo、Recursive** 共 7 家模型上完成同一版本、同一组 3 题的 MCP Schema 协议实测（6 家 100% 通过，总通过率 `19/21 = 90.5%`），并在 **Google Gemini** 完成全部 3 大端到端真机案例验收。详见 [docs/MULTI_MODEL_COMPATIBILITY.md](docs/MULTI_MODEL_COMPATIBILITY.md)。
+已在 **OpenAI Codex (`gpt-6-luna`)、DeepSeek、Xiaomi (小米 MiMo)、Tencent (腾讯混元 HY4)、NVIDIA (Nemotron Lightning & Super-VL)、Meta (Muse-Ember-1.1)、OpenCode Big-Pickle、Our-Free 4 路免费路由（Combo / Kilo Auto / NVIDIA VL / OpenRouter）以及 Claude Code 协议兼容层** 共 **13 路模型/通道** 上实现同一版本、同一组 3 题 **3/3 (100%) 实测全通**，内置 `src/shell2eprj/model_compat.py` 跨模型参数自愈护栏（推理标签剥离、别名映射、单位转换与结构化纠偏），并在 **Google Gemini** 完成全部 3 大端到端真机案例验收（19/19 断言通过）。详见 [docs/MULTI_MODEL_COMPATIBILITY.md](docs/MULTI_MODEL_COMPATIBILITY.md)。
 
 ---
 

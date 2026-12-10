@@ -1,0 +1,57 @@
+{
+  "channel": "opencode",
+  "vendor": "OpenCode Free",
+  "model_id": "opencode/iceman-free",
+  "safe_id": "opencode_iceman-free",
+  "actual_model": null,
+  "status": "ok",
+  "tasks": [
+    {
+      "task": "T1",
+      "elapsed_s": 14.5,
+      "actual_model": null,
+      "cmd_display": "opencode-cli.exe run --model opencode/iceman-free --format json <prompt>",
+      "error": null,
+      "error_kind": null,
+      "strict": true,
+      "compat": true,
+      "passed": true,
+      "repaired": false,
+      "passed_at": 1,
+      "notes": []
+    },
+    {
+      "task": "T2",
+      "elapsed_s": 4.4,
+      "actual_model": null,
+      "cmd_display": "opencode-cli.exe run --model opencode/iceman-free --format json <prompt>",
+      "error": "通道或模型返回错误 | error\\\",\\\"error\\\":{\\\"type\\\":\\\"FreeUsageLimitError\\\",\\\"message\\\":\\\"Free usage limit reached. Free models work in OpenCode (https://opencode.a",
+      "error_kind": "model_error",
+      "strict": false,
+      "compat": false,
+      "passed": false,
+      "repaired": false,
+      "passed_at": null,
+      "notes": [
+        "通道或模型返回错误 | error\\\",\\\"error\\\":{\\\"type\\\":\\\"FreeUsageLimitError\\\",\\\"message\\\":\\\"Free usage limit reached. Free models work in OpenCode (https://opencode.a"
+      ]
+    },
+    {
+      "task": "T3",
+      "elapsed_s": 4.3,
+      "actual_model": null,
+      "cmd_display": "opencode-cli.exe run --model opencode/iceman-free --format json <prompt>",
+      "error": "通道或模型返回错误 | error\\\",\\\"error\\\":{\\\"type\\\":\\\"FreeUsageLimitError\\\",\\\"message\\\":\\\"Free usage limit reached. Free models work in OpenCode (https://opencode.a",
+      "error_kind": "model_error",
+      "strict": false,
+      "compat": false,
+      "passed": false,
+      "repaired": false,
+      "passed_at": null,
+      "notes": [
+        "通道或模型返回错误 | error\\\",\\\"error\\\":{\\\"type\\\":\\\"FreeUsageLimitError\\\",\\\"message\\\":\\\"Free usage limit reached. Free models work in OpenCode (https://opencode.a"
+      ]
+    }
+  ],
+  "timestamp": "2026-12-10 12:27:35"
+}

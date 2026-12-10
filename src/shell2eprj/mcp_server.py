@@ -3,29 +3,38 @@
 Implements JSON-RPC 2.0 over the MCP 2024-11-05 stdio line protocol using only
 the Python standard library. Every diagnostic message goes to stderr so that
 stdout stays a clean stream of single-line JSON responses.
+
+Every ``tools/call`` goes through :func:`shell2eprj.model_compat.normalize_tool_call`
+so that small / open-source / Chinese models that emit aliases, units, booleans
+as strings or hallucinated keys are still routed correctly, while the accepted
+repairs are echoed back as ``_compat_normalizations`` for auditing.
 """
 
 from __future__ import annotations
 
+import inspect
 import json
 import sys
 import traceback
+
+from shell2eprj.model_compat import normalize_tool_call
 
 SERVER_NAME = "shell2eprj"
 SERVER_VERSION = "0.1.0"
 PROTOCOL_VERSION = "2024-11-05"
 
 # --------------------------------------------------------------------------- #
-# Tool schemas
+# Tool schemas (bilingual, boundary + enum hints)
 # --------------------------------------------------------------------------- #
 
 TOOLS = [
     {
         "name": "shell2eprj_audit_3d",
         "description": (
-            "Audit the 3D model chain of an EasyEDA Pro project (.eprj3), optionally "
-            "including a shell STEP and an imported board STEP, and report clearance "
-            "and DRC issues."
+            "审计 .eprj3 三维链路：检查项目、可选外壳/板 STEP 的间隙、高度冲突，可选跑客户端 DRC。"
+            " Audit the 3D chain of an .eprj3 project (optional shell/board STEP): clearances, "
+            "height conflicts, optional client DRC. 必填 required: eprj3_path；可选 optional: "
+            "shell_step_path, board_step_path, run_client_drc(boolean)。"
         ),
         "inputSchema": {
             "type": "object",
@@ -46,8 +55,10 @@ TOOLS = [
     {
         "name": "shell2eprj_import_shell",
         "description": (
-            "Import an external shell STEP model into an EasyEDA Pro project as the "
-            "enclosure base, keeping a configurable wall clearance."
+            "把外部外壳 STEP 导入 .eprj3 作为外壳基体，并保留壁间隙。Import an external shell STEP "
+            "into the .eprj3 project as the enclosure base, keeping a wall clearance in millimetres. "
+            "必填 required: shell_step_path, eprj3_path；可选 optional: wall_clearance_mm(number, "
+            "单位毫米), run_client_drc(boolean)。"
         ),
         "inputSchema": {
             "type": "object",
@@ -71,18 +82,20 @@ TOOLS = [
     {
         "name": "shell2eprj_build_enclosure",
         "description": (
-            "Generate an enclosure (notches, snap fit, hex vents) for an EasyEDA Pro "
-            "project and write the resulting models to out_dir."
+            "为 .eprj3 生成外壳（凹槽、卡扣、六边形散热孔）并写入 out_dir。Build an enclosure for the "
+            ".eprj3 project (auto notches, snap fit, hex vents) and write models to out_dir. 必填 "
+            "required: eprj3_path, out_dir；可选 optional: auto_notch_sunken(boolean), "
+            "enable_snap_fit(boolean), enable_hex_vents(boolean), wall_thickness_mm(number, 毫米)。"
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "eprj3_path": {"type": "string", "description": "Path to the .eprj3 project."},
                 "out_dir": {"type": "string", "description": "Output directory for generated models."},
-                "auto_notch_sunken": {"type": "boolean"},
-                "enable_snap_fit": {"type": "boolean"},
-                "enable_hex_vents": {"type": "boolean"},
-                "wall_thickness_mm": {"type": "number"},
+                "auto_notch_sunken": {"type": "boolean", "description": "Auto notch the shell."},
+                "enable_snap_fit": {"type": "boolean", "description": "Add snap-fit features."},
+                "enable_hex_vents": {"type": "boolean", "description": "Add hex ventilation holes."},
+                "wall_thickness_mm": {"type": "number", "description": "Wall thickness in mm."},
             },
             "required": ["eprj3_path", "out_dir"],
             "additionalProperties": False,
@@ -91,16 +104,26 @@ TOOLS = [
     {
         "name": "shell2eprj_resolve_conflict",
         "description": (
-            "Resolve a height conflict between the shell and the board by either "
-            "modifying the shell or moving a component."
+            "解决外壳与板件的高度冲突：改壳开窗或挪动器件。Resolve the shell/board height conflict by "
+            "either modifying the shell or moving a component. 必填 required: eprj3_path, out_dir, "
+            "target_max_top_mm(number, 单位毫米), strategy(枚举 enum: 'modify-shell' 或 'move-component')；"
+            "可选 optional: shell_step_path。"
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "eprj3_path": {"type": "string", "description": "Path to the .eprj3 project."},
                 "out_dir": {"type": "string", "description": "Output directory for generated models."},
-                "target_max_top_mm": {"type": "number"},
-                "strategy": {"type": "string", "enum": ["modify-shell", "move-component"]},
+                "target_max_top_mm": {"type": "number", "description": "Target maximum top height in mm."},
+                "strategy": {
+                    "type": "string",
+                    "enum": ["modify-shell", "move-component"],
+                    "description": "Repair strategy: 'modify-shell' or 'move-component'.",
+                },
+                "shell_step_path": {
+                    "type": "string",
+                    "description": "Optional shell STEP model used while resolving the conflict.",
+                },
             },
             "required": ["eprj3_path", "out_dir", "target_max_top_mm", "strategy"],
             "additionalProperties": False,
@@ -142,11 +165,27 @@ def _filter_arguments(tool_name: str, arguments: dict) -> dict:
     return {key: value for key, value in arguments.items() if key in allowed}
 
 
+def _fit_signature(func, kwargs: dict) -> dict:
+    """Never forward keys the workflow function cannot accept."""
+    try:
+        parameters = inspect.signature(func).parameters
+    except (TypeError, ValueError):
+        return kwargs
+    if any(param.kind is inspect.Parameter.VAR_KEYWORD for param in parameters.values()):
+        return kwargs
+    return {key: value for key, value in kwargs.items() if key in parameters}
+
+
 def _call_tool(name: str, arguments: dict) -> dict:
-    """Dispatch a tools/call to the lazily imported workflow function."""
-    func_name = TOOL_FUNCTIONS.get(name)
+    """Normalize, validate, then dispatch a tools/call to the workflow function."""
+    compat = normalize_tool_call(name, arguments, TOOLS)
+    if not compat["compat_ok"]:
+        raise ValueError(compat["repair_hint"] or f"Invalid arguments for tool: {name}")
+
+    tool_name = compat["tool"]
+    func_name = TOOL_FUNCTIONS.get(tool_name)
     if func_name is None:
-        raise ValueError(f"Unknown tool: {name}")
+        raise ValueError(f"Unknown tool: {tool_name}")
 
     from shell2eprj import workflow  # lazy import keeps startup cheap
 
@@ -154,10 +193,20 @@ def _call_tool(name: str, arguments: dict) -> dict:
     if func is None:
         raise AttributeError(f"shell2eprj.workflow has no function '{func_name}'")
 
-    result = func(**_filter_arguments(name, arguments))
-    payload = {"content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False, indent=2)}],
-               "isError": False}
-    return payload
+    kwargs = _fit_signature(func, _filter_arguments(tool_name, compat["arguments"]))
+    result = func(**kwargs)
+
+    if compat["normalizations"]:
+        if isinstance(result, dict):
+            result = dict(result)
+            result["_compat_normalizations"] = compat["normalizations"]
+        else:  # pragma: no cover - workflow returns dicts today
+            result = {"result": result, "_compat_normalizations": compat["normalizations"]}
+
+    return {
+        "content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False, indent=2)}],
+        "isError": False,
+    }
 
 
 # --------------------------------------------------------------------------- #
@@ -213,6 +262,7 @@ def handle_request(req: dict) -> dict | None:
     if not has_id:
         return None
     return _error(req_id, -32601, f"Method not found: {method}")
+
 
 def main() -> int:
     """Read JSON-RPC requests line by line from stdin, write responses to stdout."""

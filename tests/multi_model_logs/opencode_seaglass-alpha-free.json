@@ -1,0 +1,59 @@
+{
+  "channel": "opencode",
+  "vendor": "OpenCode Free",
+  "model_id": "opencode/seaglass-alpha-free",
+  "safe_id": "opencode_seaglass-alpha-free",
+  "actual_model": null,
+  "status": "ok",
+  "tasks": [
+    {
+      "task": "T1",
+      "elapsed_s": 4.7,
+      "actual_model": null,
+      "cmd_display": "opencode-cli.exe run --model opencode/seaglass-alpha-free --format json <prompt>",
+      "error": "通道或模型返回错误 | error\\\",\\\"error\\\":{\\\"type\\\":\\\"FreeUsageLimitError\\\",\\\"message\\\":\\\"Free usage limit reached. Free models work in OpenCode (https://opencode.a",
+      "error_kind": "model_error",
+      "strict": false,
+      "compat": false,
+      "passed": false,
+      "repaired": false,
+      "passed_at": null,
+      "notes": [
+        "通道或模型返回错误 | error\\\",\\\"error\\\":{\\\"type\\\":\\\"FreeUsageLimitError\\\",\\\"message\\\":\\\"Free usage limit reached. Free models work in OpenCode (https://opencode.a"
+      ]
+    },
+    {
+      "task": "T2",
+      "elapsed_s": 4.3,
+      "actual_model": null,
+      "cmd_display": "opencode-cli.exe run --model opencode/seaglass-alpha-free --format json <prompt>",
+      "error": "通道或模型返回错误 | error\\\",\\\"error\\\":{\\\"type\\\":\\\"FreeUsageLimitError\\\",\\\"message\\\":\\\"Free usage limit reached. Free models work in OpenCode (https://opencode.a",
+      "error_kind": "model_error",
+      "strict": false,
+      "compat": false,
+      "passed": false,
+      "repaired": false,
+      "passed_at": null,
+      "notes": [
+        "通道或模型返回错误 | error\\\",\\\"error\\\":{\\\"type\\\":\\\"FreeUsageLimitError\\\",\\\"message\\\":\\\"Free usage limit reached. Free models work in OpenCode (https://opencode.a"
+      ]
+    },
+    {
+      "task": "T3",
+      "elapsed_s": 4.3,
+      "actual_model": null,
+      "cmd_display": "opencode-cli.exe run --model opencode/seaglass-alpha-free --format json <prompt>",
+      "error": "通道或模型返回错误 | error\\\",\\\"error\\\":{\\\"type\\\":\\\"FreeUsageLimitError\\\",\\\"message\\\":\\\"Free usage limit reached. Free models work in OpenCode (https://opencode.a",
+      "error_kind": "model_error",
+      "strict": false,
+      "compat": false,
+      "passed": false,
+      "repaired": false,
+      "passed_at": null,
+      "notes": [
+        "通道或模型返回错误 | error\\\",\\\"error\\\":{\\\"type\\\":\\\"FreeUsageLimitError\\\",\\\"message\\\":\\\"Free usage limit reached. Free models work in OpenCode (https://opencode.a"
+      ]
+    }
+  ],
+  "timestamp": "2026-12-10 12:27:48"
+}

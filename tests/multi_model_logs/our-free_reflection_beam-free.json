@@ -1,0 +1,59 @@
+{
+  "channel": "opencode",
+  "vendor": "Our-Free (Reflection Beam)",
+  "model_id": "our-free/reflection/beam-free",
+  "safe_id": "our-free_reflection_beam-free",
+  "actual_model": null,
+  "status": "skipped_after_channel_error",
+  "tasks": [
+    {
+      "task": "T1",
+      "elapsed_s": 3.5,
+      "actual_model": null,
+      "cmd_display": "opencode-cli.exe run --model our-free/reflection/beam-free --format json <prompt>",
+      "error": "路由或模型不存在 (404 / not found)",
+      "error_kind": "model_not_found",
+      "strict": false,
+      "compat": false,
+      "passed": false,
+      "repaired": false,
+      "passed_at": null,
+      "notes": [
+        "路由或模型不存在 (404 / not found)"
+      ]
+    },
+    {
+      "task": "T2",
+      "strict": false,
+      "compat": false,
+      "passed": false,
+      "repaired": false,
+      "passed_at": null,
+      "elapsed_s": 0.0,
+      "actual_model": null,
+      "cmd_display": "",
+      "error": "T1 通道错误后熔断跳过",
+      "error_kind": "skipped",
+      "notes": [
+        "skipped_after_channel_error"
+      ]
+    },
+    {
+      "task": "T3",
+      "strict": false,
+      "compat": false,
+      "passed": false,
+      "repaired": false,
+      "passed_at": null,
+      "elapsed_s": 0.0,
+      "actual_model": null,
+      "cmd_display": "",
+      "error": "T1 通道错误后熔断跳过",
+      "error_kind": "skipped",
+      "notes": [
+        "skipped_after_channel_error"
+      ]
+    }
+  ],
+  "timestamp": "2026-12-10 12:16:56"
+}

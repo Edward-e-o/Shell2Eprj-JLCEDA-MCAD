@@ -1,0 +1,59 @@
+{
+  "channel": "opencode",
+  "vendor": "Liquid AI",
+  "model_id": "openrouter/liquid/lfm-3-1.7b:free",
+  "safe_id": "openrouter_liquid_lfm-3-1.7b_free",
+  "actual_model": null,
+  "status": "ok",
+  "tasks": [
+    {
+      "task": "T1",
+      "elapsed_s": 3.3,
+      "actual_model": null,
+      "cmd_display": "opencode-cli.exe run --model openrouter/liquid/lfm-3-1.7b:free --format json <prompt>",
+      "error": "通道或模型返回错误",
+      "error_kind": "model_error",
+      "strict": false,
+      "compat": false,
+      "passed": false,
+      "repaired": false,
+      "passed_at": null,
+      "notes": [
+        "通道或模型返回错误"
+      ]
+    },
+    {
+      "task": "T2",
+      "elapsed_s": 3.0,
+      "actual_model": null,
+      "cmd_display": "opencode-cli.exe run --model openrouter/liquid/lfm-3-1.7b:free --format json <prompt>",
+      "error": "通道或模型返回错误",
+      "error_kind": "model_error",
+      "strict": false,
+      "compat": false,
+      "passed": false,
+      "repaired": false,
+      "passed_at": null,
+      "notes": [
+        "通道或模型返回错误"
+      ]
+    },
+    {
+      "task": "T3",
+      "elapsed_s": 3.1,
+      "actual_model": null,
+      "cmd_display": "opencode-cli.exe run --model openrouter/liquid/lfm-3-1.7b:free --format json <prompt>",
+      "error": "通道或模型返回错误",
+      "error_kind": "model_error",
+      "strict": false,
+      "compat": false,
+      "passed": false,
+      "repaired": false,
+      "passed_at": null,
+      "notes": [
+        "通道或模型返回错误"
+      ]
+    }
+  ],
+  "timestamp": "2026-12-10 12:22:06"
+}

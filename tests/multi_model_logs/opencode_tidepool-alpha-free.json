@@ -1,0 +1,59 @@
+{
+  "channel": "opencode",
+  "vendor": "OpenCode Free",
+  "model_id": "opencode/tidepool-alpha-free",
+  "safe_id": "opencode_tidepool-alpha-free",
+  "actual_model": null,
+  "status": "ok",
+  "tasks": [
+    {
+      "task": "T1",
+      "elapsed_s": 4.6,
+      "actual_model": null,
+      "cmd_display": "opencode-cli.exe run --model opencode/tidepool-alpha-free --format json <prompt>",
+      "error": "通道或模型返回错误 | \"type\": \"provider.invalid-request\", \"message\": \"Upstream request failed: Model is unavailable.\", \"status\": 400, \"response\": {\"body\": \"{\\\"err",
+      "error_kind": "model_error",
+      "strict": false,
+      "compat": false,
+      "passed": false,
+      "repaired": false,
+      "passed_at": null,
+      "notes": [
+        "通道或模型返回错误 | \"type\": \"provider.invalid-request\", \"message\": \"Upstream request failed: Model is unavailable.\", \"status\": 400, \"response\": {\"body\": \"{\\\"err"
+      ]
+    },
+    {
+      "task": "T2",
+      "elapsed_s": 4.4,
+      "actual_model": null,
+      "cmd_display": "opencode-cli.exe run --model opencode/tidepool-alpha-free --format json <prompt>",
+      "error": "通道或模型返回错误 | \"type\": \"provider.invalid-request\", \"message\": \"Upstream request failed: Model is unavailable.\", \"status\": 400, \"response\": {\"body\": \"{\\\"err",
+      "error_kind": "model_error",
+      "strict": false,
+      "compat": false,
+      "passed": false,
+      "repaired": false,
+      "passed_at": null,
+      "notes": [
+        "通道或模型返回错误 | \"type\": \"provider.invalid-request\", \"message\": \"Upstream request failed: Model is unavailable.\", \"status\": 400, \"response\": {\"body\": \"{\\\"err"
+      ]
+    },
+    {
+      "task": "T3",
+      "elapsed_s": 4.5,
+      "actual_model": null,
+      "cmd_display": "opencode-cli.exe run --model opencode/tidepool-alpha-free --format json <prompt>",
+      "error": "通道或模型返回错误 | \"type\": \"provider.invalid-request\", \"message\": \"Upstream request failed: Model is unavailable.\", \"status\": 400, \"response\": {\"body\": \"{\\\"err",
+      "error_kind": "model_error",
+      "strict": false,
+      "compat": false,
+      "passed": false,
+      "repaired": false,
+      "passed_at": null,
+      "notes": [
+        "通道或模型返回错误 | \"type\": \"provider.invalid-request\", \"message\": \"Upstream request failed: Model is unavailable.\", \"status\": 400, \"response\": {\"body\": \"{\\\"err"
+      ]
+    }
+  ],
+  "timestamp": "2026-12-10 12:28:28"
+}
