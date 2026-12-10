@@ -311,7 +311,7 @@ def _ai_client_configs() -> dict[str, Any]:
     return {
         "clients": [
             {
-                "name": "OpenCode（免费模型 / DeepSeek / Our-Free / NVIDIA / 小米 / 腾讯）",
+                "name": "OpenCode（DeepSeek / NVIDIA / Meta / 小米 / 腾讯混元 / OpenRouter / Kilo）",
                 "file_hint": "opencode.json（项目根目录或 ~/.config/opencode/opencode.json）",
                 "format": "json",
                 "snippet": opencode_json,

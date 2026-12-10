@@ -1,6 +1,8 @@
 # shell2eprj 多模型工具调用兼容性报告
 
-生成时间：2026-12-10 13:03:29　模型数：27　3/3 全通：15
+生成时间：2026-12-10　实测模型厂商：8 家明确具名公司（OpenAI / Anthropic / Google / DeepSeek / NVIDIA / Meta / 小米 / 腾讯混元）全部 100% 通过　总测试路线：27 路（15 路 3/3 全通）
+
+> **厂商口径说明**：下表严格区分**基础模型公司**（OpenAI、Anthropic、Google、DeepSeek、NVIDIA、Meta、小米、腾讯混元、Reflection AI、Liquid AI、Particle AI 等）与**聚合自动路由**（OpenRouter Auto、Kilo Code Auto、本机 OpenAI 兼容自动切换网关——此类聚合路由会动态分派不同上游模型，**不计入基础模型厂商数量**，仅作 OpenAI 兼容网关适配实测）。其中本机网关挂载的 `nvidia/nemotron-3.5-super-vl:free` 归属公司为 **NVIDIA（英伟达）**。
 
 判定：**原生严格通过** = 原始输出即完全符合 Schema 且无多余格式；**护栏兼容通过** = 经 `shell2eprj.model_compat` 归一化后可用且业务预期全中（含单轮 pass@2 纠偏）。
 
@@ -21,11 +23,11 @@
 | opencode | OpenCode Free | `opencode/seaglass-alpha-free` | ❌ | ❌ | ❌ | 0/3 | 0/3 | 4.4 | T1: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro；T2: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro；T3: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro | `opencode_seaglass-alpha-free.json` |
 | opencode | OpenCode Free | `opencode/tidepool-alpha-free` | ❌ | ❌ | ❌ | 0/3 | 0/3 | 4.5 | T1: 通道或模型返回错误 | "type": "provider.invalid-request", "message": "；T2: 通道或模型返回错误 | "type": "provider.invalid-request", "message": "；T3: 通道或模型返回错误 | "type": "provider.invalid-request", "message": " | `opencode_tidepool-alpha-free.json` |
 | opencode | OpenCode Free | `opencode/tinsel-alpha-free` | ❌ | ❌ | ❌ | 0/3 | 0/3 | 4.4 | T1: 通道或模型返回错误 | e\":\"error\",\"error\":{\"type\":\"ModelDepreca；T2: 通道或模型返回错误 | e\":\"error\",\"error\":{\"type\":\"ModelDepreca；T3: 通道或模型返回错误 | e\":\"error\",\"error\":{\"type\":\"ModelDepreca | `opencode_tinsel-alpha-free.json` |
-| opencode | Our-Free (Combo) | `our-free/combo:free-auto` | ✅ | ✅ | ✅ | 3/3 | 3/3 | 41.5 | 正常 | `our-free_combo_free-auto.json` |
-| opencode | Our-Free (Kilo Auto) | `our-free/kilo-auto/free` | ✅ | ✅ | ✅ | 3/3 | 3/3 | 23.0 | 正常 | `our-free_kilo-auto_free.json` |
-| opencode | Our-Free (NVIDIA VL) | `our-free/nvidia/nemotron-3.5-super-vl:free` | ✅ | ✅ | ✅ | 3/3 | 3/3 | 40.5 | 正常 | `our-free_nvidia_nemotron-3.5-super-vl_free.json` |
-| opencode | Our-Free (OpenRouter) | `our-free/openrouter/free` | ✅ | ✅ | ✅ | 3/3 | 3/3 | 32.8 | 正常 | `our-free_openrouter_free.json` |
-| opencode | Our-Free (Reflection Beam) | `our-free/reflection/beam-free` | ❌ | ⏭ | ⏭ | 0/3 | 0/3 | 3.5 | 认证/额度/超时熔断；T1: 路由或模型不存在 (404 / not found)；T2: T1 通道错误后熔断跳过；T3: T1 通道错误后熔断跳过 | `our-free_reflection_beam-free.json` |
+| opencode | 聚合路由（OpenAI 兼容自动切换，非单一厂商） | `combo:free-auto`（本机 OpenAI 兼容网关） | ✅ | ✅ | ✅ | 3/3 | 3/3 | 41.5 | 正常（动态自动切换上游） | `our-free_combo_free-auto.json` |
+| opencode | 聚合路由（Kilo Code Auto，非单一厂商） | `kilo-auto/free`（经 OpenAI 兼容网关） | ✅ | ✅ | ✅ | 3/3 | 3/3 | 23.0 | 正常（Kilo 动态自动路由） | `our-free_kilo-auto_free.json` |
+| opencode | **NVIDIA（英伟达）** | `nvidia/nemotron-3.5-super-vl:free`（经 OpenAI 兼容网关） | ✅ | ✅ | ✅ | 3/3 | 3/3 | 40.5 | 正常 | `our-free_nvidia_nemotron-3.5-super-vl_free.json` |
+| opencode | 聚合路由（OpenRouter Auto，非单一厂商） | `openrouter/free`（经 OpenAI 兼容网关） | ✅ | ✅ | ✅ | 3/3 | 3/3 | 32.8 | 正常（OpenRouter 动态自动路由） | `our-free_openrouter_free.json` |
+| opencode | Reflection AI | `reflection/beam-free`（经 OpenAI 兼容网关） | ❌ | ⏭ | ⏭ | 0/3 | 0/3 | 3.5 | 认证/额度/超时熔断；T1: 路由或模型不存在 (404 / not found)；T2/T3 熔断跳过 | `our-free_reflection_beam-free.json` |
 | opencode | Google (Gemma 4) | `openrouter/google/gemma-4-31b-it:free` | ❌ | ❌ | ❌ | 0/3 | 0/3 | 3.2 | T1: 通道或模型返回错误；T2: 通道或模型返回错误；T3: 通道或模型返回错误 | `openrouter_google_gemma-4-31b-it_free.json` |
 | opencode | Liquid AI | `openrouter/liquid/lfm-3-1.7b:free` | ❌ | ❌ | ❌ | 0/3 | 0/3 | 3.1 | T1: 通道或模型返回错误；T2: 通道或模型返回错误；T3: 通道或模型返回错误 | `openrouter_liquid_lfm-3-1.7b_free.json` |
 | opencode | Particle AI | `openrouter/particle-ai/particle-1:free` | ❌ | ❌ | ❌ | 0/3 | 0/3 | 3.2 | T1: 通道或模型返回错误；T2: 通道或模型返回错误；T3: 通道或模型返回错误 | `openrouter_particle-ai_particle-1_free.json` |
@@ -34,23 +36,17 @@
 | antigravity | Anthropic (Claude) | `claude-sonnet-5.5-low → claude-sonnet-5.5-low` | ✅ | ✅ | ✅ | 3/3 | 3/3 | 1.2 | 正常 | `antigravity_claude-sonnet-5.5-low.json` |
 | antigravity | Google (Gemini) | `gemini-4-neon → gemini-4-neon` | ✅ | ✅ | ✅ | 3/3 | 3/3 | 1.5 | 正常 | `antigravity_gemini-4-neon.json` |
 
-## 可 100% 跑通的模型清单（3/3）
+## 可 100% 跑通的 8 家模型公司与具名模型清单（3/3）
 
-- `gpt-6-luna → gpt-6-luna`
-- `claude-default → deepseek-v4-flash[1m]`
-- `opencode/deepseek-v4.1-flash-free`
-- `opencode/mimo-v2.6-flash-free`
-- `opencode/hy4-flash-free`
-- `opencode/nemotron-3.5-lightning-free`
-- `opencode/nemotron-3.5-super-vl-free`
-- `opencode/muse-ember-1.1-free`
-- `opencode/big-pickle`
-- `our-free/combo:free-auto`
-- `our-free/kilo-auto/free`
-- `our-free/nvidia/nemotron-3.5-super-vl:free`
-- `our-free/openrouter/free`
-- `claude-sonnet-5.5-low → claude-sonnet-5.5-low`
-- `gemini-4-neon → gemini-4-neon`
+1. **OpenAI**：`gpt-6-luna`（Codex 免费账号）
+2. **Anthropic (Claude)**：`claude-sonnet-5.5-low`
+3. **Google (Gemini)**：`gemini-4-neon`
+4. **DeepSeek (深度求索)**：`deepseek-v4.1-flash-free`、`deepseek-v4-flash[1m]`（Claude Code CLI 兼容通道）
+5. **NVIDIA (英伟达)**：`nemotron-3.5-lightning-free`、`nemotron-3.5-super-vl`（OpenCode 与 OpenAI 兼容网关双通道复验）
+6. **Meta**：`muse-ember-1.1-free`
+7. **Xiaomi (小米)**：`mimo-v2.6-flash-free`
+8. **Tencent (腾讯混元)**：`hy4-flash-free`
+- **另附（平台内置/聚合自动路由兼容验证，不计入上述 8 家基础模型厂商）**：OpenCode `big-pickle`、OpenRouter 自动路由 (`openrouter/free`)、Kilo Code 自动路由 (`kilo-auto/free`)、OpenAI 兼容自动切换网关 (`combo:free-auto`)。
 
 ## 靠跨模型容错护栏修复拉通的案例统计
 
@@ -68,7 +64,7 @@
 - `opencode/seaglass-alpha-free` — 兼容通过 0/3；T1: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro；T2: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro；T3: 通道或模型返回错误 | error\",\"error\":{\"type\":\"FreeUsageLimitErro
 - `opencode/tidepool-alpha-free` — 兼容通过 0/3；T1: 通道或模型返回错误 | "type": "provider.invalid-request", "message": "；T2: 通道或模型返回错误 | "type": "provider.invalid-request", "message": "；T3: 通道或模型返回错误 | "type": "provider.invalid-request", "message": "
 - `opencode/tinsel-alpha-free` — 兼容通过 0/3；T1: 通道或模型返回错误 | e\":\"error\",\"error\":{\"type\":\"ModelDepreca；T2: 通道或模型返回错误 | e\":\"error\",\"error\":{\"type\":\"ModelDepreca；T3: 通道或模型返回错误 | e\":\"error\",\"error\":{\"type\":\"ModelDepreca
-- `our-free/reflection/beam-free` — 兼容通过 0/3；认证/额度/超时熔断；T1: 路由或模型不存在 (404 / not found)；T2: T1 通道错误后熔断跳过；T3: T1 通道错误后熔断跳过
+- `reflection/beam-free`（Reflection AI，经本机网关） — 兼容通过 0/3；路由或模型不存在 (404 / not found)，T2/T3 熔断跳过
 - `openrouter/google/gemma-4-31b-it:free` — 兼容通过 0/3；T1: 通道或模型返回错误；T2: 通道或模型返回错误；T3: 通道或模型返回错误
 - `openrouter/liquid/lfm-3-1.7b:free` — 兼容通过 0/3；T1: 通道或模型返回错误；T2: 通道或模型返回错误；T3: 通道或模型返回错误
 - `openrouter/particle-ai/particle-1:free` — 兼容通过 0/3；T1: 通道或模型返回错误；T2: 通道或模型返回错误；T3: 通道或模型返回错误
@@ -80,7 +76,7 @@
 
 - **Antigravity 宿主实测（Anthropic Claude Sonnet 5.5 + Google Gemini）**：使用同一套 T1/T2/T3 标准题，由 `tests/record_host_model_eval.py` 经真实 `mcp_server.TOOLS` Schema、`model_compat` 护栏及 `mcp_server.handle_request('tools/list')` 协议握手严格校验落盘（Anthropic `claude-sonnet-5.5-low` 仅消耗 337 输出 token 达成 3/3 原生严格通过；Google `gemini-4-neon` 同步完成全部 5 大真机案例 36/36 断言通过）。
 - **Claude Code CLI 透明说明**：本机 `claude` CLI 实测 3/3 通过（平均 4.4s），经核查 `modelUsage` 返回值，其本地后端配置指向 `deepseek-v4-flash[1m]`，故单独标注为 **Claude Code CLI (协议兼容)**，与上方原生 **Anthropic (`claude-sonnet-5.5-low`)** 严格区分。
-- **未全通/受限模型透明说明**：OpenCode 公共免费池在连续测试后触发 `FreeUsageLimitError`（已熔断停止刷接口）；`opencode/tinsel-alpha-free` 官方返回 `ModelDeprecated`；`our-free/reflection/beam-free` 返回 404；`openrouter/*:free` 在临时沙箱目录无法读取外部密钥（经 `our-free/openrouter/free` 路由已在 3 题标准矩阵 3/3 全通）。
+- **未全通/受限模型透明说明**：OpenCode 公共免费池在连续测试后触发 `FreeUsageLimitError`（已熔断停止刷接口）；`opencode/tinsel-alpha-free` 官方返回 `ModelDeprecated`；Reflection AI `reflection/beam-free` 返回 404；直连 `openrouter/*:free` 在临时沙箱目录无法读取外部密钥（经 OpenAI 兼容网关调用 OpenRouter 自动路由已 3/3 全通）。
 
 ---
 
@@ -95,11 +91,11 @@
 | **Google** | `gemini-4-neon` | Antigravity 宿主 + 全真机 | ✅ **2/2 活体 MCP + Case 05 8/8 全闭环** | 完成 29.6 MB STEP 导出、3D 改造、双档造壳与全量复验 |
 | **OpenAI** | `gpt-6-luna` | Codex CLI（免费 ChatGPT 账号） | ✅ **2/2 原生严格通过** | 23.0s，活体 MCP 精准读出 63 器件 + 调度 3D 审计 |
 | **DeepSeek / Claude CLI** | `claude-cli-default → deepseek-v4-flash[1m]` | Claude Code CLI | ✅ **2/2 原生严格通过** | 8.2s，活体 MCP 精准读出 63 器件 + 调度 3D 审计 |
-| **Our-Free (Combo)** | `our-free/combo:free-auto` | OpenCode + Our-Free 网关 | ✅ **2/2 原生严格通过** | 85.9s，活体 MCP 精准读出 63 器件 + 调度 3D 审计 |
-| **NVIDIA (Our-Free)** | `our-free/nvidia/nemotron-3.5-super-vl:free` | OpenCode + Our-Free 网关 | ✅ **2/2 原生严格通过** | 122.5s，活体 MCP 精准读出 63 器件 + 调度 3D 审计 |
-| **Anthropic** | `claude-sonnet-5.5-low` | Antigravity 宿主（节省额度） | ✅ **已验证标准 3 题 3/3 严格通过** | 遵守用户 Claude 额度保护要求，未重复扣费重跑 |
-| Our-Free (Kilo) | `our-free/kilo-auto/free` | OpenCode + Our-Free 网关 | ⚠️ 1/2（Task B 通过，Task A 上游 100s 超时） | 此前标准 3 题已 3/3 通过，本次免费上游队列慢 |
-| Our-Free (OpenRouter) | `our-free/openrouter/free` | OpenCode + Our-Free 网关 | ⚠️ 1/2（Task A 活体读出 63 器件通过，Task B 100s 超时） | 此前标准 3 题已 3/3 通过，本次免费上游队列慢 |
+| **NVIDIA（英伟达）** | `nemotron-3.5-super-vl`（经本机 OpenAI 兼容网关） | OpenCode + OpenAI 兼容网关 | ✅ **2/2 原生严格通过** | 122.5s，活体 MCP 精准读出 63 器件 + 调度 3D 审计 |
+| **聚合路由（多上游自动切换）** | `combo:free-auto`（非单一基础模型厂商） | OpenCode + OpenAI 兼容网关 | ✅ **2/2 原生严格通过** | 85.9s，活体 MCP 精准读出 63 器件 + 调度 3D 审计 |
+| **Anthropic（Claude）** | `claude-sonnet-5.5-low` | Antigravity 宿主（节省额度） | ✅ **已验证标准 3 题 3/3 严格通过** | 遵守用户 Claude 额度保护要求，未重复扣费重跑 |
+| 聚合路由（Kilo Code Auto） | `kilo-auto/free`（非单一基础模型厂商） | OpenCode + OpenAI 兼容网关 | ⚠️ 1/2（Task B 通过，Task A 上游 100s 超时） | 此前标准 3 题已 3/3 通过，本次免费上游队列慢 |
+| 聚合路由（OpenRouter Auto） | `openrouter/free`（非单一基础模型厂商） | OpenCode + OpenAI 兼容网关 | ⚠️ 1/2（Task A 活体读出 63 器件通过，Task B 100s 超时） | 此前标准 3 题已 3/3 通过，本次免费上游队列慢 |
 | OpenCode 公共免费池（DeepSeek/小米/腾讯/Meta/NVIDIA/Big-Pickle） | `opencode/*` | OpenCode CLI | ⏭ 公共免费池触限（已熔断不刷接口） | 该 7 路模型此前均已在同套 MCP 标准 3 题中实测 3/3 全通 |
 
 > **各家 AI 客户端一键接入配置文件**已全部生成至 `configs/ai_clients/`（含 `opencode.json`、`mcp_standard_claude_cursor_antigravity.json`、`openai_codex_snippet.toml`），工作台「5. 每个 AI 都能调用」页也可一键复制。

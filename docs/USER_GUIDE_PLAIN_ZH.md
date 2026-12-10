@@ -59,7 +59,7 @@
 
 如果你不想自己点窗口，想直接对 AI 说话（比如：“帮我把智能护膝板子检查一下撞壳并做个外壳”），只要在工作台的 **「5. 每个 AI 都能调用（MCP 接入）」** 标签页里点一次 **「一键复制配置」**：
 
-- **OpenCode（所有免费模型 / DeepSeek / Our-Free / 小米 / 腾讯 / NVIDIA）**：复制 `configs/ai_clients/opencode.json`
+- **OpenCode（接入 DeepSeek / NVIDIA / Meta / 小米 / 腾讯混元 / OpenRouter / Kilo 等）**：复制 `configs/ai_clients/opencode.json`
 - **Claude Desktop / Claude Code / Cursor / Windsurf / Cline / Antigravity**：复制 `configs/ai_clients/mcp_standard_claude_cursor_antigravity.json`
 - **OpenAI Codex CLI（GPT-6 / 免费 ChatGPT 账号）**：复制 `configs/ai_clients/openai_codex_snippet.toml`
 

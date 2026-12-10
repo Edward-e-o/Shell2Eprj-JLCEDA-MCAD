@@ -71,12 +71,12 @@ MODEL_CATALOG = [
     ("opencode", "OpenCode Free", "opencode/seaglass-alpha-free"),
     ("opencode", "OpenCode Free", "opencode/tidepool-alpha-free"),
     ("opencode", "OpenCode Free", "opencode/tinsel-alpha-free"),
-    # Our-Free 免费模型路由
-    ("opencode", "Our-Free (Combo)", "our-free/combo:free-auto"),
-    ("opencode", "Our-Free (Kilo Auto)", "our-free/kilo-auto/free"),
-    ("opencode", "Our-Free (NVIDIA VL)", "our-free/nvidia/nemotron-3.5-super-vl:free"),
-    ("opencode", "Our-Free (OpenRouter)", "our-free/openrouter/free"),
-    ("opencode", "Our-Free (Reflection Beam)", "our-free/reflection/beam-free"),
+    # 经本机 OpenAI 兼容网关调用的具名厂商模型与聚合自动路由（按真实公司/路由性质标注）
+    ("opencode", "聚合路由（OpenAI 兼容自动切换）", "our-free/combo:free-auto"),
+    ("opencode", "聚合路由（Kilo Code Auto）", "our-free/kilo-auto/free"),
+    ("opencode", "NVIDIA (英伟达)", "our-free/nvidia/nemotron-3.5-super-vl:free"),
+    ("opencode", "聚合路由（OpenRouter Auto）", "our-free/openrouter/free"),
+    ("opencode", "Reflection AI", "our-free/reflection/beam-free"),
     # OpenRouter 免费池独立厂商
     ("opencode", "Google (Gemma 4)", "openrouter/google/gemma-4-31b-it:free"),
     ("opencode", "Liquid AI", "openrouter/liquid/lfm-3-1.7b:free"),

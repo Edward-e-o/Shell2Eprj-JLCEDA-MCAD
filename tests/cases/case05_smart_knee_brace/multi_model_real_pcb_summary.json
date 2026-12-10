@@ -28,8 +28,8 @@
       "detail": "实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（原生严格，耗时 23.0s）"
     },
     {
-      "vendor": "Our-Free (Combo)",
-      "model": "our-free/combo:free-auto",
+      "vendor": "聚合路由（OpenAI 兼容自动切换，非单一厂商）",
+      "model": "combo:free-auto（本机 OpenAI 兼容网关）",
       "backend": "opencode",
       "passed": true,
       "strict_both": true,
@@ -40,8 +40,8 @@
       "detail": "实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（原生严格，耗时 85.9s）"
     },
     {
-      "vendor": "Our-Free (Kilo)",
-      "model": "our-free/kilo-auto/free",
+      "vendor": "聚合路由（Kilo Code Auto，非单一厂商）",
+      "model": "kilo-auto/free（经 OpenAI 兼容网关）",
       "backend": "opencode",
       "passed": false,
       "strict_both": false,
@@ -52,8 +52,8 @@
       "detail": "TaskA=False, TaskB=True, err=超时 100s"
     },
     {
-      "vendor": "Our-Free (NVIDIA VL)",
-      "model": "our-free/nvidia/nemotron-3.5-super-vl:free",
+      "vendor": "NVIDIA（英伟达）",
+      "model": "nvidia/nemotron-3.5-super-vl（经 OpenAI 兼容网关）",
       "backend": "opencode",
       "passed": true,
       "strict_both": true,
@@ -64,8 +64,8 @@
       "detail": "实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（原生严格，耗时 122.5s）"
     },
     {
-      "vendor": "Our-Free (OpenRouter)",
-      "model": "our-free/openrouter/free",
+      "vendor": "聚合路由（OpenRouter Auto，非单一厂商）",
+      "model": "openrouter/free（经 OpenAI 兼容网关）",
       "backend": "opencode",
       "passed": false,
       "strict_both": false,

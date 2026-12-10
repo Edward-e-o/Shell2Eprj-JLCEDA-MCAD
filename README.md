@@ -87,7 +87,7 @@ uvx --no-config --managed-python --python 3.13 --from cadgen==0.7.26 python -m s
 ```powershell
 python tests/benchmark_models.py
 ```
-已在 **OpenAI (`gpt-6-luna`)、Anthropic (`claude-sonnet-5.5-low`)、Google (`gemini-4-neon`)、DeepSeek、Meta (`muse-ember-1.1`)、NVIDIA (`nemotron-3.5-lightning` & `super-vl`)、Xiaomi (小米 `mimo-v2.6-flash`)、Tencent (腾讯混元 `hy4-flash`)、OpenCode (`big-pickle`)、Our-Free 4 路免费路由（Combo / Kilo Auto / NVIDIA VL / OpenRouter）以及 Claude Code 协议兼容层** 共 **15 路模型/通道（全量测试 27 路）** 上实现同一版本、同一组 3 题 **3/3 (100%) 实测严格全通**，内置 `src/shell2eprj/model_compat.py` 跨模型参数自愈护栏（推理标签剥离、别名映射、单位转换与结构化纠偏），并在 **Google Gemini** 完成全部 3 大端到端真机案例验收（19/19 断言通过）。详见 [docs/MULTI_MODEL_COMPATIBILITY.md](docs/MULTI_MODEL_COMPATIBILITY.md)。
+已在 **8 家全球大模型厂商**——**OpenAI (`gpt-6-luna`)、Anthropic (`claude-sonnet-5.5-low`)、Google (`gemini-4-neon`)、DeepSeek (`deepseek-v4.1-flash` & `deepseek-v4-flash[1m]`)、NVIDIA (`nemotron-3.5-lightning` & `nemotron-3.5-super-vl`)、Meta (`muse-ember-1.1`)、Xiaomi 小米 (`mimo-v2.6-flash`)、Tencent 腾讯混元 (`hy4-flash`)**（以及 OpenCode 内置 `big-pickle` 与 OpenRouter / Kilo Code / OpenAI 兼容自动切换聚合路由，共 **15 路实测 3/3 全通**）上验证同一版本、同一套 MCP 工具集 100% 严格通过，并在 **智能护膝 V11 真实 63 器件主板** 上完成跨厂商活体 MCP 实测；内置 `src/shell2eprj/model_compat.py` 跨模型参数自愈护栏（推理标签剥离、别名映射、单位转换与结构化纠偏），并在 **Google Gemini** 完成全部 5 大真机案例验收（36/36 断言通过）。详见 [docs/MULTI_MODEL_COMPATIBILITY.md](docs/MULTI_MODEL_COMPATIBILITY.md)。
 
 ---
 

@@ -46,10 +46,10 @@ LOG_DIR = ROOT / "tests" / "multi_model_logs" / "real_pcb_v11"
 # Target lineup covering all available vendors/routes on this host
 MODELS = [
     {"vendor": "OpenAI", "model": "gpt-6-luna", "backend": "codex-free"},
-    {"vendor": "Our-Free (Combo)", "model": "our-free/combo:free-auto", "backend": "opencode"},
-    {"vendor": "Our-Free (Kilo)", "model": "our-free/kilo-auto/free", "backend": "opencode"},
-    {"vendor": "Our-Free (NVIDIA VL)", "model": "our-free/nvidia/nemotron-3.5-super-vl:free", "backend": "opencode"},
-    {"vendor": "Our-Free (OpenRouter)", "model": "our-free/openrouter/free", "backend": "opencode"},
+    {"vendor": "聚合路由（OpenAI 兼容自动切换，非单一厂商）", "model": "our-free/combo:free-auto", "backend": "opencode"},
+    {"vendor": "聚合路由（Kilo Code Auto，非单一厂商）", "model": "our-free/kilo-auto/free", "backend": "opencode"},
+    {"vendor": "NVIDIA（英伟达）", "model": "our-free/nvidia/nemotron-3.5-super-vl:free", "backend": "opencode"},
+    {"vendor": "聚合路由（OpenRouter Auto，非单一厂商）", "model": "our-free/openrouter/free", "backend": "opencode"},
     {"vendor": "DeepSeek", "model": "opencode/deepseek-v4.1-flash-free", "backend": "opencode"},
     {"vendor": "OpenCode", "model": "opencode/big-pickle", "backend": "opencode"},
     {"vendor": "NVIDIA", "model": "opencode/nemotron-3.5-lightning-free", "backend": "opencode"},

@@ -52,6 +52,6 @@
 
 ## 分镜五（3:05 – 3:35）：确定性内核 + 每个 AI 都能调用的真板 MCP 实测矩阵收尾
 - **画面**：
-  - 展示插件工作台「5. 每个 AI 都能调用」标签页与 [MULTI_MODEL_COMPATIBILITY.md](MULTI_MODEL_COMPATIBILITY.md) 实测表：**OpenAI `gpt-6-luna`、Anthropic `claude-sonnet-5.5-low`、Google `gemini-4-neon`、DeepSeek、Meta、NVIDIA、小米 MiMo、腾讯混元、Our-Free 4 路路由等 15 路模型全通**，并已直接在真实智能护膝 V11 63 器件主板上通过真实 MCP Server 实测跑通。
+  - 展示插件工作台「5. 每个 AI 都能调用」标签页与 [MULTI_MODEL_COMPATIBILITY.md](MULTI_MODEL_COMPATIBILITY.md) 实测表：**OpenAI (`gpt-6-luna`)、Anthropic (`claude-sonnet-5.5-low`)、Google (`gemini-4-neon`)、DeepSeek、NVIDIA (`nemotron-3.5`)、Meta (`muse-ember-1.1`)、小米 (`mimo-v2.6-flash`)、腾讯混元 (`hy4-flash`) 共 8 家真实模型厂商全通**（另兼容 OpenRouter / Kilo Code 等聚合路由），并已直接在真实智能护膝 V11 63 器件主板上通过真实 MCP Server 实测跑通。
 - **收尾旁白**：
   > “确定性几何引擎保底零幻觉，独立中文插件窗口 + 嘉立创原生 `.eext` 菜单让硬件工程师零门槛鼠标操作，零依赖 MCP + `model_compat` 容错护栏让全球主流 AI 都能稳妥调度，全部 5 大工程案例（36/36 真机断言）与多模型日志全部一键可复现。欢迎体验 `Shell2Eprj`！”
