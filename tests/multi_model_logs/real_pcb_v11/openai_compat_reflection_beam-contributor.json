@@ -1,0 +1,104 @@
+{
+  "spec": {
+    "vendor": "Reflection AI",
+    "model": "reflection/beam-contributor",
+    "backend": "openai-compat-gateway"
+  },
+  "record": {
+    "vendor": "Reflection AI",
+    "model": "reflection/beam-contributor",
+    "backend": "openai-compat-gateway",
+    "passed": true,
+    "strict_both": true,
+    "status": "PASS (2/2 真实 MCP 实测)",
+    "task_a_live_mcp_ok": true,
+    "task_b_audit_call_ok": true,
+    "elapsed_sec": 5.0,
+    "detail": "实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（标准3题 3/3，智能护膝 V11 2/2 全通，耗时 5.0s）"
+  },
+  "task_a": {
+    "raw": "{\"tool\":\"shell2eprj_inspect_eprj3\",\"arguments\":{\"eprj3_path\":\"<REPO_ROOT>/tests/cases/case05_smart_knee_brace/smart_knee_brace_v11_upgraded/smart_knee_brace_v11.eprj3\"}}",
+    "err": "",
+    "normalized": {
+      "tool": "shell2eprj_inspect_eprj3",
+      "arguments": {
+        "eprj3_path": "<REPO_ROOT>/tests/cases/case05_smart_knee_brace/smart_knee_brace_v11_upgraded/smart_knee_brace_v11.eprj3"
+      },
+      "strict_ok": true,
+      "compat_ok": true,
+      "normalizations": [],
+      "errors": [],
+      "repair_hint": ""
+    },
+    "live_mcp_response": {
+      "ok": true,
+      "isError": false,
+      "payload": {
+        "ok": true,
+        "task": "inspect_eprj3_project",
+        "eprj3_path": "<REPO_ROOT>\\tests\\cases\\case05_smart_knee_brace\\smart_knee_brace_v11_upgraded\\smart_knee_brace_v11.eprj3",
+        "epcb2_path": "<REPO_ROOT>\\tests\\cases\\case05_smart_knee_brace\\smart_knee_brace_v11_upgraded\\pcb\\PCB1_11.epcb2",
+        "board_width_mm": 44.45,
+        "board_height_mm": 49.5,
+        "board_bbox_mm": {
+          "min_x": 8.0,
+          "min_y": 16.0,
+          "max_x": 52.45,
+          "max_y": 65.5
+        },
+        "outline_point_count": 5,
+        "component_count": 63,
+        "sample_designators": [
+          "C35",
+          "C36",
+          "C37",
+          "C38",
+          "C39",
+          "C40",
+          "C41",
+          "C42",
+          "C43",
+          "C44",
+          "C45",
+          "C46",
+          "C47",
+          "C48",
+          "C49"
+        ],
+        "has_native_shell": true,
+        "native_boss_count": 4,
+        "native_slot_count": 2,
+        "height_constraint_regions": [
+          {
+            "name": "KNEE_STRAP_LOW_Z",
+            "layer_id": 1,
+            "id": "0fd2ee195280408f"
+          }
+        ],
+        "height_rules_mm": {
+          "height": 50.0,
+          "H_KNEE_STRAP_LOW_Z": 5.5
+        },
+        "summary": "工程 smart_knee_brace_v11.eprj3（PCB1_11.epcb2）：板框 44.45×49.5 mm，器件 63 颗，原生3D外壳=有（定位柱 4 / 侧槽 2），分区限高约束 1 处。"
+      }
+    }
+  },
+  "task_b": {
+    "raw": "{\"tool\":\"shell2eprj_audit_3d\",\"arguments\":{\"eprj3_path\":\"<REPO_ROOT>/tests/cases/case05_smart_knee_brace/smart_knee_brace_v11_upgraded/smart_knee_brace_v11.eprj3\",\"board_step_path\":\"<REPO_ROOT>/tests/cases/case05_smart_knee_brace/v11_board_before.step\",\"shell_step_path\":\"<REPO_ROOT>/tests/cases/case05_smart_knee_brace/out_naive_shell_before/enclosure_assembly.step\",\"run_client_drc\":false}}",
+    "err": "",
+    "normalized": {
+      "tool": "shell2eprj_audit_3d",
+      "arguments": {
+        "eprj3_path": "<REPO_ROOT>/tests/cases/case05_smart_knee_brace/smart_knee_brace_v11_upgraded/smart_knee_brace_v11.eprj3",
+        "board_step_path": "<REPO_ROOT>/tests/cases/case05_smart_knee_brace/v11_board_before.step",
+        "shell_step_path": "<REPO_ROOT>/tests/cases/case05_smart_knee_brace/out_naive_shell_before/enclosure_assembly.step",
+        "run_client_drc": false
+      },
+      "strict_ok": true,
+      "compat_ok": true,
+      "normalizations": [],
+      "errors": [],
+      "repair_hint": ""
+    }
+  }
+}

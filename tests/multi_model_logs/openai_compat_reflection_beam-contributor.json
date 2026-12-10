@@ -1,0 +1,42 @@
+{
+  "channel": "openai-compat",
+  "vendor": "Reflection AI",
+  "model_id": "reflection/beam-contributor",
+  "safe_id": "openai_compat_reflection_beam-contributor",
+  "status": "ok",
+  "strict_pass": 3,
+  "compat_pass": 3,
+  "tasks": [
+    {
+      "task": "T1",
+      "elapsed_s": 3.8,
+      "strict": true,
+      "compat": true,
+      "passed": true,
+      "repaired": false,
+      "passed_at": 1,
+      "notes": []
+    },
+    {
+      "task": "T2",
+      "elapsed_s": 3.2,
+      "strict": true,
+      "compat": true,
+      "passed": true,
+      "repaired": false,
+      "passed_at": 1,
+      "notes": []
+    },
+    {
+      "task": "T3",
+      "elapsed_s": 3.3,
+      "strict": true,
+      "compat": true,
+      "passed": true,
+      "repaired": false,
+      "passed_at": 1,
+      "notes": []
+    }
+  ],
+  "timestamp": "2026-12-10 16:13:59"
+}

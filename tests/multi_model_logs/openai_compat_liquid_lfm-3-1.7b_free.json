@@ -1,0 +1,45 @@
+{
+  "channel": "openrouter",
+  "vendor": "Liquid AI",
+  "model_id": "openrouter/liquid/lfm-3-1.7b:free",
+  "safe_id": "openai_compat_liquid_lfm-3-1.7b_free",
+  "status": "ok",
+  "strict_pass": 3,
+  "compat_pass": 3,
+  "tasks": [
+    {
+      "task": "T1",
+      "elapsed_s": 33.2,
+      "strict": true,
+      "compat": true,
+      "passed": true,
+      "repaired": false,
+      "passed_at": 1,
+      "error": null,
+      "notes": []
+    },
+    {
+      "task": "T2",
+      "elapsed_s": 22.3,
+      "strict": true,
+      "compat": true,
+      "passed": true,
+      "repaired": false,
+      "passed_at": 1,
+      "error": null,
+      "notes": []
+    },
+    {
+      "task": "T3",
+      "elapsed_s": 53.1,
+      "strict": true,
+      "compat": true,
+      "passed": true,
+      "repaired": false,
+      "passed_at": 1,
+      "error": null,
+      "notes": []
+    }
+  ],
+  "timestamp": "2026-12-10 16:34:24"
+}

@@ -70,6 +70,9 @@ MODEL_CATALOG = [
     ("opencode", "SubQ", "opencode/subq-savant-1.4-free"),
     ("opencode", "OpenCode Free", "opencode/iceman-free"),
     ("opencode", "OpenCode Free", "opencode/seaglass-alpha-free"),
+    # 经本机 OpenAI 兼容网关 / OpenRouter 免费通道直连的基础模型（按真实基础模型公司归属标注）
+    ("openai-compat", "Reflection AI", "reflection/beam-contributor"),
+    ("opencode", "Liquid AI", "openrouter/liquid/lfm-3-1.7b:free"),
     # 经本机 OpenAI 兼容网关调用的具名厂商模型与聚合自动路由（按真实公司/路由性质标注）
     ("opencode", "NVIDIA (英伟达)", "our-free/nvidia/nemotron-3.5-super-vl:free"),
     ("opencode", "聚合路由（OpenAI 兼容自动切换）", "our-free/combo:free-auto"),
@@ -261,7 +264,10 @@ def run_opencode(model_id: str, prompt: str, timeout: int) -> dict:
         return _result(error="opencode-cli.exe 未找到", error_kind="cli_missing")
     tmp = Path(tempfile.mkdtemp(prefix="ocbench_"))
     env = os.environ.copy()
-    for var in ("XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME"):
+    iso_vars = ("XDG_CACHE_HOME", "XDG_STATE_HOME") if model_id.startswith("openrouter/") else (
+        "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME"
+    )
+    for var in iso_vars:
         folder = tmp / var.lower()
         folder.mkdir(parents=True, exist_ok=True)
         env[var] = str(folder)
@@ -419,7 +425,57 @@ def run_claude(model_id: str, prompt: str, timeout: int) -> dict:
                    kind or "model_error", elapsed, actual, cmd_display)
 
 
-RUNNERS = {"opencode": run_opencode, "codex": run_codex, "claude": run_claude}
+def run_openai_compat(model_id: str, prompt: str, timeout: int) -> dict:
+    """直连本机 OpenAI 兼容免费网关（从 ~/.config/opencode/opencode.json 动态读取配置，不硬编码密钥）。"""
+    import urllib.request
+    cfg_path = Path.home() / ".config" / "opencode" / "opencode.json"
+    if not cfg_path.exists():
+        return _result(error="未找到本机 OpenAI 兼容网关配置", error_kind="cli_missing")
+    try:
+        cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+        opts = (cfg.get("provider") or {}).get("our-free", {}).get("options") or {}
+        base = str(opts.get("baseURL") or "").rstrip("/")
+        key = str(opts.get("apiKey") or "")
+    except Exception as exc:
+        return _result(error=f"读取网关配置失败: {exc}", error_kind="cli_missing")
+    if not base:
+        return _result(error="网关 baseURL 为空", error_kind="cli_missing")
+    cmd_display = f"POST {base}/chat/completions (model={model_id})"
+    body = json.dumps({
+        "model": model_id,
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0,
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        f"{base}/chat/completions",
+        data=body,
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+    )
+    start = time.time()
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8", "replace"))
+        elapsed = time.time() - start
+        text = str(((data.get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
+        if text:
+            return _result(True, text, None, None, elapsed, None, cmd_display)
+        return _result(False, "", "网关返回空内容", "empty_reply", elapsed, None, cmd_display)
+    except Exception as exc:
+        elapsed = time.time() - start
+        detail = ""
+        if hasattr(exc, "read"):
+            try:
+                detail = exc.read().decode("utf-8", "replace")[:200]
+            except Exception:
+                pass
+        blob = f"{type(exc).__name__}: {exc} {detail}"
+        kind, message = _classify(blob)
+        if "timeout" in blob.lower() or "timed out" in blob.lower():
+            kind, message = "timeout", f"超时 {timeout}s"
+        return _result(False, "", message or blob[:180], kind or "model_error", elapsed, None, cmd_display)
+
+
+RUNNERS = {"opencode": run_opencode, "codex": run_codex, "claude": run_claude, "openai-compat": run_openai_compat}
 
 
 # --------------------------------------------------------------------------- #

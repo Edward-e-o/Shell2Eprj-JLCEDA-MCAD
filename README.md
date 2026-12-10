@@ -89,7 +89,7 @@ uvx --no-config --managed-python --python 3.13 --from cadgen==0.7.26 python -m s
 ```powershell
 python tests/benchmark_models.py
 ```
-已在 **8 家全球大模型厂商**——**OpenAI (`gpt-6-luna`)、Anthropic (`claude-sonnet-5.5-low`)、Google (`gemini-4-neon`)、DeepSeek (`deepseek-v4.1-flash` & `deepseek-v4-flash[1m]`)、NVIDIA (`nemotron-3.5-lightning` & `nemotron-3.5-super-vl`)、Meta (`muse-ember-1.1`)、Xiaomi 小米 (`mimo-v2.6-flash`)、Tencent 腾讯混元 (`hy4-flash`)**（以及 OpenCode 内置 `big-pickle` 与 OpenRouter / Kilo Code / OpenAI 兼容自动切换聚合路由，共 **15 路实测 3/3 全通**）上验证同一版本、同一套 MCP 工具集 100% 严格通过，并在 **智能护膝 V11 真实 63 器件主板** 上完成跨厂商活体 MCP 实测；内置 `src/shell2eprj/model_compat.py` 跨模型参数自愈护栏（推理标签剥离、别名映射、单位转换与结构化纠偏），并在 **Google Gemini** 完成全部 5 大真机案例验收（36/36 断言通过）。详见 [docs/MULTI_MODEL_COMPATIBILITY.md](docs/MULTI_MODEL_COMPATIBILITY.md)。
+已在 **10 家全球大模型厂商**——**OpenAI (`gpt-6-luna`)、Anthropic (`claude-sonnet-5.5-low`)、Google (`gemini-4-neon`)、DeepSeek (`deepseek-v4.1-flash` & `deepseek-v4-flash[1m]`)、NVIDIA (`nemotron-3.5-lightning` & `nemotron-3.5-super-vl`)、Meta (`muse-ember-1.1`)、Xiaomi 小米 (`mimo-v2.6-flash`)、Tencent 腾讯混元 (`hy4-flash`)、Reflection AI (`beam-contributor`)、Liquid AI (`lfm-3-1.7b` 1.7B 端侧模型)**（另含 OpenCode 内置 `big-pickle` 与 OpenRouter / Kilo Code / OpenAI 兼容自动切换聚合路由，共 **17 路实测 3/3 全通**）上验证同一版本、同一套 MCP 工具集 100% 严格通过，并在 **智能护膝 V11 真实 63 器件主板** 上完成 **7 家不同基础模型公司**（Google / OpenAI / DeepSeek / NVIDIA / Meta / Reflection AI / Liquid AI）的活体 MCP 2/2 实测；内置 `src/shell2eprj/model_compat.py` 跨模型参数自愈护栏（推理标签剥离、别名映射、单位转换与结构化纠偏），并在 **Google Gemini** 完成全部 5 大真机案例验收（36/36 断言通过）。详见 [docs/MULTI_MODEL_COMPATIBILITY.md](docs/MULTI_MODEL_COMPATIBILITY.md)。
 
 ---
 
@@ -97,7 +97,7 @@ python tests/benchmark_models.py
 
 > 报名页面：`https://oshwhub.com/activities/ai-hardware-tool-ecosystem`（推荐赛道：**工具生态赛道**）
 > - **项目名称（≤20 字）**：`Shell2Eprj：嘉立创板壳防废板`（19 字）
-> - **已验证全球模型厂商**：`OpenAI、Anthropic (Claude)、Google (Gemini)、DeepSeek (深度求索)、NVIDIA (英伟达)、Meta、Xiaomi (小米)、Tencent (腾讯混元)`（完整名单及待明日额度刷新补测项见 [docs/VERIFIED_MODELS_ROSTER.md](docs/VERIFIED_MODELS_ROSTER.md)）
+> - **已验证全球模型厂商（10 家全通）**：`OpenAI、Anthropic (Claude)、Google (Gemini)、DeepSeek (深度求索)、NVIDIA (英伟达)、Meta、Xiaomi (小米)、Tencent (腾讯混元)、Reflection AI、Liquid AI`（完整实测名单与日志索引见 [docs/VERIFIED_MODELS_ROSTER.md](docs/VERIFIED_MODELS_ROSTER.md)）
 
 - **场景与痛点**：硬件产品化阶段 ECAD 与 MCAD 割裂导致三大高频返工：① 外部 SolidWorks 异形壳体与低矮限高区靠人工量尺寸抄进 PCB 极易偏位或漏设规则；② 沉板式 Type-C（如立创 `C5354966`）忘挖板框槽或封装内边框重线，常规 2D DRC 难以直观拦截但打样必废板；③ 改版压缩壳厚或器件换高后缺乏自动化三维实体干涉定位与双向修复闭环。
 - **核心功能**：① 外部外壳 STEP → `.eprj3` 约束编译器（自动生成锁定板框、安装孔与嘉立创原生 `CONSTRAINT/HEIGHT` 分区 DRC 规则）；② 三维 B-Rep 防废板核验器（突破 8 MB IPC 限制，精准检出沉板基板残片/干涉与壳件碰撞且对正常插脚零误报，一键自动挖槽）；③ 双档外壳协同生成器（同步输出嘉立创原生 `SHELL/BOSS/SHELL_ENTITY` 与带卡扣/蜂窝散热/首层反倒角补偿的工业级 `STEP/STL`）；④ 零依赖 MCP Server 与 Agent Skill 多模型接口。
