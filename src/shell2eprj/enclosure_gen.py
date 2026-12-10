@@ -16,6 +16,7 @@ __all__ = [
     "EnclosureSpec",
     "generate_parametric_enclosure",
     "build_l_shaped_stepped_demo_shell",
+    "build_industrial_multistep_shell",
 ]
 
 
@@ -286,5 +287,54 @@ def build_l_shaped_stepped_demo_shell(out_step_path: Path) -> dict:
         "wall_thickness_mm": 2.5,
         "left_region_top_z_mm": 5.4,
         "left_region_clearance_above_pcb_mm": round(5.4 - 1.6 - 0.3, 3),
+        "mounting_holes": holes,
+    }
+
+
+# --------------------------------------------------------------------------- #
+# 8-vertex dual-step industrial controller shell (Case 04 complex fixture)
+# --------------------------------------------------------------------------- #
+def build_industrial_multistep_shell(out_step_path: Path) -> dict:
+    """Build an 8-vertex notched industrial controller shell with TWO distinct
+    stepped ceiling height zones (3.5 mm & 6.5 mm net clearance) + 4 M3 holes.
+    """
+    out_step_path = Path(out_step_path)
+    out_step_path.parent.mkdir(parents=True, exist_ok=True)
+
+    # 8-vertex T-lug contour (76 x 54 mm max envelope, upper-left & upper-right cutbacks)
+    t_inner = [
+        (0.0, 0.0), (76.0, 0.0), (76.0, 34.0), (60.0, 34.0),
+        (60.0, 54.0), (17.0, 54.0), (17.0, 34.0), (0.0, 34.0),
+    ]
+    inner = _polygon(t_inner)
+    outer = _offset(inner, 2.5) or inner
+
+    # Base outer housing: Z = [-2.0, 22.0], high bay ceiling at Z = 20.0 (net 18.1 mm above PCB)
+    shell = _prism(outer, -2.0, 24.0)
+    shell -= _prism(inner, 0.0, 20.0)
+
+    # Stepped zone 1 (left-front battery/screen pocket): ceiling Z = 5.4 mm -> 3.5 mm clearance
+    shell += _box(-1.0, 26.0, -1.0, 24.0, 5.4, 20.0)
+    # Stepped zone 2 (right-front heatsink/rib pocket): ceiling Z = 8.4 mm -> 6.5 mm clearance
+    shell += _box(48.0, 77.0, -1.0, 24.0, 8.4, 20.0)
+
+    holes = []
+    for hx, hy in [(4.5, 4.5), (71.5, 4.5), (21.5, 49.5), (55.5, 49.5)]:
+        shell -= _cyl(hx, hy, -2.1, 1.5, 2.3)
+        holes.append({"x_mm": hx, "y_mm": hy, "hole_diameter_mm": 3.0})
+
+    bd.export_step(shell, str(out_step_path))
+
+    return {
+        "step_path": str(out_step_path),
+        "volume_mm3": round(_vol(shell), 3),
+        "bbox_mm": _bbox(shell),
+        "inner_outline_mm": t_inner,
+        "wall_thickness_mm": 2.5,
+        "stepped_zones": [
+            {"name": "LOW_Z_1", "ceiling_z_mm": 5.4, "clearance_above_pcb_mm": round(5.4 - 1.6 - 0.3, 3)},
+            {"name": "LOW_Z_2", "ceiling_z_mm": 8.4, "clearance_above_pcb_mm": round(8.4 - 1.6 - 0.3, 3)},
+        ],
+        "high_bay_ceiling_z_mm": 20.0,
         "mounting_holes": holes,
     }
