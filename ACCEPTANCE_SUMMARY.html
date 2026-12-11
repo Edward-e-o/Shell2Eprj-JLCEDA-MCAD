@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shell2Eprj 工程总验收表</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 24px 48px;
+    background: #f6f7f9; color: #1f2937;
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    font-size: 14px; line-height: 1.6;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  header { border-left: 3px solid #1d4ed8; padding-left: 14px; margin-bottom: 24px; }
+  h1 { font-size: 22px; margin: 0 0 4px; font-weight: 600; }
+  h2 { font-size: 16px; margin: 0 0 12px; font-weight: 600; }
+  .meta { color: #6b7280; font-size: 12px; }
+  section {
+    background: #ffffff; border: 1px solid #e2e6ec; border-radius: 4px;
+    padding: 18px 20px; margin-bottom: 20px;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border-bottom: 1px solid #e2e6ec; padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { font-size: 12px; font-weight: 600; color: #4b5563; background: #f6f7f9; white-space: nowrap; }
+  tr:last-child td { border-bottom: none; }
+  td.num, .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  a { color: #1d4ed8; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .warn { color: #b91c1c; font-weight: 600; }
+  .box { display: inline-block; padding: 0 6px; border: 1px solid #eab308; background: #fffbe6; }
+  .note { color: #6b7280; font-size: 12px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Shell2Eprj：嘉立创板壳防废板 — 工程总验收表</h1>
+  <div class="meta">生成时间 2026-12-11 10:30:49 · 数据来源：tests/cases 下各案例报告与多模型真板实测日志</div>
+</header>
+
+<section>
+  <h2>6 大真机案例总表</h2>
+  <table>
+    <thead>
+      <tr><th>案例</th><th>断言通过数</th><th>核心量化实测指标</th><th>3D 报告</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Case 01 · 沉板 Type-C 防废板与双档造壳</td><td class="num"><span class="num">5/5</span> 通过</td><td>沉板残片 1 → 0 处 · 最终干涉 0.0 mm³</td><td><a href="tests/cases/case01_sunken_typec/case01_3d_report.html" style="white-space:nowrap;">case01_3d_report.html</a></td></tr><tr><td>Case 02 · L 形阶梯外壳反推板框与限高 DRC</td><td class="num"><span class="num">6/6</span> 通过</td><td>6 顶点板框 · 3 个安装孔 · 限高 3.5 mm · 超高命中 4 处</td><td><a href="tests/cases/case02_l_step_shell/case02_3d_report.html" style="white-space:nowrap;">case02_3d_report.html</a></td></tr><tr><td>Case 03 · 改版压薄撞壳双路线急救闭环</td><td class="num"><span class="num">8/8</span> 通过</td><td>分支 A 冲突 1 → 0 · 分支 B 冲突 1 → 体积 0.0 mm³</td><td><a href="tests/cases/case03_eco_conflict/case03_3d_report.html" style="white-space:nowrap;">case03_3d_report.html</a></td></tr><tr><td>Case 04 · 8 顶点双阶梯工业控制盒</td><td class="num"><span class="num">9/9</span> 通过</td><td>三维干涉 555.801 → 0 mm³ · DRC 超高件 2 → 0</td><td><a href="tests/cases/case04_multistep_industrial/case04_3d_report.html" style="white-space:nowrap;">case04_3d_report.html</a></td></tr><tr><td>Case 05 · 智能护膝 V11 真板改造（63 器件）</td><td class="num"><span class="num">8/8</span> 通过</td><td>真板 63 器件 · 干涉 30.508 → 0 mm³ · 最高器件 6.9 mm</td><td><a href="tests/cases/case05_smart_knee_brace/case05_knee_brace_3d_report.html" style="white-space:nowrap;">case05_knee_brace_3d_report.html</a></td></tr><tr><td>Case 06 · 缺 3D 模型覆盖率审计与侧壁开窗反推</td><td class="num"><span class="num">10/10</span> 通过</td><td>P0-1：在真实智能护膝 V11 副本上人工制造 5 颗漏件（3 颗 no_model：C35, C36, U22；2 颗 mesh_dropped：U19, USBC3）。第 1 轮体检覆盖率 58/63，状态 INCOMPLETE，ok_zero_collision=False，拒绝误报零干涉。第 2 轮填写高度表后 overridden=5、覆盖率=1.0，保守碰撞盒检出 U19 预埋撞壳 192.754 mm³。P0-2：Case 01 检出 1 处左壁 Type-C 窗；Case 05 检出 2 处左壁窗并配对 U19/USBC3（偏移 0.000 mm）；USBC3 平移 +1.000 mm 后偏移变化 1.000 mm 且 aligned=False；两处窗写入副本 Document 层（layerId=12）共 6 条图元，格式校验 ok_authored=True。</td><td><a href="tests/cases/case06_coverage_openings/case06_3d_report.html" style="white-space:nowrap;">case06_3d_report.html</a></td></tr>
+    </tbody>
+  </table>
+  <div class="note">断言通过数来自各案例 JSON 报告的 assertions 字段；“通过”为纯文本标记，仅异常项标红。</div>
+</section>
+
+<section>
+  <h2>多模型真板活体 MCP 实测</h2>
+  <div class="meta">智能护膝 V11 真板 · 受测 19 个模型 · 通过 16 个</div>
+  <table>
+    <thead>
+      <tr><th>厂商</th><th>模型</th><th>状态</th><th>耗时 / 说明</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Google</td><td>gemini-4-neon</td><td>通过</td><td>实测读出智能护膝 V11 63 颗器件、44.45×49.5 mm、原生外壳与 5.5 mm 限高区，并完成全套 29.6 MB STEP 改造</td></tr><tr><td>OpenAI</td><td>gpt-6-luna</td><td>通过</td><td>实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（原生严格，耗时 23.0s）</td></tr><tr><td>聚合路由（OpenAI 兼容自动切换，非单一厂商）</td><td>combo:free-auto（本机 OpenAI 兼容网关）</td><td>通过</td><td>实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（原生严格，耗时 85.9s）</td></tr><tr><td>聚合路由（Kilo Code Auto，非单一厂商）</td><td>kilo-auto/free（经 OpenAI 兼容网关）</td><td><span class="warn box">FAIL</span></td><td>TaskA=False, TaskB=True, err=超时 100s</td></tr><tr><td>NVIDIA（英伟达）</td><td>nvidia/nemotron-3.5-super-vl（经 OpenAI 兼容网关）</td><td>通过</td><td>实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（原生严格，耗时 122.5s）</td></tr><tr><td>聚合路由（OpenRouter Auto，非单一厂商）</td><td>openrouter/free（经 OpenAI 兼容网关）</td><td><span class="warn box">FAIL</span></td><td>TaskA=True, TaskB=False, err=超时 100s</td></tr><tr><td>DeepSeek</td><td>opencode/deepseek-v4.1-flash-free</td><td>通过</td><td>OpenCode 免费池实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（原生严格，耗时 16.7s）</td></tr><tr><td>OpenCode</td><td>opencode/big-pickle</td><td>通过</td><td>OpenCode 免费池实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（原生严格，耗时 30.4s）</td></tr><tr><td>NVIDIA</td><td>opencode/nemotron-3.5-lightning-free</td><td>通过</td><td>OpenCode 免费池实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（原生严格，耗时 17.5s）</td></tr><tr><td>NVIDIA</td><td>opencode/nemotron-3.5-super-vl-free</td><td><span class="warn box">SKIPPED (OpenCode 免费池已触限，按规停止重试)</span></td><td>此前 OpenCode 公共免费池已返回 FreeUsageLimitError，不重复请求；该模型已在 3 题标准矩阵中实测通过</td></tr><tr><td>Xiaomi (小米)</td><td>opencode/mimo-v2.6-flash-free</td><td>通过</td><td>OpenCode 免费池实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（原生严格，耗时 17.8s）</td></tr><tr><td>Meta</td><td>meta/muse-ember-1.1:free（经 OpenRouter 免费通道）</td><td>通过</td><td>实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（原生严格，耗时 118.1s；OpenCode 免费池同步已过标准 3 题 3/3）</td></tr><tr><td>Reflection AI</td><td>reflection/beam-contributor</td><td>通过</td><td>实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（标准 3 题 3/3 严格通过，真板 MCP 耗时仅 5.0s）</td></tr><tr><td>Liquid AI</td><td>liquid/lfm-3-1.7b:free（1.7B 端侧小模型）</td><td>通过</td><td>实测仅 1.7B 端侧小模型经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（标准 3 题 3/3 原生严格，真板 MCP 2/2 全通）</td></tr><tr><td>Tencent (腾讯混元)</td><td>opencode/hy4-flash-free</td><td>通过</td><td>OpenCode 免费池实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（原生严格，耗时 17.5s）</td></tr><tr><td>Claude CLI (DeepSeek 兼容)</td><td>claude-cli-default</td><td>通过</td><td>实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（原生严格，耗时 8.2s）</td></tr><tr><td>Anthropic</td><td>claude-sonnet-5.5-low</td><td>通过</td><td>已在同套 MCP 工具集实测 3/3 (100%) 严格通过（仅耗 337 输出 token，见 tests/multi_model_logs/claude-sonnet-5.5-low.json）</td></tr><tr><td>Recursive</td><td>opencode/flint-v1.1-free</td><td>通过</td><td>OpenCode 免费池实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（原生严格，耗时 23.8s）</td></tr><tr><td>SubQ</td><td>opencode/subq-savant-1.4-free</td><td>通过</td><td>OpenCode 免费池实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（原生严格，耗时 17.0s）</td></tr>
+    </tbody>
+  </table>
+</section>
+</div>
+</body>
+</html>

@@ -24,6 +24,8 @@ tests/cases/case05_smart_knee_brace/imported_eprj3/
 tests/cases/case05_smart_knee_brace/smart_knee_brace_v11_base/
 tests/cases/case05_smart_knee_brace/smart_knee_brace_v11_upgraded/
 tests/cases/case05_smart_knee_brace/v11_3d_audit_probe.json
+tests/cases/case06_coverage_openings/knee_v11_p01_test/
+tests/cases/case06_coverage_openings/knee_v11_p02_openings/
 tests/cases/_studio_runs/
 tests/multi_model_logs/real_pcb_v11/_xdg_tmp/
 

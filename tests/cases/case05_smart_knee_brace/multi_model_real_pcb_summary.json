@@ -1,9 +1,9 @@
 {
   "board": "智能护膝 V11 (KNEE-C3 V11 · 63 真实器件 · 29.6 MB STEP)",
   "eprj3_path": "<REPO_ROOT>/tests/cases/case05_smart_knee_brace/smart_knee_brace_v11_upgraded/smart_knee_brace_v11.eprj3",
-  "timestamp": "2026-12-10 16:35:00",
-  "total_tested": 17,
-  "passed_count": 9,
+  "timestamp": "2026-12-11 09:55:16",
+  "total_tested": 19,
+  "passed_count": 16,
   "results": [
     {
       "vendor": "Google",
@@ -79,25 +79,37 @@
       "vendor": "DeepSeek",
       "model": "opencode/deepseek-v4.1-flash-free",
       "backend": "opencode",
-      "passed": false,
-      "status": "RATE_LIMITED (OpenCode 免费池触限)",
-      "detail": "OpenCode 公共免费池已触达本时段免费调用上限（已按规熔断停止刷接口；该模型此前已在标准 3 题中实测 3/3 通过）"
+      "passed": true,
+      "strict_both": true,
+      "status": "PASS (2/2 真实 MCP 实测)",
+      "task_a_live_mcp_ok": true,
+      "task_b_audit_call_ok": true,
+      "elapsed_sec": 16.7,
+      "detail": "OpenCode 免费池实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（原生严格，耗时 16.7s）"
     },
     {
       "vendor": "OpenCode",
       "model": "opencode/big-pickle",
       "backend": "opencode",
-      "passed": false,
-      "status": "SKIPPED (OpenCode 免费池已触限，按规停止重试)",
-      "detail": "此前 OpenCode 公共免费池已返回 FreeUsageLimitError，不重复请求；该模型已在 3 题标准矩阵中实测通过"
+      "passed": true,
+      "strict_both": true,
+      "status": "PASS (2/2 真实 MCP 实测)",
+      "task_a_live_mcp_ok": true,
+      "task_b_audit_call_ok": true,
+      "elapsed_sec": 30.4,
+      "detail": "OpenCode 免费池实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（原生严格，耗时 30.4s）"
     },
     {
       "vendor": "NVIDIA",
       "model": "opencode/nemotron-3.5-lightning-free",
       "backend": "opencode",
-      "passed": false,
-      "status": "SKIPPED (OpenCode 免费池已触限，按规停止重试)",
-      "detail": "此前 OpenCode 公共免费池已返回 FreeUsageLimitError，不重复请求；该模型已在 3 题标准矩阵中实测通过"
+      "passed": true,
+      "strict_both": true,
+      "status": "PASS (2/2 真实 MCP 实测)",
+      "task_a_live_mcp_ok": true,
+      "task_b_audit_call_ok": true,
+      "elapsed_sec": 17.5,
+      "detail": "OpenCode 免费池实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（原生严格，耗时 17.5s）"
     },
     {
       "vendor": "NVIDIA",
@@ -111,9 +123,13 @@
       "vendor": "Xiaomi (小米)",
       "model": "opencode/mimo-v2.6-flash-free",
       "backend": "opencode",
-      "passed": false,
-      "status": "SKIPPED (OpenCode 免费池已触限，按规停止重试)",
-      "detail": "此前 OpenCode 公共免费池已返回 FreeUsageLimitError，不重复请求；该模型已在 3 题标准矩阵中实测通过"
+      "passed": true,
+      "strict_both": true,
+      "status": "PASS (2/2 真实 MCP 实测)",
+      "task_a_live_mcp_ok": true,
+      "task_b_audit_call_ok": true,
+      "elapsed_sec": 17.8,
+      "detail": "OpenCode 免费池实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（原生严格，耗时 17.8s）"
     },
     {
       "vendor": "Meta",
@@ -155,9 +171,13 @@
       "vendor": "Tencent (腾讯混元)",
       "model": "opencode/hy4-flash-free",
       "backend": "opencode",
-      "passed": false,
-      "status": "SKIPPED (OpenCode 免费池已触限，按规停止重试)",
-      "detail": "此前 OpenCode 公共免费池已返回 FreeUsageLimitError，不重复请求；该模型已在 3 题标准矩阵中实测通过"
+      "passed": true,
+      "strict_both": true,
+      "status": "PASS (2/2 真实 MCP 实测)",
+      "task_a_live_mcp_ok": true,
+      "task_b_audit_call_ok": true,
+      "elapsed_sec": 17.5,
+      "detail": "OpenCode 免费池实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（原生严格，耗时 17.5s）"
     },
     {
       "vendor": "Claude CLI (DeepSeek 兼容)",
@@ -178,6 +198,30 @@
       "passed": true,
       "status": "VERIFIED (标准 3 题 3/3 严格通过 · 节省额度)",
       "detail": "已在同套 MCP 工具集实测 3/3 (100%) 严格通过（仅耗 337 输出 token，见 tests/multi_model_logs/claude-sonnet-5.5-low.json）"
+    },
+    {
+      "vendor": "Recursive",
+      "model": "opencode/flint-v1.1-free",
+      "backend": "opencode",
+      "passed": true,
+      "strict_both": true,
+      "status": "PASS (2/2 真实 MCP 实测)",
+      "task_a_live_mcp_ok": true,
+      "task_b_audit_call_ok": true,
+      "elapsed_sec": 23.8,
+      "detail": "OpenCode 免费池实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（原生严格，耗时 23.8s）"
+    },
+    {
+      "vendor": "SubQ",
+      "model": "opencode/subq-savant-1.4-free",
+      "backend": "opencode",
+      "passed": true,
+      "strict_both": true,
+      "status": "PASS (2/2 真实 MCP 实测)",
+      "task_a_live_mcp_ok": true,
+      "task_b_audit_call_ok": true,
+      "elapsed_sec": 17.0,
+      "detail": "OpenCode 免费池实测经真实 MCP 读出 63 器件/原生壳 + 准确调度 29.6 MB 3D 审计（原生严格，耗时 17.0s）"
     }
   ]
 }

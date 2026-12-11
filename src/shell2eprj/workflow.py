@@ -26,6 +26,11 @@ from .report_3d_html import generate_3d_html_report
 try:  # 工业增强档依赖 build123d；缺依赖时审计 / 约束回写仍然可用
     from .enclosure_gen import EnclosureSpec, generate_parametric_enclosure
     from .mcad_step import check_3d_interferences, extract_pcb_constraints_from_shell_step
+    from .shell_openings import (
+        check_opening_alignment,
+        extract_side_openings_from_shell_step,
+        write_openings_to_epcb2,
+    )
 except Exception:  # noqa: BLE001 - 不允许因为 CAD 依赖缺失导致整个 CLI 起不来
     _CAD_HINT = (
         "该步骤需要 build123d（当前环境未安装，先 pip install build123d）；"
@@ -37,6 +42,15 @@ except Exception:  # noqa: BLE001 - 不允许因为 CAD 依赖缺失导致整个
 
     def extract_pcb_constraints_from_shell_step(*args: Any, **kwargs: Any) -> dict:  # type: ignore[misc]
         raise RuntimeError(f"外壳 STEP 约束提取无法执行：{_CAD_HINT}")
+
+    def extract_side_openings_from_shell_step(*args: Any, **kwargs: Any) -> dict:  # type: ignore[misc]
+        raise RuntimeError(f"外壳侧面开孔提取无法执行：{_CAD_HINT}")
+
+    def check_opening_alignment(*args: Any, **kwargs: Any) -> dict:  # type: ignore[misc]
+        raise RuntimeError(f"开孔对齐检查无法执行：{_CAD_HINT}")
+
+    def write_openings_to_epcb2(*args: Any, **kwargs: Any) -> dict:  # type: ignore[misc]
+        raise RuntimeError(f"开孔标注写入无法执行：{_CAD_HINT}")
 
     class EnclosureSpec(dict):  # type: ignore[no-redef]
         """占位规格对象：build123d 未安装时仅用于承载参数。"""
@@ -480,6 +494,7 @@ def audit_3d_project(
     board_step_path: Path | None = None,
     run_client_drc: bool = True,
     exe_path: Path = DEFAULT_EXE,
+    height_override_path: Path | None = None,
 ) -> dict:
     eprj3_path = Path(eprj3_path)
     work_dir = Path(work_dir) if work_dir else eprj3_path.parent / "shell2eprj_audit"
@@ -521,6 +536,8 @@ def audit_3d_project(
         Path(board_step),
         components_meta=components_meta,
         shell_step_path=Path(shell_step_path) if shell_step_path else None,
+        height_overrides=Path(height_override_path) if height_override_path else None,
+        coverage_out_dir=work_dir,
     )
     report["interference_check"] = interference
     substrate = _collisions(interference, "substrate")
@@ -531,6 +548,11 @@ def audit_3d_project(
     report["shell_collision_count"] = _count(interference, "shell")
     report["total_collision_volume_mm3"] = round(_volume(interference), 6)
     report["components_3d"] = _comps_3d(interference)
+
+    report["audit_status"] = interference.get("audit_status")
+    report["ok_zero_collision"] = bool(interference.get("ok_zero_collision"))
+    report["coverage_incomplete"] = bool(interference.get("coverage_incomplete"))
+    report["coverage"] = interference.get("coverage")
 
     local = [
         "epcb2 器件坐标清单（本地解析，可复现）",
@@ -549,6 +571,18 @@ def audit_3d_project(
         f"器件 {len(components_meta)} 个；基板干涉 {report['substrate_collision_count']} 处；"
         f"外壳干涉 {report['shell_collision_count']} 处；干涉体积 {report['total_collision_volume_mm3']} mm³"
     )
+    if report["coverage_incomplete"]:
+        cov = report["coverage"] or {}
+        report["coverage_warning"] = (
+            f"体检未完成：存在 {cov.get('uncovered_count', 0)} 颗无 3D 模型或漏导器件"
+            f"（{', '.join(cov.get('uncovered_designators') or [])}），禁止判定零干涉。"
+            f"请填写 {cov.get('override_template_path') or 'height_override.template.json'} 后重测。"
+        )
+        report["summary"] = (
+            f"未完成：存在 {cov.get('uncovered_count', 0)} 颗未覆盖器件，禁止判定零干涉；"
+            f"器件 {len(components_meta)} 个；基板干涉 {report['substrate_collision_count']} 处；"
+            f"外壳干涉 {report['shell_collision_count']} 处；干涉体积 {report['total_collision_volume_mm3']} mm³"
+        )
     return report
 
 
@@ -561,6 +595,8 @@ def import_shell_to_eprj3(
     wall_clearance_mm: float = 0.3,
     run_client_drc: bool = True,
     exe_path: Path = DEFAULT_EXE,
+    map_side_openings: bool = True,
+    opening_tolerance_mm: float = 0.2,
 ) -> dict:
     shell_step_path = Path(shell_step_path)
     eprj3_path = Path(eprj3_path)
@@ -608,6 +644,30 @@ def import_shell_to_eprj3(
         )
         applied_regions.append({"name": region["name"], **result})
     report["height_regions_applied"] = applied_regions
+
+    if map_side_openings:
+        side_openings = _call(
+            extract_side_openings_from_shell_step,
+            shell_step_path,
+            out_json_path=eprj3_path.parent / "openings.json",
+        )
+        report["side_openings"] = side_openings
+        if side_openings.get("ok") and side_openings.get("openings"):
+            alignment = _call(
+                check_opening_alignment,
+                side_openings["openings"],
+                doc.list_components(),
+                board_outline_mm=outline or doc.get_board_outline_mm(),
+                tolerance_mm=opening_tolerance_mm,
+            )
+            written_ann = _call(
+                write_openings_to_epcb2,
+                doc,
+                side_openings["openings"],
+                alignment if alignment.get("ok") else None,
+            )
+            report["opening_alignment"] = alignment
+            report["opening_annotations_written"] = written_ann
 
     report["save"] = {"ok": False}
     try:
@@ -658,6 +718,7 @@ def build_dual_enclosure(
     bottom_clearance_mm: float = 3.0,
     port_cutouts_mm: list[dict] | None = None,
     exe_path: Path = DEFAULT_EXE,
+    height_override_path: Path | None = None,
 ) -> dict:
     eprj3_path = Path(eprj3_path)
     out_dir = Path(out_dir)
@@ -689,6 +750,8 @@ def build_dual_enclosure(
 
     check_before = _call(
         check_3d_interferences, board_step, components_meta=components_meta,
+        height_overrides=Path(height_override_path) if height_override_path else None,
+        coverage_out_dir=out_dir,
     )
     report["collision_check_initial"] = check_before
     substrate_before = _collisions(check_before, "substrate")

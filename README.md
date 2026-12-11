@@ -12,18 +12,18 @@
 
 `Shell2Eprj` **不重复造轮子，而是专门补齐官方生态缺失的“MCAD → `.eprj3` 反向编译与防废板回写闭环”**：深度集成嘉立创 EDA 专业版 CLI（v4.1.126+）与 `.eprj3` 明文工程，实现确定性的异形外壳反向约束编译、沉板防废板自愈与改版 ECO 回写核验，既支持工程师脱离 AI 直接作为无头确定性工具/CI 门禁运行，也提供零依赖 stdio MCP Server 与 Agent Skill 兼容多家主流大模型协同调用。
 
-### 四大核心能力与已通过的真机实证（5 大工程案例 · 36/36 断言全绿 · 含真实 63 器件智能护膝主板）
+### 四大核心能力与已通过的真机实证（6 大工程案例 · 46/46 断言全绿 · 含真实 63 器件智能护膝主板）
 
-1. **零门槛插件形态：中文可视化工作台窗口 + 嘉立创 EDA 原生 `.eext` 菜单插件（开箱即用，不敲命令）**
-   - 双击根目录 **`启动_Shell2Eprj插件工作台.bat`**（或运行 `python -m shell2eprj.cli ui`）即可打开中文图形化工作台：鼠标浏览 `.eprj3` / `.epro2`（自动无损转换且**自动复制副本，绝不改动原工程**）、一键运行、实时看 3D 交互碰撞图、一键打开输出目录或直接拉起嘉立创 EDA 专业版查看；
-   - 同步提供按官方规范打包的嘉立创 EDA 专业版原生插件 [eext-shell2eprj-studio_v1.0.0.eext](extension/dist/eext-shell2eprj-studio_v1.0.0.eext)，安装后在 PCB 顶部菜单新增 **「Shell2Eprj 机电闭环」**，点开内嵌窗口直连本机几何引擎。小白 3 分钟图解手册见 [docs/USER_GUIDE_PLAIN_ZH.md](docs/USER_GUIDE_PLAIN_ZH.md)。
-2. **真实产品板实战验证：63 器件智能护膝 V11 主板非破坏性改造（Case 05 8/8 全绿）**
+1. **平实工程界面与双形态插件：独立中文工作台 + 嘉立创 EDA 原生 `.eext` 菜单插件（开箱即用，不敲命令）**
+   - 双击根目录 **`启动_Shell2Eprj插件工作台.bat`**（或运行 `python -m shell2eprj.cli ui`）即可打开中文图形化工作台：浏览 `.eprj3` / `.epro2`（自动无损转换且**自动复制安全副本，绝不改动原工程**）、一键运行、查看 3D 交互碰撞图、定位输出目录或直接拉起嘉立创 EDA 专业版查看；
+   - 同步提供按官方规范打包的嘉立创 EDA 专业版原生插件 [eext-shell2eprj-studio_v1.0.0.eext](extension/dist/eext-shell2eprj-studio_v1.0.0.eext)，安装后在 PCB 顶部菜单新增 **「Shell2Eprj 机电闭环」**，新机 10 分钟安装手册见 [docs/EEXT_INSTALL_10MIN.md](docs/EEXT_INSTALL_10MIN.md)，大白话操作指南见 [docs/USER_GUIDE_PLAIN_ZH.md](docs/USER_GUIDE_PLAIN_ZH.md)。
+2. **真实产品板实战与缺 3D 模型覆盖率红线防护（Case 05 8/8 + Case 06 10/10 全绿）**
    - 直接从旧版 `.epro2`（15.8 MB）无损转成 `.eprj3` 并通过 Gzip+分片突破 8 MB IPC 限制，导出 **29.6 MB** 完整整板 STEP（63/63 器件全映射、0 基板误报）；
-   - 自动捕获普通紧贴外壳会触发的 **3 处真实撞壳隐患（`30.508 mm³`）**：`U22` ESP32-C3 蓝牙天线顶边外伸 `+7.28 mm`、`U19` 拨动开关（`6.90 mm` 高、左伸 `0.30 mm`、下伸 `-1.00 mm`）、`USBC3` Type-C 左伸 `0.73 mm`；
-   - 在**不动 1046 条原铜线、原生 DRC 零回归错误**的前提下，自动外扩 ESP32-C3 塑胶天线保护舱（`Y→74.58 mm`）并切出左壁接口窗，输出拓竹可打印卡扣/蜂窝外壳（63 器件全量 B-Rep 复验 **`0.000 mm³`**），同步回写嘉立创原生双壳并导出 2 件 `.step` + 2 件 `.stl`（对比图见 [case05_knee_brace_showcase.png](tests/cases/case05_smart_knee_brace/case05_knee_brace_showcase.png)）。
-3. **外部 SolidWorks / STEP 外壳 → `.eprj3` 反向约束编译与原生多区限高 DRC（Case 02 6/6 + Case 04 9/9 全绿）**
-   - 自动解析外部异形多阶梯外壳 `STEP`，零网格误差提取闭合内腔多边形板框（如 6 顶点 L 形板框与 **8 顶点 T 型双阶梯工业控制盒**）、多个 M2/M3 安装孔与**多级独立低矮净高区**（如 `LOW_Z_1 = 3.5 mm` 电池压顶区 + `LOW_Z_2 = 6.5 mm` 散热筋压顶区）；
-   - 自动写入图层 11 锁定板框、显式多边形 `CONSTRAINT` 区域及 `DEFAULT (50 mm)` + 多组局部 `NORMAL` `HEIGHT` 规则，实测触发嘉立创 4.1.126 原生 `pcb_Drc.check` 精准同时拦截双区超高按键 `SW1`/`SW2`，同时放行同区低矮 Type-C `USB1` 及贴片电容 `C1..C5`。
+   - 自动捕获普通紧贴外壳会触发的 **3 处真实撞壳隐患（`30.508 mm³`）**：`U22` ESP32-C3 蓝牙天线顶边外伸 `+7.28 mm`、`U19` 拨动开关（`6.90 mm` 高、左伸 `0.30 mm`、下伸 `-1.00 mm`）、`USBC3` Type-C 左伸 `0.73 mm`；在**不动 1046 条原铜线、原生 DRC 零回归错误**的前提下，外扩天线保护舱（`Y→74.58 mm`）并切出左壁接口窗，输出 3D 打印外壳（63 器件全量复验 **`0.000 mm³`**）与嘉立创原生双壳（对比图见 [case05_knee_brace_showcase.png](tests/cases/case05_smart_knee_brace/case05_knee_brace_showcase.png)）；
+   - **缺模型/网格漏导覆盖率红线（Case 06）**：逐颗比对 `.epcb2` 位号表与导出 STEP 实体，精确分类 `mapped / no_model / mesh_dropped / no_height` 并生成预填封装尺寸的 `height_override.template.json`；存在未覆盖器件时强制标为 **`INCOMPLETE`（禁止误报零干涉）**；人工补充高度后按封装外形 `+0.3 mm` 余量生成保守碰撞盒并精准抓出预埋的 `U19` 顶壳碰撞（`192.754 mm³`）。
+3. **外部 SolidWorks / STEP 外壳 → `.eprj3` 反向约束编译、多区限高与侧壁开窗标注（Case 02 6/6 + Case 04 9/9 + Case 06 全绿）**
+   - 自动解析外部异形多阶梯外壳 `STEP`，提取闭合内腔板框（6 顶点 L 壳、**8 顶点 T 型双阶梯工业控制盒**）、M2/M3 安装孔、**多级独立低矮净高区**（`LOW_Z_1 = 3.5 mm`、`LOW_Z_2 = 6.5 mm`）以及**壳体侧壁贯穿开窗**（`shell_openings.py`：Case 01 与 Case 05 USB/开关窗 100% 识别，人为平移 `USBC3` `1.000 mm` 偏移检出误差 `0.000 mm`，文档层 `layerId=12` 标注 `format validate` 零新增错）；
+   - 自动写入图层 11 锁定板框、显式多边形 `CONSTRAINT` 区域及 `DEFAULT (50 mm)` + 多组局部 `NORMAL` `HEIGHT` 规则，触发嘉立创 4.1.126 原生 `pcb_Drc.check` 精准同时拦截双区超高按键 `SW1`/`SW2`，同时放行同区低矮 Type-C `USB1` 及贴片电容 `C1..C5`。
 4. **沉板接插件防废板自愈 & 改版（ECO）双向闭环（Case 01 5/5 + Case 03 8/8 全绿）**
    - 精准区分真沉板破板事故（立创 `C5354966` 割裂 `93.604 mm³` 废板残片 → 一键挖槽+重线迁出清零）与正常插脚封装（`C2765186` 零误报）；
    - 结构改版压薄顶坏器件时，支持 **分支 A（`modify-shell` 顶盖自动开窗）** 与 **分支 B（`move-component` 锁死未授权器件局部/批量挪件 + 原生 DRC 与 3D 干涉归零）**，并全部生成零 CDN 单文件离线 3D 交互 HTML 报告。
@@ -41,20 +41,21 @@
 - **嘉立创 EDA 专业版原生插件（`.eext`）**：在嘉立创 EDA `扩展 → 扩展管理器 → 安装本地扩展` 选中 [eext-shell2eprj-studio_v1.0.0.eext](extension/dist/eext-shell2eprj-studio_v1.0.0.eext)，开启外部交互权限后即可在 PCB 顶部菜单 **「Shell2Eprj 机电闭环」** 一键弹出内嵌窗口。
 - 大白话图文操作指南：[docs/USER_GUIDE_PLAIN_ZH.md](docs/USER_GUIDE_PLAIN_ZH.md)。
 
-### 1. 一键复现全部 5 个标准赛事与真实产品板案例（36 项真机断言 + 离线 3D 报告）
+### 1. 一键复现全部 6 个标准赛事与真实产品板案例（46 项真机断言 + 一页式总验收表）
 ```powershell
-# 快速复核（<3秒：验证 model_compat 单元测试、MCP 握手、.eext 插件包与已落盘 5 大案例报告/3D HTML）
+# 快速复核（<3秒：验证单元测试、MCP 握手、.eext 插件包、6 大案例落盘报告并刷新 ACCEPTANCE_SUMMARY.html）
 python tests/run_full_verification.py --fast
 
 # 完整真机端到端复验（调用嘉立创 EDA 专业版 v4.1.126 + build123d）
 uvx --no-config --managed-python --python 3.13 --from cadgen==0.7.26 python tests/run_full_verification.py
 
-# 也可单独运行 Case 01-03、Case 04（8 顶点双阶梯工业盒）或 Case 05（63 器件智能护膝 V11 真实板）
+# 也可单独运行 Case 01-03、Case 04（双阶梯工业盒）、Case 05（智能护膝 V11）或 Case 06（覆盖率审计+侧壁开窗反推）
 uvx --no-config --managed-python --python 3.13 --from cadgen==0.7.26 python tests/run_all_cases.py
 uvx --no-config --managed-python --python 3.13 --from cadgen==0.7.26 python tests/run_case04.py
 uvx --no-config --managed-python --python 3.13 --from cadgen==0.7.26 python tests/run_case05_knee_brace.py
+uvx --no-config --managed-python --python 3.13 --from cadgen==0.7.26 python tests/run_case06_coverage_and_openings.py
 ```
-验收汇总报告见 [ACCEPTANCE_MATRIX.md](ACCEPTANCE_MATRIX.md)、[tests/cases/all_cases_summary.json](tests/cases/all_cases_summary.json)、[case04_report.md](tests/cases/case04_multistep_industrial/case04_report.md) 与 [case05_knee_brace_report.md](tests/cases/case05_smart_knee_brace/case05_knee_brace_report.md)；零 CDN 离线 3D 交互碰撞体检页见 `tests/cases/*/case0*_3d_report.html`。
+一页式工程总验收页见 [ACCEPTANCE_SUMMARY.html](ACCEPTANCE_SUMMARY.html) 与 [ACCEPTANCE_MATRIX.md](ACCEPTANCE_MATRIX.md)；离线 3D 交互碰撞体检页见 `tests/cases/*/case0*_3d_report.html`。
 
 ### 2. CLI 四大子命令
 ```powershell
@@ -89,7 +90,7 @@ uvx --no-config --managed-python --python 3.13 --from cadgen==0.7.26 python -m s
 ```powershell
 python tests/benchmark_models.py
 ```
-已在 **10 家全球大模型厂商**——**OpenAI (`gpt-6-luna`)、Anthropic (`claude-sonnet-5.5-low`)、Google (`gemini-4-neon`)、DeepSeek (`deepseek-v4.1-flash` & `deepseek-v4-flash[1m]`)、NVIDIA (`nemotron-3.5-lightning` & `nemotron-3.5-super-vl`)、Meta (`muse-ember-1.1`)、Xiaomi 小米 (`mimo-v2.6-flash`)、Tencent 腾讯混元 (`hy4-flash`)、Reflection AI (`beam-contributor`)、Liquid AI (`lfm-3-1.7b` 1.7B 端侧模型)**（另含 OpenCode 内置 `big-pickle` 与 OpenRouter / Kilo Code / OpenAI 兼容自动切换聚合路由，共 **17 路实测 3/3 全通**）上验证同一版本、同一套 MCP 工具集 100% 严格通过，并在 **智能护膝 V11 真实 63 器件主板** 上完成 **7 家不同基础模型公司**（Google / OpenAI / DeepSeek / NVIDIA / Meta / Reflection AI / Liquid AI）的活体 MCP 2/2 实测；内置 `src/shell2eprj/model_compat.py` 跨模型参数自愈护栏（推理标签剥离、别名映射、单位转换与结构化纠偏），并在 **Google Gemini** 完成全部 5 大真机案例验收（36/36 断言通过）。详见 [docs/MULTI_MODEL_COMPATIBILITY.md](docs/MULTI_MODEL_COMPATIBILITY.md)。
+已在 **12 家全球大模型厂商**——**OpenAI (`gpt-6-luna`)、Anthropic (`claude-sonnet-5.5-low`)、Google (`gemini-4-neon`)、DeepSeek (`deepseek-v4.1-flash` & `deepseek-v4-flash[1m]`)、NVIDIA (`nemotron-3.5-lightning` & `nemotron-3.5-super-vl`)、Meta (`muse-ember-1.1`)、Xiaomi 小米 (`mimo-v2.6-flash`)、Tencent 腾讯混元 (`hy4-flash`)、Reflection AI (`beam-contributor`)、Liquid AI (`lfm-3-1.7b` 1.7B 端侧模型)、Recursive (`flint-v1.1`)、SubQ (`subq-savant-1.4`)**（另含 OpenCode 内置 `big-pickle`/`iceman`/`seaglass` 与 OpenRouter / Kilo Code / OpenAI 兼容自动切换聚合路由，**21/21 有效池 100% 3/3 严格通过**）上验证同一版本、同一套 MCP 工具集通过，并在 **智能护膝 V11 真实 63 器件主板** 上完成 **11 家不同基础模型公司**的活体 MCP 2/2 实测；内置 `src/shell2eprj/model_compat.py` 跨模型参数自愈护栏，全部 6 大真机案例 46/46 断言通过。完整测试协议、逐题提示词与日志见 [docs/MULTI_MODEL_COMPATIBILITY.md](docs/MULTI_MODEL_COMPATIBILITY.md)。
 
 ---
 
@@ -97,7 +98,7 @@ python tests/benchmark_models.py
 
 > 报名页面：`https://oshwhub.com/activities/ai-hardware-tool-ecosystem`（推荐赛道：**工具生态赛道**）
 > - **项目名称（≤20 字）**：`Shell2Eprj：嘉立创板壳防废板`（19 字）
-> - **已验证全球模型厂商（10 家全通）**：`OpenAI、Anthropic (Claude)、Google (Gemini)、DeepSeek (深度求索)、NVIDIA (英伟达)、Meta、Xiaomi (小米)、Tencent (腾讯混元)、Reflection AI、Liquid AI`（完整实测名单与日志索引见 [docs/VERIFIED_MODELS_ROSTER.md](docs/VERIFIED_MODELS_ROSTER.md)）
+> - **已验证全球模型厂商（12 家全通，表单填满前 10 席）**：`OpenAI、Anthropic (Claude)、Google (Gemini)、DeepSeek (深度求索)、NVIDIA (英伟达)、Meta、Xiaomi (小米)、Tencent (腾讯混元)、Reflection AI、Liquid AI`（另实测全通 `Recursive、SubQ`，完整协议与日志见 [docs/VERIFIED_MODELS_ROSTER.md](docs/VERIFIED_MODELS_ROSTER.md)）
 
 - **场景与痛点**：硬件产品化阶段 ECAD 与 MCAD 割裂导致三大高频返工：① 外部 SolidWorks 异形壳体与低矮限高区靠人工量尺寸抄进 PCB 极易偏位或漏设规则；② 沉板式 Type-C（如立创 `C5354966`）忘挖板框槽或封装内边框重线，常规 2D DRC 难以直观拦截但打样必废板；③ 改版压缩壳厚或器件换高后缺乏自动化三维实体干涉定位与双向修复闭环。
 - **核心功能**：① 外部外壳 STEP → `.eprj3` 约束编译器（自动生成锁定板框、安装孔与嘉立创原生 `CONSTRAINT/HEIGHT` 分区 DRC 规则）；② 三维 B-Rep 防废板核验器（突破 8 MB IPC 限制，精准检出沉板基板残片/干涉与壳件碰撞且对正常插脚零误报，一键自动挖槽）；③ 双档外壳协同生成器（同步输出嘉立创原生 `SHELL/BOSS/SHELL_ENTITY` 与带卡扣/蜂窝散热/首层反倒角补偿的工业级 `STEP/STL`）；④ 零依赖 MCP Server 与 Agent Skill 多模型接口。

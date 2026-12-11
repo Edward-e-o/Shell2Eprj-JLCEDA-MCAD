@@ -1,0 +1,39 @@
+{
+  "shell_step_path": "<REPO_ROOT>\\tests\\cases\\case01_sunken_typec\\outputs\\industrial_b3d\\enclosure_assembly.step",
+  "shell_bbox_mm": {
+    "min_x": -2.4,
+    "min_y": -2.4,
+    "min_z": -5.0,
+    "max_x": 53.2,
+    "max_y": 40.5,
+    "max_z": 20.5
+  },
+  "opening_count": 1,
+  "openings": [
+    {
+      "id": "OPEN_L1",
+      "edge": "left",
+      "normal": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "wall_coord_mm": -2.4,
+      "center_mm": [
+        -2.4,
+        23.918,
+        3.23
+      ],
+      "width_mm": 21.715,
+      "height_mm": 5.26,
+      "span_range_mm": [
+        13.06,
+        34.775
+      ],
+      "z_range_mm": [
+        0.6,
+        5.86
+      ]
+    }
+  ]
+}

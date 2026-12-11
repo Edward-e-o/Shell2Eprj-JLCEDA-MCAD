@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import math
 from pathlib import Path
+from typing import Any
 
 import build123d as bd
 
@@ -85,6 +88,12 @@ def analyze_exported_board_step(
     rest = [s for s in valid_solids if s is not substrate]
 
     meta = [m for m in (components_meta or []) if m.get("designator")]
+    # Components explicitly flagged as having no 3D model or mesh-dropped must not steal neighbors' STEP solids
+    eligible_meta = [
+        m for m in meta
+        if m.get("model3d_present") is not False
+        and str(m.get("model3d_format") or "").lower() not in ("none", "mesh", "obj", "wrl")
+    ]
     grouped: dict[str, dict] = {}
 
     for idx, s in enumerate(rest):
@@ -92,14 +101,14 @@ def analyze_exported_board_step(
         cx = 0.5 * (b.min.X + b.max.X)
         cy = 0.5 * (b.min.Y + b.max.Y)
         des = None
-        if meta:
+        if eligible_meta:
             inside = [
                 m
-                for m in meta
+                for m in eligible_meta
                 if b.min.X - 2.0 <= float(m.get("x_mm", 0.0)) <= b.max.X + 2.0
                 and b.min.Y - 2.0 <= float(m.get("y_mm", 0.0)) <= b.max.Y + 2.0
             ]
-            pool = inside or meta
+            pool = inside or eligible_meta
             best = min(
                 pool,
                 key=lambda m: (
@@ -107,7 +116,18 @@ def analyze_exported_board_step(
                     + (float(m.get("y_mm", 0.0)) - cy) ** 2
                 ),
             )
-            des = best["designator"]
+            # Guard against assigning a stray solid to a distant component that actually lacks a model
+            bx = float(best.get("x_mm", 0.0))
+            by = float(best.get("y_mm", 0.0))
+            dx_edge = max(b.min.X - bx, 0.0, bx - b.max.X)
+            dy_edge = max(b.min.Y - by, 0.0, by - b.max.Y)
+            dist_to_box = math.hypot(dx_edge, dy_edge)
+            if inside or dist_to_box <= 6.0:
+                des = best["designator"]
+            else:
+                des = f"UNMATCHED_{idx:02d}"
+        elif meta:
+            des = f"UNMATCHED_{idx:02d}"
         else:
             des = f"PART_{idx:02d}"
 
@@ -130,17 +150,248 @@ def analyze_exported_board_step(
     }
 
 
+def _load_height_overrides(height_overrides: Path | dict | None) -> dict[str, dict]:
+    """Normalize height override input (JSON file path or dict) into {designator: spec}."""
+    if height_overrides is None:
+        return {}
+    raw: Any = height_overrides
+    if isinstance(height_overrides, (str, Path)):
+        p = Path(height_overrides)
+        if not p.exists():
+            raise FileNotFoundError(f"找不到高度补充表：{p}")
+        raw = json.loads(p.read_text(encoding="utf-8-sig"))
+    out: dict[str, dict] = {}
+    if isinstance(raw, dict):
+        items = raw.get("components") if isinstance(raw.get("components"), list) else None
+        if items is not None:
+            for it in items:
+                if isinstance(it, dict) and it.get("designator"):
+                    out[str(it["designator"])] = dict(it)
+        else:
+            for k, v in raw.items():
+                if isinstance(v, (int, float)):
+                    out[str(k)] = {"designator": str(k), "height_mm": float(v)}
+                elif isinstance(v, dict):
+                    item = dict(v)
+                    item.setdefault("designator", str(k))
+                    out[str(k)] = item
+    elif isinstance(raw, list):
+        for it in raw:
+            if isinstance(it, dict) and it.get("designator"):
+                out[str(it["designator"])] = dict(it)
+    return out
+
+
+def coverage_audit(
+    components_meta: list[dict],
+    grouped_components: dict[str, dict],
+    height_overrides: Path | dict | None = None,
+    out_dir: Path | None = None,
+    pcb_thickness_mm: float = 1.6,
+    default_margin_mm: float = 0.3,
+) -> dict:
+    """Audit 3D model coverage of every .epcb2 component and build conservative override boxes.
+
+    Classifies each component into one of four categories:
+      - mapped:       valid STEP solid mapped with positive Z height (> 0.05 mm)
+      - no_model:     component has no 3D model bound and no STEP solid
+      - mesh_dropped: component has a 3D model (or mesh/OBJ/WRL ref) but STEP export dropped it
+      - no_height:    mapped geometry exists but Z thickness <= 0.05 mm
+    """
+    overrides = _load_height_overrides(height_overrides)
+    items: list[dict] = []
+    counts = {"mapped": 0, "no_model": 0, "mesh_dropped": 0, "no_height": 0}
+    uncovered: list[str] = []
+    still_uncovered: list[str] = []
+    overridden: list[str] = []
+    conservative_solids: dict[str, dict] = {}
+    template_entries: list[dict] = []
+
+    for m in components_meta or []:
+        des = str(m.get("designator") or "").strip()
+        if not des:
+            continue
+        info = grouped_components.get(des)
+        fp_name = str(m.get("footprint_name") or "")
+        fp_w = float(m.get("footprint_width_mm") or 2.0)
+        fp_l = float(m.get("footprint_length_mm") or 2.0)
+        layer_id = int(m.get("layer_id") or 1)
+        x_mm = float(m.get("x_mm") or 0.0)
+        y_mm = float(m.get("y_mm") or 0.0)
+        m3d_present = m.get("model3d_present")
+        m3d_fmt = str(m.get("model3d_format") or "unknown").lower()
+
+        if info is not None and info.get("bbox"):
+            bb = info["bbox"]
+            z_span = float(bb["max_z"]) - float(bb["min_z"])
+            if z_span <= 0.05:
+                status = "no_height"
+                reason = f"STEP 实体 Z 厚度仅 {z_span:.3f} mm（≤0.05 mm），缺少有效高度"
+            else:
+                status = "mapped"
+                reason = "STEP 实体映射正常"
+        else:
+            if m3d_fmt in ("mesh", "obj", "wrl") or m3d_present is True:
+                status = "mesh_dropped"
+                reason = "工程或封装声明了 3D/网格模型，但 STEP 导出未包含对应实体（疑似纯网格漏导）"
+            else:
+                status = "no_model"
+                reason = "器件未绑定 3D 模型且 STEP 中无对应实体"
+
+        counts[status] += 1
+        ov = overrides.get(des)
+        ov_applied = False
+        ov_height = None
+        if status != "mapped":
+            uncovered.append(des)
+            if isinstance(ov, dict) and ov.get("height_mm") is not None:
+                try:
+                    h_val = float(ov["height_mm"])
+                except (TypeError, ValueError):
+                    h_val = 0.0
+                if h_val > 0.05:
+                    ov_height = h_val
+                    margin = float(ov.get("clearance_margin_mm", default_margin_mm))
+                    box_w = float(ov.get("footprint_width_mm") or fp_w) + 2.0 * margin
+                    box_l = float(ov.get("footprint_length_mm") or fp_l) + 2.0 * margin
+                    z_below = max(0.0, float(ov.get("z_below_pcb_mm") or 0.0))
+                    if layer_id == 2:
+                        z0, z1 = -h_val, z_below
+                    else:
+                        z0, z1 = pcb_thickness_mm - z_below, pcb_thickness_mm + h_val
+                    z_h = max(0.1, z1 - z0)
+                    solid = bd.Pos(x_mm, y_mm, 0.5 * (z0 + z1)) * bd.Box(box_w, box_l, z_h)
+                    conservative_solids[des] = {
+                        "designator": des,
+                        "solids": [solid],
+                        "bbox": _bbox(solid.bounding_box()),
+                        "volume_mm3": round(float(solid.volume), 3),
+                        "source": "conservative_override",
+                        "override_height_mm": h_val,
+                        "margin_mm": margin,
+                    }
+                    ov_applied = True
+                    overridden.append(des)
+            if not ov_applied:
+                still_uncovered.append(des)
+            template_entries.append(
+                {
+                    "designator": des,
+                    "status": status,
+                    "footprint": fp_name,
+                    "layer_id": layer_id,
+                    "x_mm": round(x_mm, 3),
+                    "y_mm": round(y_mm, 3),
+                    "footprint_width_mm": round(fp_w, 3),
+                    "footprint_length_mm": round(fp_l, 3),
+                    "clearance_margin_mm": default_margin_mm,
+                    "height_mm": ov_height,
+                    "required": True,
+                    "note": "必填：请填写器件本体高度(mm)，将按封装外形+0.3mm余量生成保守碰撞盒",
+                }
+            )
+
+        items.append(
+            {
+                "designator": des,
+                "status": status,
+                "footprint": fp_name,
+                "layer_id": layer_id,
+                "x_mm": round(x_mm, 3),
+                "y_mm": round(y_mm, 3),
+                "footprint_width_mm": round(fp_w, 3),
+                "footprint_length_mm": round(fp_l, 3),
+                "override_applied": ov_applied,
+                "override_height_mm": ov_height,
+                "reason": reason,
+            }
+        )
+
+    total = len(items)
+    covered_effective = counts["mapped"] + len(overridden)
+    incomplete = len(still_uncovered) > 0
+    coverage_report_path = None
+    override_template_path = None
+    if out_dir is not None:
+        out_dir = Path(out_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        coverage_report_path = out_dir / "coverage_report.json"
+        if template_entries:
+            override_template_path = out_dir / "height_override.template.json"
+            override_template_path.write_text(
+                json.dumps(
+                    {
+                        "schema": "shell2eprj.height_override.v1",
+                        "note": "请为下列未覆盖器件填写 height_mm（单位 mm，必填），其余封装尺寸已从 .epcb2 自动预填。",
+                        "components": template_entries,
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+
+    cov = {
+        "total_components": total,
+        "mapped_count": counts["mapped"],
+        "no_model_count": counts["no_model"],
+        "mesh_dropped_count": counts["mesh_dropped"],
+        "no_height_count": counts["no_height"],
+        "counts": counts,
+        "overridden_count": len(overridden),
+        "effective_covered_count": covered_effective,
+        "coverage_ratio": round(covered_effective / total, 4) if total else 1.0,
+        "uncovered_count": len(still_uncovered),
+        "uncovered_designators": still_uncovered,
+        "raw_uncovered_designators": uncovered,
+        "overridden_designators": overridden,
+        "incomplete": incomplete,
+        "verdict": (
+            f"未完成：存在 {len(still_uncovered)} 颗未覆盖器件（{', '.join(still_uncovered)}），禁止判定零干涉"
+            if incomplete
+            else (
+                f"已完成（含 {len(overridden)} 颗保守碰撞盒补充）"
+                if overridden
+                else "已完成（全部器件 3D 模型已覆盖）"
+            )
+        ),
+        "coverage_report_path": str(coverage_report_path) if coverage_report_path else None,
+        "override_template_path": str(override_template_path) if override_template_path else None,
+        "components": items,
+        "_conservative_solids": conservative_solids,
+    }
+    if coverage_report_path is not None:
+        dump_cov = {k: v for k, v in cov.items() if not k.startswith("_")}
+        coverage_report_path.write_text(json.dumps(dump_cov, ensure_ascii=False, indent=2), encoding="utf-8")
+    return cov
+
+
 def check_3d_interferences(
     board_step_path: Path,
     components_meta: list[dict] | None = None,
     shell_step_path: Path | None = None,
     shell_solids: list | None = None,
     pcb_thickness_mm: float = 1.6,
+    height_overrides: Path | dict | None = None,
+    coverage_out_dir: Path | None = None,
 ) -> dict:
     board = analyze_exported_board_step(board_step_path, components_meta, pcb_thickness_mm)
     substrate = board["substrate"]
     sb = board["substrate_bbox"]
-    grouped = board["grouped_components"]
+    grouped = dict(board["grouped_components"])
+
+    coverage_public: dict | None = None
+    if components_meta:
+        cov_raw = coverage_audit(
+            components_meta=components_meta,
+            grouped_components=grouped,
+            height_overrides=height_overrides,
+            out_dir=coverage_out_dir,
+            pcb_thickness_mm=pcb_thickness_mm,
+        )
+        for des, cinfo in cov_raw.get("_conservative_solids", {}).items():
+            grouped[des] = cinfo
+        coverage_public = {k: v for k, v in cov_raw.items() if not k.startswith("_")}
 
     substrate_collisions: list[dict] = []
     if substrate is not None and sb is not None:
@@ -249,12 +500,32 @@ def check_3d_interferences(
     )
 
     components_3d = {
-        des: {"bbox": info["bbox"], "volume_mm3": info["volume_mm3"], "solid_count": len(info["solids"])}
+        des: {
+            "bbox": info["bbox"],
+            "volume_mm3": info["volume_mm3"],
+            "solid_count": len(info["solids"]),
+            "source": info.get("source", "step"),
+        }
         for des, info in grouped.items()
     }
 
+    incomplete = bool(coverage_public and coverage_public.get("incomplete"))
+    has_collision = len(substrate_collisions) > 0 or len(shell_collisions) > 0
+    if incomplete:
+        audit_status = "INCOMPLETE"
+        ok_zero = False  # Hard safety gate: forbid claiming 0 collision when uncovered parts remain
+    elif has_collision:
+        audit_status = "COLLISION_DETECTED"
+        ok_zero = False
+    else:
+        audit_status = "PASS"
+        ok_zero = True
+
     return {
-        "ok_zero_collision": len(substrate_collisions) == 0 and len(shell_collisions) == 0,
+        "audit_status": audit_status,
+        "ok_zero_collision": ok_zero,
+        "coverage_incomplete": incomplete,
+        "coverage": coverage_public,
         "substrate_collision_count": len(substrate_collisions),
         "shell_collision_count": len(shell_collisions),
         "total_interference_volume_mm3": round(total, 3),

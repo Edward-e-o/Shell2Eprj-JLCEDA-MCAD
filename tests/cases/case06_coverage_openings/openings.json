@@ -1,0 +1,64 @@
+{
+  "shell_step_path": "<REPO_ROOT>\\tests\\cases\\case05_smart_knee_brace\\out_knee_brace_3dprint_shell\\enclosure_assembly.step",
+  "shell_bbox_mm": {
+    "min_x": 5.4,
+    "min_y": 13.4,
+    "min_z": -5.0,
+    "max_x": 55.05,
+    "max_y": 77.18,
+    "max_z": 13.0
+  },
+  "opening_count": 2,
+  "openings": [
+    {
+      "id": "OPEN_L2",
+      "edge": "left",
+      "normal": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "wall_coord_mm": 5.4,
+      "center_mm": [
+        5.4,
+        30.478,
+        4.75
+      ],
+      "width_mm": 11.201,
+      "height_mm": 9.5,
+      "span_range_mm": [
+        24.878,
+        36.078
+      ],
+      "z_range_mm": [
+        0.0,
+        9.5
+      ]
+    },
+    {
+      "id": "OPEN_L1",
+      "edge": "left",
+      "normal": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "wall_coord_mm": 5.4,
+      "center_mm": [
+        5.4,
+        51.814,
+        2.925
+      ],
+      "width_mm": 11.34,
+      "height_mm": 5.85,
+      "span_range_mm": [
+        46.144,
+        57.484
+      ],
+      "z_range_mm": [
+        0.0,
+        5.85
+      ]
+    }
+  ]
+}

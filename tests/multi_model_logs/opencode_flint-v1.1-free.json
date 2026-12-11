@@ -8,52 +8,46 @@
   "tasks": [
     {
       "task": "T1",
-      "elapsed_s": 4.2,
+      "elapsed_s": 14.6,
       "actual_model": null,
       "cmd_display": "opencode-cli.exe run --model opencode/flint-v1.1-free --format json <prompt>",
-      "error": "通道或模型返回错误 | error\\\",\\\"error\\\":{\\\"type\\\":\\\"FreeUsageLimitError\\\",\\\"message\\\":\\\"Free usage limit reached. Free models work in OpenCode (https://opencode.a",
-      "error_kind": "model_error",
-      "strict": false,
-      "compat": false,
-      "passed": false,
+      "error": null,
+      "error_kind": null,
+      "strict": true,
+      "compat": true,
+      "passed": true,
       "repaired": false,
-      "passed_at": null,
-      "notes": [
-        "通道或模型返回错误 | error\\\",\\\"error\\\":{\\\"type\\\":\\\"FreeUsageLimitError\\\",\\\"message\\\":\\\"Free usage limit reached. Free models work in OpenCode (https://opencode.a"
-      ]
+      "passed_at": 1,
+      "notes": []
     },
     {
       "task": "T2",
-      "elapsed_s": 4.5,
+      "elapsed_s": 23.0,
       "actual_model": null,
       "cmd_display": "opencode-cli.exe run --model opencode/flint-v1.1-free --format json <prompt>",
-      "error": "通道或模型返回错误 | error\\\",\\\"error\\\":{\\\"type\\\":\\\"FreeUsageLimitError\\\",\\\"message\\\":\\\"Free usage limit reached. Free models work in OpenCode (https://opencode.a",
-      "error_kind": "model_error",
-      "strict": false,
-      "compat": false,
-      "passed": false,
+      "error": null,
+      "error_kind": null,
+      "strict": true,
+      "compat": true,
+      "passed": true,
       "repaired": false,
-      "passed_at": null,
-      "notes": [
-        "通道或模型返回错误 | error\\\",\\\"error\\\":{\\\"type\\\":\\\"FreeUsageLimitError\\\",\\\"message\\\":\\\"Free usage limit reached. Free models work in OpenCode (https://opencode.a"
-      ]
+      "passed_at": 1,
+      "notes": []
     },
     {
       "task": "T3",
-      "elapsed_s": 4.4,
+      "elapsed_s": 8.4,
       "actual_model": null,
       "cmd_display": "opencode-cli.exe run --model opencode/flint-v1.1-free --format json <prompt>",
-      "error": "通道或模型返回错误 | error\\\",\\\"error\\\":{\\\"type\\\":\\\"FreeUsageLimitError\\\",\\\"message\\\":\\\"Free usage limit reached. Free models work in OpenCode (https://opencode.a",
-      "error_kind": "model_error",
-      "strict": false,
-      "compat": false,
-      "passed": false,
+      "error": null,
+      "error_kind": null,
+      "strict": true,
+      "compat": true,
+      "passed": true,
       "repaired": false,
-      "passed_at": null,
-      "notes": [
-        "通道或模型返回错误 | error\\\",\\\"error\\\":{\\\"type\\\":\\\"FreeUsageLimitError\\\",\\\"message\\\":\\\"Free usage limit reached. Free models work in OpenCode (https://opencode.a"
-      ]
+      "passed_at": 1,
+      "notes": []
     }
   ],
-  "timestamp": "2026-12-10 12:28:15"
+  "timestamp": "2026-12-11 09:43:36"
 }

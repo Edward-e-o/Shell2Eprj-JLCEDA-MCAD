@@ -3,92 +3,91 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PCB × 外壳 3D 碰撞体检报告</title>
+<title>Case 01 · 沉板 Type-C 挖槽与双档造壳</title>
 <style>
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;background:#0b1220;color:#e2e8f0;font-family:"Segoe UI",system-ui,-apple-system,"Microsoft YaHei",sans-serif;overflow:hidden}
+body{margin:0;background:#11151d;color:#e5e7eb;font-family:"Microsoft YaHei UI","Segoe UI",system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;overflow:hidden}
 .app{display:flex;flex-direction:column;height:100vh}
-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 20px;border-bottom:1px solid #1e293b;background:linear-gradient(90deg,#0f172a,#111c33)}
-.brand{display:flex;gap:12px;align-items:center;min-width:0}
-.dot{width:10px;height:10px;border-radius:50%;background:#10b981;box-shadow:0 0 12px #10b981;flex:none}
-h1{font-size:15px;margin:0;font-weight:650;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sub{font-size:11px;color:#64748b;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 18px;border-bottom:1px solid #262f3f;background:#171c26}
+.brand{display:flex;gap:10px;align-items:center;min-width:0}
+h1{font-size:14.5px;margin:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f3f4f6}
+.sub{font-size:11.5px;color:#9ca3af;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hd-right{display:flex;align-items:center;gap:10px;flex:none}
-.badge{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:#34d399;background:rgba(16,185,129,.10);border:1px solid rgba(16,185,129,.30);padding:6px 10px;border-radius:8px;white-space:nowrap}
-.badge span{color:#475569;margin:0 4px}
-.offline{font-size:11px;color:#93c5fd;background:rgba(59,130,246,.10);border:1px solid rgba(59,130,246,.30);padding:5px 9px;border-radius:8px;white-space:nowrap}
-.scene-switch{display:flex;gap:4px;align-items:center;background:#0b1220;border:1px solid #1e293b;border-radius:10px;padding:4px}
-.scene-switch button{border:0;background:transparent;color:#94a3b8;font-size:12px;padding:6px 12px;border-radius:7px;cursor:pointer;transition:.18s}
-.scene-switch button:hover{color:#e2e8f0}
-.scene-switch button.active{background:#1d4ed8;color:#fff;box-shadow:0 0 14px rgba(29,78,216,.45)}
-main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 392px;min-height:0}
-.stage{position:relative;min-width:0;background:radial-gradient(circle at 50% 42%,#12203a 0%,#0b1220 72%)}
+.badge{font-family:Consolas,ui-monospace,monospace;font-size:12px;color:#d1d5db;background:#11151d;border:1px solid #2e384b;padding:4px 9px;border-radius:4px;white-space:nowrap}
+.badge span{color:#6b7280;margin:0 4px}
+.scene-switch{display:flex;gap:2px;align-items:center;background:#11151d;border:1px solid #2e384b;border-radius:5px;padding:2px}
+.scene-switch button{border:0;background:transparent;color:#9ca3af;font-size:12px;padding:5px 10px;border-radius:4px;cursor:pointer}
+.scene-switch button:hover{color:#f3f4f6}
+.scene-switch button.active{background:#1d4ed8;color:#fff}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 320px;min-height:0}
+.stage{position:relative;min-width:0;background:#11151d}
 .canvas-wrap{position:absolute;inset:0}
 canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
 canvas:active{cursor:grabbing}
-.toolbar{position:absolute;left:16px;top:16px;display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 32px)}
-.toolbar button{border:1px solid #24344d;background:rgba(15,23,42,.82);color:#cbd5e1;font-size:11.5px;padding:6px 10px;border-radius:7px;cursor:pointer;backdrop-filter:blur(4px);transition:.16s}
-.toolbar button:hover{border-color:#3b82f6;color:#fff}
-.toolbar button.active{border-color:#3b82f6;background:rgba(37,99,235,.25);color:#fff}
-.toggles{position:absolute;left:16px;bottom:16px;display:flex;gap:8px;flex-wrap:wrap}
-.toggles button{border:1px solid #24344d;background:rgba(15,23,42,.82);color:#94a3b8;font-size:11.5px;padding:6px 10px;border-radius:7px;cursor:pointer}
-.toggles button.on{color:#e2e8f0;border-color:#334155;background:rgba(51,65,85,.55)}
-.legend{position:absolute;right:16px;top:16px;background:rgba(10,17,32,.78);border:1px solid #1e293b;border-radius:9px;padding:9px 11px;font-size:11px;color:#94a3b8;line-height:1.9;backdrop-filter:blur(4px)}
+.toolbar{position:absolute;left:14px;top:14px;display:flex;gap:5px;flex-wrap:wrap;max-width:calc(100% - 28px)}
+.toolbar button{border:1px solid #2e384b;background:#171c26;color:#d1d5db;font-size:11.5px;padding:5px 9px;border-radius:4px;cursor:pointer}
+.toolbar button:hover{border-color:#4b5563;color:#fff}
+.toolbar button.active{border-color:#1d4ed8;background:#1d4ed8;color:#fff}
+.toggles{position:absolute;left:14px;bottom:14px;display:flex;gap:6px;flex-wrap:wrap}
+.toggles button{border:1px solid #2e384b;background:#171c26;color:#9ca3af;font-size:11.5px;padding:5px 9px;border-radius:4px;cursor:pointer}
+.toggles button.on{color:#f3f4f6;border-color:#4b5563;background:#232b3a}
+.legend{position:absolute;right:14px;top:14px;background:#171c26;border:1px solid #262f3f;border-radius:5px;padding:8px 10px;font-size:11px;color:#9ca3af;line-height:1.85}
 .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:1px}
-.info{position:absolute;right:16px;bottom:16px;width:310px;max-width:calc(100% - 32px);background:rgba(10,17,32,.86);border:1px solid #1e293b;border-radius:10px;padding:11px 12px;font-size:11.5px;color:#cbd5e1;backdrop-filter:blur(5px);min-height:56px}
-.info .hint{color:#64748b;line-height:1.6}
-.info-h{display:flex;align-items:center;gap:8px;margin-bottom:6px}
-.info-h b{font-family:ui-monospace,Menlo,monospace;font-size:14px;color:#f8fafc}
-.kv{display:flex;justify-content:space-between;gap:10px;padding:2px 0;color:#94a3b8}
-.kv b{font-family:ui-monospace,Menlo,monospace;color:#e2e8f0;font-weight:500}
+.info{position:absolute;right:14px;bottom:14px;width:300px;max-width:calc(100% - 28px);background:#171c26;border:1px solid #262f3f;border-radius:5px;padding:10px 11px;font-size:11.5px;color:#d1d5db;min-height:52px}
+.info .hint{color:#9ca3af;line-height:1.55}
+.info-h{display:flex;align-items:center;gap:8px;margin-bottom:5px}
+.info-h b{font-family:Consolas,ui-monospace,monospace;font-size:13.5px;color:#f9fafb}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:2px 0;color:#9ca3af}
+.kv b{font-family:Consolas,ui-monospace,monospace;color:#e5e7eb;font-weight:500}
 .kv b.danger{color:#f87171}
-.fix{margin-top:7px;padding:6px 8px;border-radius:6px;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.28);color:#fcd34d;font-size:11px;line-height:1.5}
-.side{border-left:1px solid #1e293b;background:#0d1526;overflow:auto;padding:14px 14px 22px}
-.side h2{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#64748b;margin:18px 2px 8px;font-weight:600}
+.fix{margin-top:6px;padding:6px 8px;border-radius:4px;background:#292113;border:1px solid #59441d;color:#fcd34d;font-size:11px;line-height:1.5}
+.side{border-left:1px solid #262f3f;background:#171c26;overflow:auto;padding:14px 14px 20px}
+.side h2{font-size:12px;color:#9ca3af;margin:16px 0 8px;font-weight:600;padding-bottom:5px;border-bottom:1px solid #262f3f}
+.side h2:first-child{margin-top:0}
+.cov-alert{background:#2d1619;border:1px solid #7f1d1d;color:#fecaca;border-radius:5px;padding:9px 10px;font-size:12px;line-height:1.55;margin-bottom:12px}
 .cards{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.card{background:#111c33;border:1px solid #1e293b;border-radius:10px;padding:9px 10px}
-.card .k{font-size:10px;color:#64748b;margin-bottom:3px}
-.card .v{font-size:17px;font-weight:700;font-family:ui-monospace,Menlo,monospace;color:#e2e8f0;line-height:1.15}
-.card .v small{font-size:9px;color:#64748b;font-weight:400;margin-left:2px}
-.card.ok .v{color:#34d399}.card.bad .v{color:#f87171}.card.warn .v{color:#fbbf24}
-.coll{background:#111c33;border:1px solid #1e293b;border-left:3px solid #ef4444;border-radius:9px;padding:9px 10px;margin-bottom:7px;cursor:pointer;transition:.15s}
-.coll:hover,.coll.hot{border-color:#ef4444;background:rgba(239,68,68,.08);transform:translateX(-1px)}
+.card{background:#11151d;border:1px solid #262f3f;border-radius:5px;padding:8px 10px}
+.card .k{font-size:11px;color:#9ca3af;margin-bottom:2px}
+.card .v{font-size:16px;font-weight:600;font-family:Consolas,ui-monospace,monospace;color:#f3f4f6;line-height:1.2}
+.card .v small{font-size:10px;color:#9ca3af;font-weight:400;margin-left:2px}
+.card.ok .v{color:#e5e7eb}.card.bad .v{color:#f87171}.card.warn .v{color:#fbbf24}
+.coll{background:#11151d;border:1px solid #262f3f;border-left:3px solid #dc2626;border-radius:5px;padding:8px 10px;margin-bottom:7px;cursor:pointer}
+.coll:hover,.coll.hot{border-color:#dc2626;background:#211419}
 .coll-h{display:flex;justify-content:space-between;align-items:center;font-size:12px}
-.coll-h b{font-family:ui-monospace,Menlo,monospace;color:#fecaca;font-size:13px}
-.coll-h span{font-size:10px;color:#f87171;background:rgba(239,68,68,.12);border-radius:4px;padding:2px 5px}
-.coll-m{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:#cbd5e1;margin-top:4px}
-.coll-r{font-size:10.5px;color:#94a3b8;margin-top:3px}
-.empty{background:rgba(16,185,129,.07);border:1px solid rgba(16,185,129,.25);color:#6ee7b7;border-radius:9px;padding:13px;font-size:12px;text-align:center}
-.ev{background:#111c33;border:1px solid #1e293b;border-radius:10px;padding:10px 12px;margin-bottom:8px}
-.ev-t{margin-bottom:5px}
-.ev ul{margin:0;padding-left:16px;color:#94a3b8;font-size:11px;line-height:1.65}
+.coll-h b{font-family:Consolas,ui-monospace,monospace;color:#fecaca;font-size:13px}
+.coll-h span{font-size:10.5px;color:#fca5a5;background:#2d1619;border-radius:3px;padding:1px 6px}
+.coll-m{font-family:Consolas,ui-monospace,monospace;font-size:11px;color:#d1d5db;margin-top:4px}
+.coll-r{font-size:11px;color:#9ca3af;margin-top:3px}
+.empty{background:#11151d;border:1px solid #262f3f;color:#9ca3af;border-radius:5px;padding:11px;font-size:12px;text-align:center}
+.ev{padding:6px 0 8px;border-bottom:1px solid #262f3f}
+.ev:last-of-type{border-bottom:none}
+.ev-t{margin-bottom:4px;font-size:11.5px;font-weight:600;color:#d1d5db}
+.ev ul{margin:0;padding-left:16px;color:#9ca3af;font-size:11.5px;line-height:1.6}
 .ev li{margin:2px 0}
-.pill{font-size:10px;padding:2px 7px;border-radius:999px}
-.pill.green{color:#6ee7b7;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.28)}
-.pill.amber{color:#fcd34d;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.28)}
-.tag{font-size:9.5px;padding:2px 6px;border-radius:999px;border:1px solid}
-.tag.red{color:#fca5a5;background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.35)}
-.tag.rose{color:#fda4af;background:rgba(255,59,48,.12);border-color:rgba(255,59,48,.35)}
-.tag.blue{color:#93c5fd;background:rgba(56,189,248,.12);border-color:rgba(56,189,248,.35)}
-.foot{font-size:10px;color:#475569;line-height:1.6;margin-top:14px;padding-top:10px;border-top:1px solid #1e293b}
-@media (max-width:900px){main{grid-template-columns:1fr;grid-template-rows:1fr 42vh}.side{border-left:0;border-top:1px solid #1e293b}}
+.pill{font-size:11px;font-weight:600;color:#d1d5db}
+.pill.green{color:#d1d5db}
+.pill.amber{color:#fbbf24}
+.tag{font-size:10.5px;padding:1px 6px;border-radius:3px;border:1px solid}
+.tag.red{color:#fca5a5;background:#2d1619;border-color:#7f1d1d}
+.tag.rose{color:#fda4af;background:#2d1619;border-color:#7f1d1d}
+.tag.blue{color:#d1d5db;background:#1f2937;border-color:#374151}
+.foot{font-size:11px;color:#6b7280;line-height:1.55;margin-top:14px;padding-top:10px;border-top:1px solid #262f3f}
+@media (max-width:740px){main{grid-template-columns:1fr;grid-template-rows:1fr 42vh}.side{border-left:0;border-top:1px solid #262f3f}}
 </style>
 </head>
 <body>
 <div class="app">
   <header>
     <div class="brand">
-      <span class="dot"></span>
       <div style="min-width:0">
-        <h1>PCB × 外壳 3D 碰撞体检报告</h1>
-        <div class="sub">基板干涉 1 → 0；净高 15.9 mm；最终干涉体积 0.0 mm³（通过） · 生成于 2026-12-09 12:22</div>
+        <h1>Case 01 · 沉板 Type-C 挖槽与双档造壳</h1>
+        <div class="sub">基板干涉 1 → 0；净高 15.9 mm；最终干涉体积 0.0 mm³（通过） · 2026-12-11 10:26</div>
       </div>
     </div>
     <div class="hd-right">
       <div class="scene-switch" id="sceneSwitch"></div>
-      <div class="badge" id="compareBadge">单场景 · 无对比</div>
-      <div class="offline">100% 离线单文件</div>
+      <div class="badge" id="compareBadge">单场景</div>
     </div>
   </header>
   <main>
@@ -112,27 +111,28 @@ canvas:active{cursor:grabbing}
         <button data-toggle="shell" class="on">外壳线框：显示</button>
         <button data-toggle="regions" class="on">限高区：显示</button>
       </div>
-      <div class="info" id="info"><div class="hint">拖动旋转 · 滚轮缩放 · 悬停器件或碰撞卡片查看毫米级包围盒</div></div>
+      <div class="info" id="info"><div class="hint">拖动旋转 · 滚轮缩放 · 悬停器件或碰撞项查看尺寸</div></div>
     </section>
     <aside class="side">
-      <h2>体检指标</h2>
+      
+      <h2>检查指标</h2>
       <div class="cards">
         <div class="card"><div class="k">总器件数</div><div class="v" id="mComp">0</div></div>
         <div class="card bad"><div class="k">碰撞数</div><div class="v" id="mColl">0</div></div>
         <div class="card"><div class="k">总干涉体积</div><div class="v" id="mVol">0<small>mm³</small></div></div>
-        <div class="card ok"><div class="k">格式校验</div><div class="v" id="mFmt" style="font-size:14px">—</div></div>
+        <div class="card ok"><div class="k">格式校验</div><div class="v" id="mFmt" style="font-size:13.5px">—</div></div>
         <div class="card warn"><div class="k">客户端 DRC</div><div class="v" id="mDrc" style="font-size:13px">—</div></div>
       </div>
       <h2>碰撞明细</h2>
       <div id="collisionList"></div>
       <h2>证据分级</h2>
       <div class="ev"><div class="ev-t"><span class="pill green">本地静态证据</span></div><ul><li>板框轮廓 / 器件坐标（epcb2 本地解析）</li><li>原生挖槽后 STEP 与外壳 STEP 的干涉体积对比</li><li>工业增强档几何生成与整板复验（本地 CAD 计算）</li></ul></div><div class="ev"><div class="ev-t"><span class="pill amber">需客户端复核</span></div><ul><li>嘉立创原生上下壳导出（check_drc_and_export_3d 的 out_shell_* 输出）</li><li>epcb2 原生外壳特性是否被客户端接受（validate_epcb2）</li><li>原生 DRC 在挖槽 / 加壳后的重新判定</li></ul></div>
-      <div class="foot">渲染器为纯 Canvas 手写 3D 透视管线，无任何外部脚本或 CDN。所有几何数值来自报告 JSON，毫米级展示不改变原始数据。</div>
+      <div class="foot">几何尺寸与干涉体积均来自本次工程检查报告，点击器件可查看毫米级包围盒。</div>
     </aside>
   </main>
 </div>
 <script>
-window.__SCENE_DATA__ = {"title":"PCB × 外壳 3D 碰撞体检报告","task":"build_dual_enclosure","summary":"基板干涉 1 → 0；净高 15.9 mm；最终干涉体积 0.0 mm³（通过）","generated_at":"2026-12-09 12:22","scenes":{"before":{"board_outline_mm":[[0.0,0.0],[50.8,0.0],[50.8,38.1],[0.0,38.1],[0.0,0.0]],"pcb_thickness_mm":1.6,"components":[{"designator":"U1","min_x":-0.175,"min_y":22.225,"min_z":0.0,"max_x":7.027,"max_y":34.117,"max_z":3.97,"volume_mm3":191.664,"status":"collision_substrate"},{"designator":"C1","min_x":37.6,"min_y":18.8,"min_z":1.6,"max_x":38.6,"max_y":19.3,"max_z":2.1,"volume_mm3":0.239,"status":"ok"},{"designator":"SW1","min_x":18.6,"min_y":13.113,"min_z":1.1,"max_x":32.2,"max_y":24.987,"max_z":16.0,"volume_mm3":747.06,"status":"ok"},{"designator":"USB1","min_x":5.69,"min_y":14.06,"min_z":0.7,"max_x":14.63,"max_y":21.64,"max_z":4.86,"volume_mm3":115.446,"status":"ok"}],"height_regions":[],"collisions":[{"type":"collision_substrate","label":"撞基板 / 残片","designator":"U1","volume_mm3":93.604,"z_intrusion_mm":1.6,"recommended_text":"挖槽避让：left 边 / 宽 10.72 mm / 深 6.30 mm / 余量 0.30 mm","_bbox":{"min":[0.013,23.393,0.0],"max":[6.312,34.117,1.6]}}],"shell_bbox_mm":{"min":[-2.4,-2.4,-5.0],"max":[53.2,40.5,20.5]},"metrics":{"component_count":4,"collision_count":1,"substrate_count":1,"shell_count":0,"total_volume_mm3":93.604,"format_ok":true,"format_text":"通过","drc_ok":false,"drc_text":"未通过（2 项）"}},"after":{"board_outline_mm":[[0.0,0.0],[50.8,0.0],[50.8,38.1],[0.0,38.1],[0.0,34.367],[6.549,34.367],[6.549,23.143],[0.0,23.143],[0.0,0.0]],"pcb_thickness_mm":1.6,"components":[{"designator":"C1","min_x":37.6,"min_y":18.8,"min_z":1.6,"max_x":38.6,"max_y":19.3,"max_z":2.1,"volume_mm3":0.239,"status":"ok"},{"designator":"USB1","min_x":5.69,"min_y":14.06,"min_z":0.7,"max_x":14.63,"max_y":21.64,"max_z":4.86,"volume_mm3":115.446,"status":"ok"},{"designator":"SW1","min_x":18.6,"min_y":13.113,"min_z":1.1,"max_x":32.2,"max_y":24.987,"max_z":16.0,"volume_mm3":747.06,"status":"ok"},{"designator":"U1","min_x":-0.175,"min_y":22.225,"min_z":0.8,"max_x":7.027,"max_y":33.775,"max_z":3.97,"volume_mm3":98.06,"status":"ok"}],"height_regions":[],"collisions":[],"shell_bbox_mm":{"min":[-2.4,-2.4,-5.0],"max":[53.2,40.5,20.5]},"metrics":{"component_count":4,"collision_count":0,"substrate_count":0,"shell_count":0,"total_volume_mm3":0.0,"format_ok":true,"format_text":"通过","drc_ok":false,"drc_text":"未通过（2 项）"}}},"compare":{"before_volume":93.604,"after_volume":0.0,"before_collisions":1,"after_collisions":0},"evidence":{"local_static":["板框轮廓 / 器件坐标（epcb2 本地解析）","原生挖槽后 STEP 与外壳 STEP 的干涉体积对比","工业增强档几何生成与整板复验（本地 CAD 计算）"],"client_required":["嘉立创原生上下壳导出（check_drc_and_export_3d 的 out_shell_* 输出）","epcb2 原生外壳特性是否被客户端接受（validate_epcb2）","原生 DRC 在挖槽 / 加壳后的重新判定"]}};
+window.__SCENE_DATA__ = {"title":"Case 01 · 沉板 Type-C 挖槽与双档造壳","task":"build_dual_enclosure","summary":"基板干涉 1 → 0；净高 15.9 mm；最终干涉体积 0.0 mm³（通过）","generated_at":"2026-12-11 10:26","coverage_incomplete":false,"scenes":{"before":{"board_outline_mm":[[0.0,0.0],[50.8,0.0],[50.8,38.1],[0.0,38.1],[0.0,0.0]],"pcb_thickness_mm":1.6,"components":[{"designator":"U1","min_x":-0.175,"min_y":22.225,"min_z":0.0,"max_x":7.027,"max_y":34.117,"max_z":3.97,"volume_mm3":191.664,"status":"collision_substrate"},{"designator":"C1","min_x":37.6,"min_y":18.8,"min_z":1.6,"max_x":38.6,"max_y":19.3,"max_z":2.1,"volume_mm3":0.239,"status":"ok"},{"designator":"SW1","min_x":18.6,"min_y":13.113,"min_z":1.1,"max_x":32.2,"max_y":24.987,"max_z":16.0,"volume_mm3":747.06,"status":"ok"},{"designator":"USB1","min_x":5.69,"min_y":14.06,"min_z":0.7,"max_x":14.63,"max_y":21.64,"max_z":4.86,"volume_mm3":115.446,"status":"ok"}],"height_regions":[],"collisions":[{"type":"collision_substrate","label":"撞基板 / 残片","designator":"U1","volume_mm3":93.604,"z_intrusion_mm":1.6,"recommended_text":"挖槽避让：left 边 / 宽 10.72 mm / 深 6.30 mm / 余量 0.30 mm","_bbox":{"min":[0.013,23.393,0.0],"max":[6.312,34.117,1.6]}}],"shell_bbox_mm":{"min":[-2.4,-2.4,-5.0],"max":[53.2,40.5,20.5]},"metrics":{"component_count":4,"collision_count":1,"substrate_count":1,"shell_count":0,"total_volume_mm3":93.604,"format_ok":true,"format_text":"通过","drc_ok":false,"drc_text":"未通过（2 项）"}},"after":{"board_outline_mm":[[0.0,0.0],[50.8,0.0],[50.8,38.1],[0.0,38.1],[0.0,34.367],[6.549,34.367],[6.549,23.143],[0.0,23.143],[0.0,0.0]],"pcb_thickness_mm":1.6,"components":[{"designator":"C1","min_x":37.6,"min_y":18.8,"min_z":1.6,"max_x":38.6,"max_y":19.3,"max_z":2.1,"volume_mm3":0.239,"status":"ok"},{"designator":"USB1","min_x":5.69,"min_y":14.06,"min_z":0.7,"max_x":14.63,"max_y":21.64,"max_z":4.86,"volume_mm3":115.446,"status":"ok"},{"designator":"SW1","min_x":18.6,"min_y":13.113,"min_z":1.1,"max_x":32.2,"max_y":24.987,"max_z":16.0,"volume_mm3":747.06,"status":"ok"},{"designator":"U1","min_x":-0.175,"min_y":22.225,"min_z":0.8,"max_x":7.027,"max_y":33.775,"max_z":3.97,"volume_mm3":98.06,"status":"ok"}],"height_regions":[],"collisions":[],"shell_bbox_mm":{"min":[-2.4,-2.4,-5.0],"max":[53.2,40.5,20.5]},"metrics":{"component_count":4,"collision_count":0,"substrate_count":0,"shell_count":0,"total_volume_mm3":0.0,"format_ok":true,"format_text":"通过","drc_ok":false,"drc_text":"未通过（2 项）"}}},"compare":{"before_volume":93.604,"after_volume":0.0,"before_collisions":1,"after_collisions":0},"evidence":{"local_static":["板框轮廓 / 器件坐标（epcb2 本地解析）","原生挖槽后 STEP 与外壳 STEP 的干涉体积对比","工业增强档几何生成与整板复验（本地 CAD 计算）"],"client_required":["嘉立创原生上下壳导出（check_drc_and_export_3d 的 out_shell_* 输出）","epcb2 原生外壳特性是否被客户端接受（validate_epcb2）","原生 DRC 在挖槽 / 加壳后的重新判定"]}};
 (function(){
 'use strict';
 var DATA = window.__SCENE_DATA__;
@@ -333,7 +333,7 @@ function showInfo(designator){
     '<div class="kv"><span>尺寸</span><b>' + (c.max_x - c.min_x).toFixed(2) + ' × ' + (c.max_y - c.min_y).toFixed(2) + ' × ' + (c.max_z - c.min_z).toFixed(2) + ' mm</b></div>' +
     (col ? '<div class="kv"><span>干涉体积</span><b class="danger">' + col.volume_mm3.toFixed(3) + ' mm³</b></div>' : '') +
     (col ? '<div class="kv"><span>Z 侵入</span><b class="danger">' + col.z_intrusion_mm.toFixed(2) + ' mm</b></div>' : '') +
-    (col ? '<div class="fix">🔧 ' + col.recommended_text + '</div>' : '');
+    (col ? '<div class="fix">建议处理：' + col.recommended_text + '</div>' : '');
 }
 
 function renderMetrics(){
@@ -351,7 +351,9 @@ function renderMetrics(){
 function renderSide(){
   var s = scene(), el = document.getElementById('collisionList');
   if (!s.collisions.length){
-    el.innerHTML = '<div class="empty">✅ 当前场景无碰撞，干涉体积归零</div>';
+    el.innerHTML = DATA.coverage_incomplete
+      ? '<div class="cov-alert" style="margin-bottom:0;">未完成：存在未覆盖器件，暂不判定零干涉</div>'
+      : '<div class="empty">当前场景未检测到碰撞（0.000 mm³）</div>';
   } else {
     el.innerHTML = s.collisions.map(function(c){
       return '<div class="coll" data-desig="' + c.designator + '">' +

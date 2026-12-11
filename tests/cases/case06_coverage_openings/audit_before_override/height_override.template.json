@@ -1,0 +1,76 @@
+{
+  "schema": "shell2eprj.height_override.v1",
+  "note": "请为下列未覆盖器件填写 height_mm（单位 mm，必填），其余封装尺寸已从 .epcb2 自动预填。",
+  "components": [
+    {
+      "designator": "C35",
+      "status": "no_model",
+      "footprint": "C0402",
+      "layer_id": 1,
+      "x_mm": 20.7,
+      "y_mm": 48.385,
+      "footprint_width_mm": 3.16,
+      "footprint_length_mm": 1.748,
+      "clearance_margin_mm": 0.3,
+      "height_mm": null,
+      "required": true,
+      "note": "必填：请填写器件本体高度(mm)，将按封装外形+0.3mm余量生成保守碰撞盒"
+    },
+    {
+      "designator": "C36",
+      "status": "no_model",
+      "footprint": "C0805",
+      "layer_id": 1,
+      "x_mm": 14.731,
+      "y_mm": 45.21,
+      "footprint_width_mm": 4.572,
+      "footprint_length_mm": 3.927,
+      "clearance_margin_mm": 0.3,
+      "height_mm": null,
+      "required": true,
+      "note": "必填：请填写器件本体高度(mm)，将按封装外形+0.3mm余量生成保守碰撞盒"
+    },
+    {
+      "designator": "U19",
+      "status": "mesh_dropped",
+      "footprint": "SW-TH_3P-L8.8-W3.9-P2.50_SS12D00G3",
+      "layer_id": 1,
+      "x_mm": 9.651,
+      "y_mm": 30.478,
+      "footprint_width_mm": 5.207,
+      "footprint_length_mm": 13.525,
+      "clearance_margin_mm": 0.3,
+      "height_mm": null,
+      "required": true,
+      "note": "必填：请填写器件本体高度(mm)，将按封装外形+0.3mm余量生成保守碰撞盒"
+    },
+    {
+      "designator": "USBC3",
+      "status": "mesh_dropped",
+      "footprint": "USB-C_SMD-TYPE-C-31-M-12_1",
+      "layer_id": 1,
+      "x_mm": 12.318,
+      "y_mm": 51.814,
+      "footprint_width_mm": 6.3,
+      "footprint_length_mm": 8.94,
+      "clearance_margin_mm": 0.3,
+      "height_mm": null,
+      "required": true,
+      "note": "必填：请填写器件本体高度(mm)，将按封装外形+0.3mm余量生成保守碰撞盒"
+    },
+    {
+      "designator": "U22",
+      "status": "no_model",
+      "footprint": "WIFIM-SMD_ESPC3-12",
+      "layer_id": 1,
+      "x_mm": 43.433,
+      "y_mm": 56.513,
+      "footprint_width_mm": 17.268,
+      "footprint_length_mm": 25.518,
+      "clearance_margin_mm": 0.3,
+      "height_mm": null,
+      "required": true,
+      "note": "必填：请填写器件本体高度(mm)，将按封装外形+0.3mm余量生成保守碰撞盒"
+    }
+  ]
+}

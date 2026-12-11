@@ -42,6 +42,10 @@ TOOLS = [
                 "eprj3_path": {"type": "string", "description": "Path to the .eprj3 project."},
                 "shell_step_path": {"type": "string", "description": "Optional shell STEP model."},
                 "board_step_path": {"type": "string", "description": "Optional board STEP model."},
+                "height_override_path": {
+                    "type": "string",
+                    "description": "Optional JSON path providing heights for components missing 3D models.",
+                },
                 "run_client_drc": {
                     "type": "boolean",
                     "description": "Run the EDA client DRC as part of the audit.",

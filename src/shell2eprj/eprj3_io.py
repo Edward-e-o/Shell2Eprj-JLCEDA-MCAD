@@ -6,6 +6,8 @@
 from __future__ import annotations
 
 import json
+import math
+import re
 import shutil
 import uuid
 from pathlib import Path
@@ -14,6 +16,7 @@ MIL_TO_MM = 0.0254
 MM_TO_MIL = 1.0 / 0.0254
 
 BOARD_OUTLINE_LAYER = 11
+DOCUMENT_LAYER = 12
 DOCHEAD = "DOCHEAD"
 
 
@@ -277,33 +280,195 @@ class EpcbDocument:
             self._demote_conflicting_footprint_outlines()
         return pts
 
-    # ---------- 器件 ----------
+    # ---------- 封装库与器件 ----------
+    @staticmethod
+    def _infer_footprint_size_mm(fp_name: str) -> tuple[float, float]:
+        """Fallback footprint XY size (mm) from standard package naming if geometry is empty."""
+        name = str(fp_name or "")
+        m_lw = re.search(r"L(\d+(?:\.\d+)?)\s*[-_xX]\s*W(\d+(?:\.\d+)?)", name)
+        if m_lw:
+            return round(float(m_lw.group(1)), 3), round(float(m_lw.group(2)), 3)
+        for code, dims in (
+            ("0201", (0.6, 0.3)),
+            ("0402", (1.0, 0.5)),
+            ("0603", (1.6, 0.8)),
+            ("0805", (2.0, 1.25)),
+            ("1206", (3.2, 1.6)),
+            ("1210", (3.2, 2.5)),
+            ("2512", (6.3, 3.2)),
+            ("SOT-23", (2.9, 1.6)),
+            ("USB-C", (9.0, 7.5)),
+            ("TYPE-C", (9.0, 7.5)),
+        ):
+            if code in name.upper():
+                return dims
+        return (2.0, 2.0)
+
+    def _extract_footprint_catalog(self) -> dict[str, dict]:
+        """Extract local XY bounding boxes and 3D model hints for embedded FOOTPRINT definitions."""
+        catalog: dict[str, dict] = {}
+        cur_uuid: str | None = None
+        cur_is_fp = False
+        cur_pts: list[tuple[float, float]] = []
+        cur_name = ""
+        cur_model3d_attr: str | None = None
+        cur_model3d_fmt: str = "unknown"
+
+        def _flush() -> None:
+            if not cur_uuid or not cur_is_fp:
+                return
+            if cur_pts:
+                xs = [p[0] for p in cur_pts]
+                ys = [p[1] for p in cur_pts]
+                w_mm = round(max(0.4, max(xs) - min(xs)), 3)
+                l_mm = round(max(0.4, max(ys) - min(ys)), 3)
+            else:
+                w_mm, l_mm = self._infer_footprint_size_mm(cur_name)
+            catalog[cur_uuid] = {
+                "uuid": cur_uuid,
+                "name": cur_name,
+                "width_mm": w_mm,
+                "length_mm": l_mm,
+                "model3d_attr": cur_model3d_attr,
+                "model3d_format": cur_model3d_fmt,
+            }
+
+        for i in range(self.pcb_start_idx):
+            item = self.records[i]
+            if item[0] != "rec":
+                continue
+            h, b = item[1], item[2]
+            t = h.get("type")
+            if t == DOCHEAD:
+                _flush()
+                cur_is_fp = isinstance(b, dict) and b.get("docType") == "FOOTPRINT"
+                cur_uuid = str(b.get("uuid") or "") if cur_is_fp else None
+                cur_pts = []
+                cur_name = ""
+                cur_model3d_attr = None
+                cur_model3d_fmt = "unknown"
+                continue
+            if not cur_is_fp or not isinstance(b, dict):
+                continue
+            if t == "META" and b.get("title") and not cur_name:
+                cur_name = str(b.get("title"))
+            elif t == "ATTR":
+                k = str(b.get("key") or "")
+                v = b.get("value")
+                if k in ("Footprint", "Name") and v:
+                    cur_name = str(v)
+                elif "3d" in k.lower() or "model" in k.lower():
+                    sv = str(v or "").strip()
+                    cur_model3d_attr = sv
+                    low = sv.lower()
+                    if not sv or low in ("none", "null", "false"):
+                        cur_model3d_fmt = "none"
+                    elif any(ext in low for ext in (".obj", ".wrl", "mesh")):
+                        cur_model3d_fmt = "mesh"
+                    else:
+                        cur_model3d_fmt = "step"
+            elif t == "PAD":
+                x = float(b.get("x") or 0.0)
+                y = float(b.get("y") or 0.0)
+                shape = b.get("shape")
+                pw = ph = 20.0
+                if isinstance(shape, list) and len(shape) >= 3:
+                    nums = [float(v) for v in shape[1:] if isinstance(v, (int, float))]
+                    if len(nums) >= 2:
+                        pw, ph = nums[0], nums[1]
+                    elif len(nums) == 1:
+                        pw = ph = nums[0]
+                cur_pts.append((mil_to_mm(x - pw * 0.5), mil_to_mm(y - ph * 0.5)))
+                cur_pts.append((mil_to_mm(x + pw * 0.5), mil_to_mm(y + ph * 0.5)))
+            elif t in ("POLY", "FILL") and isinstance(b.get("path"), list):
+                for px, py in self._path_to_points_mm(b["path"]):
+                    cur_pts.append((px, py))
+            elif t == "RECT":
+                rx, ry = float(b.get("x") or 0.0), float(b.get("y") or 0.0)
+                rw, rh = float(b.get("width") or 0.0), float(b.get("height") or 0.0)
+                cur_pts.append((mil_to_mm(rx), mil_to_mm(ry)))
+                cur_pts.append((mil_to_mm(rx + rw), mil_to_mm(ry + rh)))
+        _flush()
+        return catalog
+
     def list_components(self) -> list[dict]:
-        attrs: dict[str, str] = {}
+        attrs_by_parent: dict[str, dict[str, Any]] = {}
         comps: list[tuple[dict, dict]] = []
         for _i, h, b in self._recs(self.pcb_start_idx):
             t = h.get("type")
             if t == "COMPONENT":
                 comps.append((h, b))
-            elif t == "ATTR" and b.get("key") == "Designator":
+            elif t == "ATTR":
                 pid = b.get("parentId")
-                if pid is not None:
-                    attrs[str(pid)] = b.get("value")
+                k = b.get("key")
+                if pid is not None and k is not None:
+                    attrs_by_parent.setdefault(str(pid), {})[str(k)] = b.get("value")
 
+        fp_cat = self._extract_footprint_catalog()
         out = []
         for h, b in comps:
             cid = h.get("id")
+            pa = attrs_by_parent.get(str(cid), {})
+            comp_attrs = b.get("attrs") if isinstance(b.get("attrs"), dict) else {}
+            fp_uuid = str(pa.get("Footprint") or "")
+            fp_info = fp_cat.get(fp_uuid, {})
+            fp_name = str(fp_info.get("name") or pa.get("FootprintName") or "")
+            angle = float(b.get("angle", 0) or 0)
+            w_raw = float(fp_info.get("width_mm") or 2.0)
+            l_raw = float(fp_info.get("length_mm") or 2.0)
+            rad = math.radians(angle % 360.0)
+            c_a, s_a = abs(math.cos(rad)), abs(math.sin(rad))
+            fp_w_rot = round(w_raw * c_a + l_raw * s_a, 3)
+            fp_l_rot = round(w_raw * s_a + l_raw * c_a, 3)
+
+            # Inspect explicit 3D model markers on component or footprint attributes
+            m3d_val = (
+                pa.get("3D Model")
+                or comp_attrs.get("3D Model")
+                or comp_attrs.get("Shell2Eprj Model3D")
+                or fp_info.get("model3d_attr")
+            )
+            m3d_fmt = str(
+                comp_attrs.get("Shell2Eprj Model3D Format")
+                or fp_info.get("model3d_format")
+                or "unknown"
+            ).lower()
+            if m3d_val is not None:
+                sv = str(m3d_val).strip().lower()
+                if not sv or sv in ("none", "null", "false", "removed"):
+                    model3d_present: bool | None = False
+                    m3d_fmt = "none"
+                elif any(ext in sv for ext in (".obj", ".wrl", "mesh")):
+                    model3d_present = True
+                    m3d_fmt = "mesh"
+                else:
+                    model3d_present = True
+                    if m3d_fmt == "unknown":
+                        m3d_fmt = "step"
+            elif m3d_fmt == "none":
+                model3d_present = False
+            elif m3d_fmt in ("mesh", "obj", "wrl"):
+                model3d_present = True
+            else:
+                model3d_present = None
+
             out.append(
                 {
                     "id": cid,
-                    "designator": attrs.get(str(cid)),
+                    "designator": pa.get("Designator"),
                     "layer_id": b.get("layerId"),
                     "x_mil": b.get("x"),
                     "y_mil": b.get("y"),
                     "x_mm": mil_to_mm(b.get("x", 0.0)),
                     "y_mm": mil_to_mm(b.get("y", 0.0)),
-                    "angle": b.get("angle", 0),
+                    "angle": angle,
                     "locked": b.get("locked", False),
+                    "footprint_uuid": fp_uuid,
+                    "footprint_name": fp_name,
+                    "footprint_width_mm": fp_w_rot,
+                    "footprint_length_mm": fp_l_rot,
+                    "model3d_present": model3d_present,
+                    "model3d_format": m3d_fmt,
                 }
             )
         return out
@@ -579,3 +744,131 @@ class EpcbDocument:
             )
 
         return {"shell_id": shell_id, "boss_ids": boss_ids, "slot_ids": slot_ids}
+
+    # ---------- 文档层侧壁开窗标注 (Opus 5.5 P0-2) ----------
+    def clear_opening_annotations(self) -> int:
+        """Remove prior Shell2Eprj opening annotations on Document layer (idempotent re-runs)."""
+        start = self.pcb_start_idx
+        before = len(self.records)
+        self.records = [
+            it
+            for i, it in enumerate(self.records)
+            if not (
+                i > start
+                and it[0] == "rec"
+                and str(it[1].get("id") or "").startswith("s2e_open_")
+            )
+        ]
+        return before - len(self.records)
+
+    def add_document_opening_annotation_mm(
+        self,
+        opening_id: str,
+        edge: str,
+        span_start_mm: float,
+        span_end_mm: float,
+        edge_coord_mm: float,
+        label_text: str,
+        inward_tick_mm: float = 2.0,
+    ) -> dict:
+        """Write an opening projection bracket + centerline + text label on Document layer (12)."""
+        edge = str(edge).lower()
+        c_mid = 0.5 * (float(span_start_mm) + float(span_end_mm))
+        if edge == "left":
+            bracket_pts = [
+                (edge_coord_mm + inward_tick_mm, span_start_mm),
+                (edge_coord_mm, span_start_mm),
+                (edge_coord_mm, span_end_mm),
+                (edge_coord_mm + inward_tick_mm, span_end_mm),
+            ]
+            tick_pts = [(edge_coord_mm - 1.2, c_mid), (edge_coord_mm + inward_tick_mm + 0.8, c_mid)]
+            tx, ty = edge_coord_mm + inward_tick_mm + 1.2, c_mid
+        elif edge == "right":
+            bracket_pts = [
+                (edge_coord_mm - inward_tick_mm, span_start_mm),
+                (edge_coord_mm, span_start_mm),
+                (edge_coord_mm, span_end_mm),
+                (edge_coord_mm - inward_tick_mm, span_end_mm),
+            ]
+            tick_pts = [(edge_coord_mm - inward_tick_mm - 0.8, c_mid), (edge_coord_mm + 1.2, c_mid)]
+            tx, ty = edge_coord_mm - inward_tick_mm - 12.0, c_mid
+        elif edge == "bottom":
+            bracket_pts = [
+                (span_start_mm, edge_coord_mm + inward_tick_mm),
+                (span_start_mm, edge_coord_mm),
+                (span_end_mm, edge_coord_mm),
+                (span_end_mm, edge_coord_mm + inward_tick_mm),
+            ]
+            tick_pts = [(c_mid, edge_coord_mm - 1.2), (c_mid, edge_coord_mm + inward_tick_mm + 0.8)]
+            tx, ty = span_start_mm, edge_coord_mm + inward_tick_mm + 1.2
+        elif edge == "top":
+            bracket_pts = [
+                (span_start_mm, edge_coord_mm - inward_tick_mm),
+                (span_start_mm, edge_coord_mm),
+                (span_end_mm, edge_coord_mm),
+                (span_end_mm, edge_coord_mm - inward_tick_mm),
+            ]
+            tick_pts = [(c_mid, edge_coord_mm - inward_tick_mm - 0.8), (c_mid, edge_coord_mm + 1.2)]
+            tx, ty = span_start_mm, edge_coord_mm - inward_tick_mm - 2.2
+        else:
+            raise ValueError(f"不支持的边：{edge}")
+
+        tag = re.sub(r"[^0-9A-Za-z_]+", "_", str(opening_id))[:12]
+        bracket_id = self._add(
+            "POLY",
+            {
+                "partitionId": "",
+                "groupId": 0,
+                "netName": "",
+                "layerId": DOCUMENT_LAYER,
+                "width": 8.0,
+                "path": self._points_to_path_mil(bracket_pts),
+                "locked": False,
+                "zIndex": -1,
+                "specialColor": None,
+                "polyType": "NORMAL",
+            },
+            ident=f"s2e_open_b_{tag}",
+        )["id"]
+        tick_id = self._add(
+            "POLY",
+            {
+                "partitionId": "",
+                "groupId": 0,
+                "netName": "",
+                "layerId": DOCUMENT_LAYER,
+                "width": 6.0,
+                "path": self._points_to_path_mil(tick_pts),
+                "locked": False,
+                "zIndex": -1,
+                "specialColor": None,
+                "polyType": "NORMAL",
+            },
+            ident=f"s2e_open_c_{tag}",
+        )["id"]
+        text_id = self._add(
+            "STRING",
+            {
+                "partitionId": "",
+                "groupId": 0,
+                "layerId": DOCUMENT_LAYER,
+                "x": mm_to_mil(tx),
+                "y": mm_to_mil(ty),
+                "text": str(label_text),
+                "fontFamily": "Arial",
+                "fontSize": 32,
+                "strokeWidth": 5,
+                "bold": 0,
+                "italic": 0,
+                "origin": "LEFT_TOP",
+                "angle": 0,
+                "reverse": False,
+                "expansion": 0,
+                "mirror": False,
+                "locked": False,
+                "zIndex": -1,
+                "specialColor": None,
+            },
+            ident=f"s2e_open_t_{tag}",
+        )["id"]
+        return {"bracket_id": bracket_id, "centerline_id": tick_id, "text_id": text_id, "layer_id": DOCUMENT_LAYER}

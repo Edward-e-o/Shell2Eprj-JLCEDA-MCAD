@@ -61,6 +61,8 @@ def build_parser() -> argparse.ArgumentParser:
     audit.add_argument("--board-step", type=Path, default=None, help="已有整板 STEP（可选，省一次导出）")
     audit.add_argument("--work-dir", type=Path, default=None, help="中间文件目录")
     audit.add_argument("--no-drc", action="store_true", help="跳过客户端原生 DRC")
+    audit.add_argument("--height-override", type=Path, default=None,
+                       help="缺失 3D 模型器件高度补充表 JSON（可选）")
     _add_common(audit)
 
     imp = subs.add_parser("import-shell", help="把外壳 STEP 的板框与高度约束写回 .epcb2")
@@ -78,6 +80,8 @@ def build_parser() -> argparse.ArgumentParser:
     build.add_argument("--no-hex-vents", action="store_true", help="工业档关闭六角散热孔")
     build.add_argument("--wall-thickness", "--wall-thickness-mm", dest="wall_thickness", type=float, default=2.0, help="壁厚（mm）")
     build.add_argument("--bottom-clearance", type=float, default=3.0, help="板底净空（mm）")
+    build.add_argument("--height-override", type=Path, default=None,
+                       help="缺失 3D 模型器件高度补充表 JSON（可选）")
     _add_common(build)
 
     eco = subs.add_parser("resolve-conflict", help="外壳压缩后器件撞壳的 ECO 消解")
@@ -135,6 +139,7 @@ def main(argv: list[str] | None = None) -> int:
             board_step_path=args.board_step,
             run_client_drc=not args.no_drc,
             exe_path=exe_path,
+            height_override_path=args.height_override,
         )
     elif args.command == "import-shell":
         report = import_shell_to_eprj3(
@@ -154,6 +159,7 @@ def main(argv: list[str] | None = None) -> int:
             wall_thickness_mm=args.wall_thickness,
             bottom_clearance_mm=args.bottom_clearance,
             exe_path=exe_path,
+            height_override_path=args.height_override,
         )
     else:  # resolve-conflict
         report = resolve_eco_conflict(

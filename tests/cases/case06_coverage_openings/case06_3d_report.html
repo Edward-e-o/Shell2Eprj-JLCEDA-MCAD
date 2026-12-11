@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Case 06 · 缺 3D 模型覆盖率审计与侧壁开窗反推</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:#11151d;color:#e5e7eb;font-family:"Microsoft YaHei UI","Segoe UI",system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;overflow:hidden}
+.app{display:flex;flex-direction:column;height:100vh}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 18px;border-bottom:1px solid #262f3f;background:#171c26}
+.brand{display:flex;gap:10px;align-items:center;min-width:0}
+h1{font-size:14.5px;margin:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f3f4f6}
+.sub{font-size:11.5px;color:#9ca3af;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd-right{display:flex;align-items:center;gap:10px;flex:none}
+.badge{font-family:Consolas,ui-monospace,monospace;font-size:12px;color:#d1d5db;background:#11151d;border:1px solid #2e384b;padding:4px 9px;border-radius:4px;white-space:nowrap}
+.badge span{color:#6b7280;margin:0 4px}
+.scene-switch{display:flex;gap:2px;align-items:center;background:#11151d;border:1px solid #2e384b;border-radius:5px;padding:2px}
+.scene-switch button{border:0;background:transparent;color:#9ca3af;font-size:12px;padding:5px 10px;border-radius:4px;cursor:pointer}
+.scene-switch button:hover{color:#f3f4f6}
+.scene-switch button.active{background:#1d4ed8;color:#fff}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 320px;min-height:0}
+.stage{position:relative;min-width:0;background:#11151d}
+.canvas-wrap{position:absolute;inset:0}
+canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+.toolbar{position:absolute;left:14px;top:14px;display:flex;gap:5px;flex-wrap:wrap;max-width:calc(100% - 28px)}
+.toolbar button{border:1px solid #2e384b;background:#171c26;color:#d1d5db;font-size:11.5px;padding:5px 9px;border-radius:4px;cursor:pointer}
+.toolbar button:hover{border-color:#4b5563;color:#fff}
+.toolbar button.active{border-color:#1d4ed8;background:#1d4ed8;color:#fff}
+.toggles{position:absolute;left:14px;bottom:14px;display:flex;gap:6px;flex-wrap:wrap}
+.toggles button{border:1px solid #2e384b;background:#171c26;color:#9ca3af;font-size:11.5px;padding:5px 9px;border-radius:4px;cursor:pointer}
+.toggles button.on{color:#f3f4f6;border-color:#4b5563;background:#232b3a}
+.legend{position:absolute;right:14px;top:14px;background:#171c26;border:1px solid #262f3f;border-radius:5px;padding:8px 10px;font-size:11px;color:#9ca3af;line-height:1.85}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:1px}
+.info{position:absolute;right:14px;bottom:14px;width:300px;max-width:calc(100% - 28px);background:#171c26;border:1px solid #262f3f;border-radius:5px;padding:10px 11px;font-size:11.5px;color:#d1d5db;min-height:52px}
+.info .hint{color:#9ca3af;line-height:1.55}
+.info-h{display:flex;align-items:center;gap:8px;margin-bottom:5px}
+.info-h b{font-family:Consolas,ui-monospace,monospace;font-size:13.5px;color:#f9fafb}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:2px 0;color:#9ca3af}
+.kv b{font-family:Consolas,ui-monospace,monospace;color:#e5e7eb;font-weight:500}
+.kv b.danger{color:#f87171}
+.fix{margin-top:6px;padding:6px 8px;border-radius:4px;background:#292113;border:1px solid #59441d;color:#fcd34d;font-size:11px;line-height:1.5}
+.side{border-left:1px solid #262f3f;background:#171c26;overflow:auto;padding:14px 14px 20px}
+.side h2{font-size:12px;color:#9ca3af;margin:16px 0 8px;font-weight:600;padding-bottom:5px;border-bottom:1px solid #262f3f}
+.side h2:first-child{margin-top:0}
+.cov-alert{background:#2d1619;border:1px solid #7f1d1d;color:#fecaca;border-radius:5px;padding:9px 10px;font-size:12px;line-height:1.55;margin-bottom:12px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card{background:#11151d;border:1px solid #262f3f;border-radius:5px;padding:8px 10px}
+.card .k{font-size:11px;color:#9ca3af;margin-bottom:2px}
+.card .v{font-size:16px;font-weight:600;font-family:Consolas,ui-monospace,monospace;color:#f3f4f6;line-height:1.2}
+.card .v small{font-size:10px;color:#9ca3af;font-weight:400;margin-left:2px}
+.card.ok .v{color:#e5e7eb}.card.bad .v{color:#f87171}.card.warn .v{color:#fbbf24}
+.coll{background:#11151d;border:1px solid #262f3f;border-left:3px solid #dc2626;border-radius:5px;padding:8px 10px;margin-bottom:7px;cursor:pointer}
+.coll:hover,.coll.hot{border-color:#dc2626;background:#211419}
+.coll-h{display:flex;justify-content:space-between;align-items:center;font-size:12px}
+.coll-h b{font-family:Consolas,ui-monospace,monospace;color:#fecaca;font-size:13px}
+.coll-h span{font-size:10.5px;color:#fca5a5;background:#2d1619;border-radius:3px;padding:1px 6px}
+.coll-m{font-family:Consolas,ui-monospace,monospace;font-size:11px;color:#d1d5db;margin-top:4px}
+.coll-r{font-size:11px;color:#9ca3af;margin-top:3px}
+.empty{background:#11151d;border:1px solid #262f3f;color:#9ca3af;border-radius:5px;padding:11px;font-size:12px;text-align:center}
+.ev{padding:6px 0 8px;border-bottom:1px solid #262f3f}
+.ev:last-of-type{border-bottom:none}
+.ev-t{margin-bottom:4px;font-size:11.5px;font-weight:600;color:#d1d5db}
+.ev ul{margin:0;padding-left:16px;color:#9ca3af;font-size:11.5px;line-height:1.6}
+.ev li{margin:2px 0}
+.pill{font-size:11px;font-weight:600;color:#d1d5db}
+.pill.green{color:#d1d5db}
+.pill.amber{color:#fbbf24}
+.tag{font-size:10.5px;padding:1px 6px;border-radius:3px;border:1px solid}
+.tag.red{color:#fca5a5;background:#2d1619;border-color:#7f1d1d}
+.tag.rose{color:#fda4af;background:#2d1619;border-color:#7f1d1d}
+.tag.blue{color:#d1d5db;background:#1f2937;border-color:#374151}
+.foot{font-size:11px;color:#6b7280;line-height:1.55;margin-top:14px;padding-top:10px;border-top:1px solid #262f3f}
+@media (max-width:740px){main{grid-template-columns:1fr;grid-template-rows:1fr 42vh}.side{border-left:0;border-top:1px solid #262f3f}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div style="min-width:0">
+        <h1>Case 06 · 缺 3D 模型覆盖率审计与侧壁开窗反推</h1>
+        <div class="sub">P0-1：在真实智能护膝 V11 副本上人工制造 5 颗漏件（3 颗 no_model：C35, C36, U22；2 颗 mesh_dropped：U19, USBC3）。第 1 轮体检覆盖率 58/63，状态 INCOMPLETE，ok_zero_collision=False，拒绝误报零干涉。第 2 轮填写高度表后 overridden=5、覆盖率=1.0，保守碰撞盒检出 U19 预埋撞壳 192.754 mm³。P0-2：Case 01 检出 1 处左壁 Type-C 窗；Case 05 检出 2 处左壁窗并配对 U19/USBC3（偏移 0.000 mm）；USBC3 平移 +1.000 mm 后偏移变化 1.000 mm 且 aligned=False；两处窗写入副本 Document 层（layerId=12）共 6 条图元，格式校验 ok_authored=True。 · 2026-12-11 10:26</div>
+      </div>
+    </div>
+    <div class="hd-right">
+      <div class="scene-switch" id="sceneSwitch"></div>
+      <div class="badge" id="compareBadge">单场景</div>
+    </div>
+  </header>
+  <main>
+    <section class="stage">
+      <div class="canvas-wrap"><canvas id="scene"></canvas></div>
+      <div class="toolbar">
+        <button data-view="iso" class="active">等轴测</button>
+        <button data-view="top">俯视图</button>
+        <button data-view="front">正视图</button>
+        <button data-view="side">侧视图</button>
+        <button data-view="reset">重置视角</button>
+      </div>
+      <div class="legend">
+        <div><i style="background:#38bdf8"></i>正常器件</div>
+        <div><i style="background:#ef4444"></i>撞基板 / 残片</div>
+        <div><i style="background:#ff3b30"></i>撞壳 / 超高</div>
+        <div><i style="background:#f59e0b"></i>限高区</div>
+        <div><i style="background:#94a3b8"></i>外壳线框</div>
+      </div>
+      <div class="toggles">
+        <button data-toggle="shell" class="on">外壳线框：显示</button>
+        <button data-toggle="regions" class="on">限高区：显示</button>
+      </div>
+      <div class="info" id="info"><div class="hint">拖动旋转 · 滚轮缩放 · 悬停器件或碰撞项查看尺寸</div></div>
+    </section>
+    <aside class="side">
+      <div class="cov-alert"><strong>检查未完成（覆盖率 58/63）：</strong>检测到 5 颗器件缺少 3D 模型或导出漏件（C35, C36, U19, USBC3, U22），当前禁止判定零干涉。请补充高度表后重测。</div>
+      <h2>检查指标</h2>
+      <div class="cards">
+        <div class="card"><div class="k">总器件数</div><div class="v" id="mComp">0</div></div>
+        <div class="card bad"><div class="k">碰撞数</div><div class="v" id="mColl">0</div></div>
+        <div class="card"><div class="k">总干涉体积</div><div class="v" id="mVol">0<small>mm³</small></div></div>
+        <div class="card ok"><div class="k">格式校验</div><div class="v" id="mFmt" style="font-size:13.5px">—</div></div>
+        <div class="card warn"><div class="k">客户端 DRC</div><div class="v" id="mDrc" style="font-size:13px">—</div></div>
+      </div>
+      <h2>碰撞明细</h2>
+      <div id="collisionList"></div>
+      <h2>证据分级</h2>
+      <div class="ev"><div class="ev-t"><span class="pill green">本地静态证据</span></div><ul><li>真实 Case 05 智能护膝 V11 副本上注入 5 颗 3D 模型缺失标记并剔除对应 STEP 实体，覆盖率审计 5/5 分类准确</li><li>未填高度表时硬门禁返回 INCOMPLETE 且禁止判定零干涉；填写后 5/5 保守碰撞盒生效、覆盖率 1.0</li><li>U19 预埋 18.0 mm 超高保守盒被外壳顶盖 3D B-Rep 干涉检出，证明漏件不再成为安全盲区</li><li>Case 01 / Case 05 外壳 STEP 侧壁开窗反推、器件配对与 1 mm 偏差检出</li><li>两处开窗以 Document 层（layerId=12）图元写回 .epcb2 并通过格式校验</li></ul></div><div class="ev"><div class="ev-t"><span class="pill amber">需客户端复核</span></div><ul><li>嘉立创 EDA 专业版打开写入开窗标注的副本，人工核对侧壁接口对位</li><li>真实外壳上机装配验证 USB/开关窗与器件的 1 mm 级对位公差</li></ul></div>
+      <div class="foot">几何尺寸与干涉体积均来自本次工程检查报告，点击器件可查看毫米级包围盒。</div>
+    </aside>
+  </main>
+</div>
+<script>
+window.__SCENE_DATA__ = {"title":"Case 06 · 缺 3D 模型覆盖率审计与侧壁开窗反推","task":"case06_coverage_and_openings","summary":"P0-1：在真实智能护膝 V11 副本上人工制造 5 颗漏件（3 颗 no_model：C35, C36, U22；2 颗 mesh_dropped：U19, USBC3）。第 1 轮体检覆盖率 58/63，状态 INCOMPLETE，ok_zero_collision=False，拒绝误报零干涉。第 2 轮填写高度表后 overridden=5、覆盖率=1.0，保守碰撞盒检出 U19 预埋撞壳 192.754 mm³。P0-2：Case 01 检出 1 处左壁 Type-C 窗；Case 05 检出 2 处左壁窗并配对 U19/USBC3（偏移 0.000 mm）；USBC3 平移 +1.000 mm 后偏移变化 1.000 mm 且 aligned=False；两处窗写入副本 Document 层（layerId=12）共 6 条图元，格式校验 ok_authored=True。","generated_at":"2026-12-11 10:26","coverage_incomplete":true,"scenes":{"single":{"board_outline_mm":[[6.35,14.542000000000002],[54.792,14.542000000000002],[54.792,64.57900000000001],[6.35,64.57900000000001]],"pcb_thickness_mm":1.6,"components":[{"designator":"C43","min_x":21.589,"min_y":23.493,"min_z":1.85,"max_x":22.351,"max_y":24.255,"max_z":2.612,"volume_mm3":0.442,"status":"ok"},{"designator":"C44","min_x":26.161,"min_y":35.431,"min_z":1.6,"max_x":29.672,"max_y":36.51,"max_z":2.612,"volume_mm3":0.512,"status":"ok"},{"designator":"C45","min_x":36.294,"min_y":30.986,"min_z":1.6,"max_x":38.734,"max_y":34.636,"max_z":2.612,"volume_mm3":0.617,"status":"ok"},{"designator":"C46","min_x":39.668,"min_y":43.257,"min_z":1.6,"max_x":43.179,"max_y":44.321,"max_z":2.612,"volume_mm3":0.477,"status":"ok"},{"designator":"C47","min_x":30.479,"min_y":44.632,"min_z":1.6,"max_x":31.547,"max_y":48.131,"max_z":2.612,"volume_mm3":0.512,"status":"ok"},{"designator":"C48","min_x":39.668,"min_y":41.258,"min_z":1.6,"max_x":43.179,"max_y":43.007,"max_z":2.612,"volume_mm3":0.582,"status":"ok"},{"designator":"C49","min_x":39.668,"min_y":36.76,"min_z":1.6,"max_x":43.179,"max_y":41.008,"max_z":2.612,"volume_mm3":0.757,"status":"ok"},{"designator":"C51","min_x":45.719,"min_y":41.019,"min_z":1.85,"max_x":46.481,"max_y":41.781,"max_z":2.612,"volume_mm3":0.442,"status":"ok"},{"designator":"C52","min_x":32.796,"min_y":30.986,"min_z":1.6,"max_x":36.044,"max_y":34.636,"max_z":2.612,"volume_mm3":0.687,"status":"ok"},{"designator":"C53","min_x":30.479,"min_y":30.859,"min_z":1.6,"max_x":32.546,"max_y":34.636,"max_z":2.612,"volume_mm3":0.582,"status":"ok"},{"designator":"C54","min_x":45.719,"min_y":38.479,"min_z":1.85,"max_x":46.481,"max_y":39.241,"max_z":2.612,"volume_mm3":0.442,"status":"ok"},{"designator":"C55","min_x":34.795,"min_y":44.632,"min_z":1.6,"max_x":38.543,"max_y":47.625,"max_z":2.612,"volume_mm3":0.722,"status":"ok"},{"designator":"C57","min_x":32.893,"min_y":59.817,"min_z":1.85,"max_x":33.655,"max_y":60.579,"max_z":2.612,"volume_mm3":0.442,"status":"ok"},{"designator":"C58","min_x":39.668,"min_y":35.761,"min_z":1.6,"max_x":44.577,"max_y":36.703,"max_z":2.612,"volume_mm3":0.512,"status":"ok"},{"designator":"L2","min_x":20.319,"min_y":30.986,"min_z":1.6,"max_x":21.081,"max_y":31.748,"max_z":2.362,"volume_mm3":0.442,"status":"ok"},{"designator":"C37","min_x":24.018,"min_y":47.354,"min_z":1.6,"max_x":26.018,"max_y":48.654,"max_z":2.9,"volume_mm3":3.262,"status":"ok"},{"designator":"C38","min_x":16.57,"min_y":26.938,"min_z":1.6,"max_x":17.87,"max_y":28.938,"max_z":2.9,"volume_mm3":3.262,"status":"ok"},{"designator":"C39","min_x":16.57,"min_y":31.51,"min_z":1.6,"max_x":17.87,"max_y":33.51,"max_z":2.9,"volume_mm3":3.262,"status":"ok"},{"designator":"C40","min_x":24.749,"min_y":28.081,"min_z":1.6,"max_x":26.049,"max_y":30.081,"max_z":2.9,"volume_mm3":3.262,"status":"ok"},{"designator":"C41","min_x":24.78,"min_y":31.86,"min_z":1.6,"max_x":26.78,"max_y":33.16,"max_z":2.9,"volume_mm3":3.262,"status":"ok"},{"designator":"C42","min_x":30.368,"min_y":28.05,"min_z":1.6,"max_x":32.368,"max_y":29.35,"max_z":2.9,"volume_mm3":3.262,"status":"ok"},{"designator":"C50","min_x":37.988,"min_y":28.05,"min_z":1.6,"max_x":39.988,"max_y":29.35,"max_z":2.9,"volume_mm3":3.262,"status":"ok"},{"designator":"C56","min_x":28.083,"min_y":50.658,"min_z":1.6,"max_x":30.083,"max_y":51.958,"max_z":2.9,"volume_mm3":3.262,"status":"ok"},{"designator":"R37","min_x":17.914,"min_y":47.957,"min_z":1.6,"max_x":18.914,"max_y":48.458,"max_z":1.96,"volume_mm3":0.288,"status":"ok"},{"designator":"R38","min_x":23.497,"min_y":43.948,"min_z":1.6,"max_x":23.998,"max_y":44.948,"max_z":1.96,"volume_mm3":0.288,"status":"ok"},{"designator":"R39","min_x":25.28,"min_y":44.96,"min_z":1.6,"max_x":26.28,"max_y":45.461,"max_z":1.96,"volume_mm3":0.288,"status":"ok"},{"designator":"R40","min_x":23.502,"min_y":42.166,"min_z":1.6,"max_x":24.502,"max_y":42.667,"max_z":1.96,"volume_mm3":0.288,"status":"ok"},{"designator":"R41","min_x":19.438,"min_y":41.404,"min_z":1.6,"max_x":20.438,"max_y":41.905,"max_z":1.96,"volume_mm3":0.288,"status":"ok"},{"designator":"R42","min_x":22.74,"min_y":39.88,"min_z":1.6,"max_x":23.74,"max_y":40.381,"max_z":1.96,"volume_mm3":0.288,"status":"ok"},{"designator":"R43","min_x":23.243,"min_y":25.66,"min_z":1.6,"max_x":23.744,"max_y":26.66,"max_z":1.96,"volume_mm3":0.288,"status":"ok"},{"designator":"R44","min_x":25.28,"min_y":25.91,"min_z":1.6,"max_x":26.28,"max_y":26.411,"max_z":1.96,"volume_mm3":0.288,"status":"ok"},{"designator":"R45","min_x":23.248,"min_y":20.068,"min_z":1.6,"max_x":24.248,"max_y":20.569,"max_z":1.96,"volume_mm3":0.288,"status":"ok"},{"designator":"R47","min_x":34.932,"min_y":28.958,"min_z":1.6,"max_x":35.932,"max_y":29.459,"max_z":1.96,"volume_mm3":0.288,"status":"ok"},{"designator":"R48","min_x":26.042,"min_y":36.76,"min_z":1.6,"max_x":29.672,"max_y":38.01,"max_z":2.399,"volume_mm3":0.393,"status":"ok"},{"designator":"R49","min_x":32.647,"min_y":56.9,"min_z":1.6,"max_x":33.647,"max_y":57.401,"max_z":1.96,"volume_mm3":0.288,"status":"ok"},{"designator":"R50","min_x":44.33,"min_y":45.214,"min_z":1.6,"max_x":45.33,"max_y":45.715,"max_z":1.96,"volume_mm3":0.288,"status":"ok"},{"designator":"R51","min_x":48.14,"min_y":45.214,"min_z":1.6,"max_x":49.14,"max_y":45.715,"max_z":1.96,"volume_mm3":0.288,"status":"ok"},{"designator":"R54","min_x":26.042,"min_y":40.259,"min_z":1.6,"max_x":29.672,"max_y":43.507,"max_z":2.399,"volume_mm3":0.532,"status":"ok"},{"designator":"R55","min_x":26.042,"min_y":38.26,"min_z":1.6,"max_x":29.672,"max_y":40.009,"max_z":2.399,"volume_mm3":0.428,"status":"ok"},{"designator":"R56","min_x":16.644,"min_y":54.612,"min_z":1.6,"max_x":17.644,"max_y":55.113,"max_z":1.96,"volume_mm3":0.288,"status":"ok"},{"designator":"R57","min_x":22.74,"min_y":49.786,"min_z":1.6,"max_x":23.74,"max_y":50.287,"max_z":1.96,"volume_mm3":0.288,"status":"ok"},{"designator":"R60","min_x":49.792,"min_y":36.072,"min_z":1.6,"max_x":50.792,"max_y":36.573,"max_z":1.96,"volume_mm3":0.288,"status":"ok"},{"designator":"R61","min_x":46.998,"min_y":36.072,"min_z":1.6,"max_x":47.998,"max_y":36.573,"max_z":1.96,"volume_mm3":0.288,"status":"ok"},{"designator":"R62","min_x":40.902,"min_y":22.61,"min_z":1.6,"max_x":41.902,"max_y":23.111,"max_z":1.96,"volume_mm3":0.288,"status":"ok"},{"designator":"R52","min_x":27.694,"min_y":59.948,"min_z":1.6,"max_x":28.694,"max_y":60.449,"max_z":1.96,"volume_mm3":0.288,"status":"ok"},{"designator":"R53","min_x":28.964,"min_y":58.17,"min_z":1.6,"max_x":29.964,"max_y":58.671,"max_z":1.96,"volume_mm3":0.288,"status":"ok"},{"designator":"R46","min_x":22.232,"min_y":37.975,"min_z":1.6,"max_x":23.232,"max_y":38.476,"max_z":1.96,"volume_mm3":0.288,"status":"ok"},{"designator":"R58","min_x":33.296,"min_y":44.632,"min_z":1.6,"max_x":34.545,"max_y":48.25,"max_z":2.399,"volume_mm3":0.393,"status":"ok"},{"designator":"R59","min_x":31.796,"min_y":44.632,"min_z":1.6,"max_x":33.046,"max_y":48.25,"max_z":2.399,"volume_mm3":0.393,"status":"ok"},{"designator":"CN3","min_x":10.35,"min_y":18.542,"min_z":0.4,"max_x":18.35,"max_y":24.942,"max_z":6.41,"volume_mm3":110.519,"status":"ok"},{"designator":"U17","min_x":18.428,"min_y":43.7,"min_z":1.6,"max_x":21.448,"max_y":46.72,"max_z":2.36,"volume_mm3":6.8,"status":"ok"},{"designator":"D2","min_x":17.526,"min_y":50.374,"min_z":1.6,"max_x":20.318,"max_y":53.254,"max_z":3.237,"volume_mm3":6.963,"status":"ok"},{"designator":"Q1","min_x":44.213,"min_y":21.41,"min_z":1.6,"max_x":46.719,"max_y":24.31,"max_z":2.649,"volume_mm3":3.601,"status":"ok"},{"designator":"Q2","min_x":35.326,"min_y":21.413,"min_z":1.6,"max_x":37.826,"max_y":24.307,"max_z":2.647,"volume_mm3":3.577,"status":"ok"},{"designator":"SW5","min_x":42.938,"min_y":31.822,"min_z":1.6,"max_x":47.738,"max_y":34.722,"max_z":3.55,"volume_mm3":16.227,"status":"ok"},{"designator":"SW6","min_x":42.938,"min_y":26.742,"min_z":1.6,"max_x":47.738,"max_y":29.642,"max_z":3.55,"volume_mm3":16.227,"status":"ok"},{"designator":"U18","min_x":19.2,"min_y":25.856,"min_z":1.62,"max_x":22.2,"max_y":28.356,"max_z":2.5,"volume_mm3":6.597,"status":"ok"},{"designator":"U20","min_x":29.672,"min_y":34.636,"min_z":1.649,"max_x":39.668,"max_y":44.632,"max_z":3.05,"volume_mm3":136.337,"status":"ok"}],"height_regions":[],"collisions":[],"shell_bbox_mm":null,"metrics":{"component_count":58,"collision_count":0,"substrate_count":0,"shell_count":0,"total_volume_mm3":0.0,"format_ok":true,"format_text":"通过","drc_ok":false,"drc_text":"未执行"}}},"compare":null,"evidence":{"local_static":["真实 Case 05 智能护膝 V11 副本上注入 5 颗 3D 模型缺失标记并剔除对应 STEP 实体，覆盖率审计 5/5 分类准确","未填高度表时硬门禁返回 INCOMPLETE 且禁止判定零干涉；填写后 5/5 保守碰撞盒生效、覆盖率 1.0","U19 预埋 18.0 mm 超高保守盒被外壳顶盖 3D B-Rep 干涉检出，证明漏件不再成为安全盲区","Case 01 / Case 05 外壳 STEP 侧壁开窗反推、器件配对与 1 mm 偏差检出","两处开窗以 Document 层（layerId=12）图元写回 .epcb2 并通过格式校验"],"client_required":["嘉立创 EDA 专业版打开写入开窗标注的副本，人工核对侧壁接口对位","真实外壳上机装配验证 USB/开关窗与器件的 1 mm 级对位公差"]}};
+(function(){
+'use strict';
+var DATA = window.__SCENE_DATA__;
+var canvas = document.getElementById('scene');
+var wrap = canvas.parentElement;
+var ctx = canvas.getContext('2d');
+var W = 0, H = 0, scale = 1, cam = 1, bnd = null;
+var state = { key: DATA.scenes.before ? 'before' : (DATA.scenes.after ? 'after' : 'single'), yaw: -0.85, pitch: 0.95, zoom: 1, showShell: true, showRegions: true, hover: null, selected: null, t: 0 };
+var VIEWS = { iso: [-0.85, 0.95], top: [0, 0.001], front: [0, 1.54], side: [1.5708, 1.54] };
+
+function scene(){ return DATA.scenes[state.key]; }
+function setText(id, value){ var el = document.getElementById(id); if (el) el.textContent = value; }
+
+function bounds(s){
+  var mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+  function add(p){ for (var i = 0; i < 3; i++){ if (p[i] < mn[i]) mn[i] = p[i]; if (p[i] > mx[i]) mx[i] = p[i]; } }
+  var th = s.pcb_thickness_mm || 1.6;
+  (s.board_outline_mm || []).forEach(function(p){ add([p[0], p[1], 0]); add([p[0], p[1], th]); });
+  (s.components || []).forEach(function(c){ add([c.min_x, c.min_y, c.min_z]); add([c.max_x, c.max_y, c.max_z]); });
+  (s.height_regions || []).forEach(function(r){ add([r.x_mm, r.y_mm, 0]); add([r.x_mm + r.w_mm, r.y_mm + r.h_mm, r.ceiling_z_mm]); });
+  if (s.shell_bbox_mm){ add(s.shell_bbox_mm.min); add(s.shell_bbox_mm.max); }
+  if (!isFinite(mn[0])){ mn = [0, 0, 0]; mx = [50, 50, 20]; }
+  return { mn: mn, mx: mx, c: [(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2], r: Math.max(1, Math.hypot(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]) / 2) };
+}
+
+function fit(){
+  var dpr = window.devicePixelRatio || 1;
+  W = Math.max(320, wrap.clientWidth); H = Math.max(240, wrap.clientHeight);
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  bnd = bounds(scene());
+  scale = Math.min(W, H) / (bnd.r * 2.7);
+  cam = bnd.r * 4.0;
+}
+
+function rot(p){
+  var x = p[0] - bnd.c[0], y = p[1] - bnd.c[1], z = p[2] - bnd.c[2];
+  var cy = Math.cos(state.yaw), sy = Math.sin(state.yaw);
+  var x1 = x * cy - y * sy, y1 = x * sy + y * cy;
+  var cp = Math.cos(state.pitch), sp = Math.sin(state.pitch);
+  return { x: x1, y: y1 * cp - z * sp, z: y1 * sp + z * cp };
+}
+
+function proj(p){
+  var q = rot(p), k = scale * state.zoom;
+  var persp = cam / Math.max(cam * 0.35, cam - q.z);
+  return { x: W / 2 + q.x * k * persp, y: H / 2 - q.y * k * persp, z: q.z };
+}
+
+function addFace(list, pts, opt){
+  var depth = 0;
+  for (var i = 0; i < pts.length; i++) depth += rot(pts[i]).z;
+  depth /= pts.length;
+  list.push({ sp: pts.map(proj), depth: depth, fill: opt.fill, stroke: opt.stroke, lw: opt.lw || 1, dash: opt.dash });
+}
+
+function boxFaces(mn, mx){
+  var x0 = mn[0], y0 = mn[1], z0 = mn[2], x1 = mx[0], y1 = mx[1], z1 = mx[2];
+  var v = [[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]];
+  var idx = [[0,1,2,3],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]];
+  return idx.map(function(f){ return f.map(function(i){ return v[i]; }); });
+}
+
+function statusText(s){
+  if (s === 'collision_substrate') return '撞基板';
+  if (s === 'collision_shell') return '撞壳/超高';
+  return '正常';
+}
+
+function draw(){
+  state.t += 0.016;
+  if (!bnd) fit();
+  ctx.clearRect(0, 0, W, H);
+  var bg = ctx.createRadialGradient(W * 0.5, H * 0.42, 10, W * 0.5, H * 0.42, Math.max(W, H) * 0.72);
+  bg.addColorStop(0, '#12203a'); bg.addColorStop(1, '#0b1220');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+  var s = scene(), F = [], th = s.pcb_thickness_mm || 1.6;
+  var outline = s.board_outline_mm || [];
+  if (outline.length >= 3){
+    addFace(F, outline.map(function(p){ return [p[0], p[1], th]; }), { fill: 'rgba(21,128,61,0.50)', stroke: '#22c55e', lw: 1.6 });
+    addFace(F, outline.map(function(p){ return [p[0], p[1], 0]; }), { fill: 'rgba(20,83,45,0.72)', stroke: '#16a34a', lw: 1.2 });
+    for (var i = 0; i < outline.length; i++){
+      var a = outline[i], b = outline[(i + 1) % outline.length];
+      addFace(F, [[a[0],a[1],0],[b[0],b[1],0],[b[0],b[1],th],[a[0],a[1],th]], { fill: 'rgba(22,101,52,0.78)', stroke: '#15803d', lw: 1 });
+    }
+  }
+
+  if (state.showRegions){
+    (s.height_regions || []).forEach(function(r){
+      var mn = [r.x_mm, r.y_mm, 0], mx = [r.x_mm + r.w_mm, r.y_mm + r.h_mm, r.ceiling_z_mm];
+      boxFaces(mn, mx).forEach(function(pts, k){
+        addFace(F, pts, { fill: k === 1 ? 'rgba(245,158,11,0.15)' : 'rgba(245,158,11,0.05)', stroke: '#f59e0b', lw: 1, dash: [4,4] });
+      });
+    });
+  }
+
+  var pulse = 0.5 + 0.5 * Math.sin(state.t * 4.2);
+  (s.components || []).forEach(function(c){
+    var fill, stroke, lw, st = c.status;
+    if (st === 'collision_substrate'){ fill = 'rgba(239,68,68,' + (0.30 + 0.30 * pulse).toFixed(3) + ')'; stroke = '#ef4444'; lw = 3; }
+    else if (st === 'collision_shell'){ fill = 'rgba(255,59,48,' + (0.28 + 0.32 * pulse).toFixed(3) + ')'; stroke = '#ff3b30'; lw = 3; }
+    else {
+      var hi = c.designator === state.hover || c.designator === state.selected;
+      fill = hi ? 'rgba(16,185,129,0.78)' : 'rgba(56,189,248,0.50)';
+      stroke = hi ? '#a7f3d0' : '#38bdf8'; lw = hi ? 2.4 : 1.2;
+    }
+    var sel = c.designator === state.selected;
+    boxFaces([c.min_x, c.min_y, c.min_z], [c.max_x, c.max_y, c.max_z]).forEach(function(pts){
+      addFace(F, pts, { fill: fill, stroke: sel ? '#f8fafc' : stroke, lw: sel ? 3.2 : lw });
+    });
+  });
+
+  F.sort(function(a, b){ return a.depth - b.depth; });
+  F.forEach(function(f){
+    ctx.beginPath();
+    f.sp.forEach(function(p, i){ if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); });
+    ctx.closePath();
+    if (f.fill){ ctx.fillStyle = f.fill; ctx.fill(); }
+    if (f.stroke){
+      ctx.strokeStyle = f.stroke; ctx.lineWidth = f.lw;
+      ctx.setLineDash(f.dash || []); ctx.stroke(); ctx.setLineDash([]);
+    }
+  });
+
+  if (state.showShell && s.shell_bbox_mm){
+    var b = s.shell_bbox_mm, x0 = b.min[0], y0 = b.min[1], z0 = b.min[2], x1 = b.max[0], y1 = b.max[1], z1 = b.max[2];
+    var edges = [
+      [[x0,y0,z0],[x1,y0,z0]], [[x1,y0,z0],[x1,y1,z0]], [[x1,y1,z0],[x0,y1,z0]], [[x0,y1,z0],[x0,y0,z0]],
+      [[x0,y0,z1],[x1,y0,z1]], [[x1,y0,z1],[x1,y1,z1]], [[x1,y1,z1],[x0,y1,z1]], [[x0,y1,z1],[x0,y0,z1]],
+      [[x0,y0,z0],[x0,y0,z1]], [[x1,y0,z0],[x1,y0,z1]], [[x1,y1,z0],[x1,y1,z1]], [[x0,y1,z0],[x0,y1,z1]]
+    ];
+    ctx.save();
+    ctx.strokeStyle = 'rgba(148,163,184,0.55)'; ctx.lineWidth = 1; ctx.setLineDash([5,4]);
+    edges.forEach(function(e){
+      var p1 = proj(e[0]), p2 = proj(e[1]);
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  (s.components || []).forEach(function(c){
+    var p = proj([(c.min_x + c.max_x) / 2, (c.min_y + c.max_y) / 2, c.max_z + 0.6]);
+    var sel = c.designator === state.selected || c.designator === state.hover;
+    ctx.font = (sel ? '700 ' : '600 ') + (sel ? 13 : 11) + 'px ui-monospace, Menlo, Consolas, monospace';
+    ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(2,6,23,0.90)';
+    ctx.strokeText(c.designator, p.x, p.y);
+    ctx.fillStyle = c.status === 'ok' ? (sel ? '#f0fdfa' : '#bae6fd') : '#fecaca';
+    ctx.fillText(c.designator, p.x, p.y);
+  });
+
+  if (s.height_regions && s.height_regions.length && state.showRegions){
+    s.height_regions.forEach(function(r){
+      var p = proj([r.x_mm + r.w_mm / 2, r.y_mm + r.h_mm / 2, r.ceiling_z_mm + 0.4]);
+      ctx.font = '600 10px ui-monospace, Menlo, monospace';
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(2,6,23,0.9)';
+      ctx.strokeText(r.name, p.x, p.y);
+      ctx.fillStyle = '#fcd34d'; ctx.fillText(r.name, p.x, p.y);
+    });
+  }
+}
+
+function pick(mx, my){
+  var best = null, bestD = -Infinity;
+  (scene().components || []).forEach(function(c){
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, d = 0, n = 0;
+    [c.min_x, c.max_x].forEach(function(x){
+      [c.min_y, c.max_y].forEach(function(y){
+        [c.min_z, c.max_z].forEach(function(z){
+          var p = proj([x, y, z]);
+          x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x);
+          y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
+          d += p.z; n++;
+        });
+      });
+    });
+    if (mx >= x0 && mx <= x1 && my >= y0 && my <= y1){
+      d /= n;
+      if (d > bestD){ bestD = d; best = c; }
+    }
+  });
+  return best;
+}
+
+function showInfo(designator){
+  var el = document.getElementById('info');
+  var c = designator ? (scene().components || []).filter(function(x){ return x.designator === designator; })[0] : null;
+  if (!c){ el.innerHTML = '<div class="hint">拖动旋转 · 滚轮缩放 · 悬停器件或碰撞卡片查看毫米级包围盒</div>'; return; }
+  var col = (scene().collisions || []).filter(function(x){ return x.designator === designator; })[0];
+  var cls = c.status === 'collision_substrate' ? 'red' : (c.status === 'collision_shell' ? 'rose' : 'blue');
+  el.innerHTML =
+    '<div class="info-h"><b>' + c.designator + '</b><span class="tag ' + cls + '">' + statusText(c.status) + '</span></div>' +
+    '<div class="kv"><span>X 范围</span><b>' + c.min_x.toFixed(3) + ' → ' + c.max_x.toFixed(3) + ' mm</b></div>' +
+    '<div class="kv"><span>Y 范围</span><b>' + c.min_y.toFixed(3) + ' → ' + c.max_y.toFixed(3) + ' mm</b></div>' +
+    '<div class="kv"><span>Z 范围</span><b>' + c.min_z.toFixed(3) + ' → ' + c.max_z.toFixed(3) + ' mm</b></div>' +
+    '<div class="kv"><span>尺寸</span><b>' + (c.max_x - c.min_x).toFixed(2) + ' × ' + (c.max_y - c.min_y).toFixed(2) + ' × ' + (c.max_z - c.min_z).toFixed(2) + ' mm</b></div>' +
+    (col ? '<div class="kv"><span>干涉体积</span><b class="danger">' + col.volume_mm3.toFixed(3) + ' mm³</b></div>' : '') +
+    (col ? '<div class="kv"><span>Z 侵入</span><b class="danger">' + col.z_intrusion_mm.toFixed(2) + ' mm</b></div>' : '') +
+    (col ? '<div class="fix">建议处理：' + col.recommended_text + '</div>' : '');
+}
+
+function renderMetrics(){
+  var m = scene().metrics;
+  setText('mComp', m.component_count);
+  setText('mColl', m.collision_count);
+  var volEl = document.getElementById('mVol');
+  if (volEl) volEl.innerHTML = m.total_volume_mm3.toFixed(3) + '<small>mm³</small>';
+  setText('mFmt', m.format_text);
+  setText('mDrc', m.drc_text);
+  var collCard = document.getElementById('mColl').parentElement;
+  collCard.className = 'card ' + (m.collision_count ? 'bad' : 'ok');
+}
+
+function renderSide(){
+  var s = scene(), el = document.getElementById('collisionList');
+  if (!s.collisions.length){
+    el.innerHTML = DATA.coverage_incomplete
+      ? '<div class="cov-alert" style="margin-bottom:0;">未完成：存在未覆盖器件，暂不判定零干涉</div>'
+      : '<div class="empty">当前场景未检测到碰撞（0.000 mm³）</div>';
+  } else {
+    el.innerHTML = s.collisions.map(function(c){
+      return '<div class="coll" data-desig="' + c.designator + '">' +
+        '<div class="coll-h"><b>' + c.designator + '</b><span>' + c.label + '</span></div>' +
+        '<div class="coll-m">' + c.volume_mm3.toFixed(3) + ' mm³ · Z 侵入 ' + c.z_intrusion_mm.toFixed(2) + ' mm</div>' +
+        '<div class="coll-r">' + c.recommended_text + '</div></div>';
+    }).join('');
+  }
+  el.querySelectorAll('.coll').forEach(function(node){
+    var d = node.getAttribute('data-desig');
+    node.addEventListener('mouseenter', function(){ state.hover = d; showInfo(d); });
+    node.addEventListener('mouseleave', function(){ state.hover = null; showInfo(state.selected); });
+    node.addEventListener('click', function(){ state.selected = state.selected === d ? null : d; showInfo(state.selected || d); });
+  });
+}
+
+function updateBadge(){
+  var el = document.getElementById('compareBadge'), c = DATA.compare;
+  if (!c){ el.textContent = '单场景 · 无对比'; return; }
+  el.innerHTML = c.before_volume.toFixed(3) + ' mm³ → ' + c.after_volume.toFixed(3) + ' mm³ <span>·</span> ' +
+    c.before_collisions + ' 处 → ' + c.after_collisions + ' 处';
+}
+
+function renderSwitch(){
+  var sw = document.getElementById('sceneSwitch');
+  if (!DATA.scenes.before){ sw.style.display = 'none'; return; }
+  sw.innerHTML = '<button data-scene="before" class="' + (state.key === 'before' ? 'active' : '') + '">修复前 · 冲突标红</button>' +
+                 '<button data-scene="after" class="' + (state.key === 'after' ? 'active' : '') + '">修复后 · 清零通过</button>';
+  sw.querySelectorAll('button').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      state.key = btn.getAttribute('data-scene');
+      state.selected = null; state.hover = null;
+      fit(); renderSwitch(); renderSide(); renderMetrics(); showInfo(null);
+    });
+  });
+}
+
+document.querySelectorAll('[data-view]').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    var v = btn.getAttribute('data-view');
+    document.querySelectorAll('[data-view]').forEach(function(b){ b.classList.remove('active'); });
+    btn.classList.add('active');
+    if (v === 'reset'){ state.yaw = -0.85; state.pitch = 0.95; state.zoom = 1; }
+    else { state.yaw = VIEWS[v][0]; state.pitch = VIEWS[v][1]; }
+  });
+});
+
+document.querySelectorAll('[data-toggle]').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    var which = btn.getAttribute('data-toggle');
+    if (which === 'shell'){ state.showShell = !state.showShell; btn.textContent = '外壳线框：' + (state.showShell ? '显示' : '隐藏'); }
+    else { state.showRegions = !state.showRegions; btn.textContent = '限高区：' + (state.showRegions ? '显示' : '隐藏'); }
+    btn.classList.toggle('on');
+  });
+});
+
+var drag = null;
+canvas.addEventListener('pointerdown', function(e){
+  drag = { x: e.clientX, y: e.clientY, moved: false };
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', function(e){
+  if (drag){
+    var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true;
+    state.yaw += dx * 0.008;
+    state.pitch = Math.max(0.0001, Math.min(1.54, state.pitch + dy * 0.008));
+    drag.x = e.clientX; drag.y = e.clientY;
+  } else {
+    var r = canvas.getBoundingClientRect();
+    var c = pick(e.clientX - r.left, e.clientY - r.top);
+    var d = c ? c.designator : null;
+    if (d !== state.hover){ state.hover = d; showInfo(d || state.selected); }
+  }
+});
+canvas.addEventListener('pointerup', function(e){
+  if (drag && !drag.moved){
+    var r = canvas.getBoundingClientRect();
+    var c = pick(e.clientX - r.left, e.clientY - r.top);
+    state.selected = c ? c.designator : null;
+    showInfo(state.selected);
+  }
+  drag = null;
+});
+canvas.addEventListener('wheel', function(e){
+  e.preventDefault();
+  state.zoom = Math.max(0.35, Math.min(3.5, state.zoom * (e.deltaY < 0 ? 1.1 : 0.9)));
+}, { passive: false });
+
+window.addEventListener('resize', function(){ fit(); });
+
+fit(); renderSwitch(); renderSide(); renderMetrics(); updateBadge();
+(function loop(){ state.t += 0.016; draw(); requestAnimationFrame(loop); })();
+})();
+</script>
+</body>
+</html>

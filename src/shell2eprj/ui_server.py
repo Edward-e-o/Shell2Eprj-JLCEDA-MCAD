@@ -129,6 +129,13 @@ def _collect_gallery() -> list[dict]:
             "29.6 MB STEP · ESP32-C3 天线护舱 + 双档外壳 + 原生限高 DRC",
         ),
         (
+            "case06_coverage_openings",
+            "case06_report.json",
+            "case06_3d_report.html",
+            "Case 06 · 缺 3D 模型覆盖率审计与侧壁开窗反推",
+            "5/5 漏件分类 + 保守碰撞盒 + USB/开关窗 1mm 偏差校验",
+        ),
+        (
             "case04_multistep_industrial",
             "case04_report.json",
             "case04_3d_report.html",
@@ -222,41 +229,41 @@ def _build_presets() -> list[dict]:
     presets = [
         {
             "id": "preset_knee_v11",
-            "label": "🌟 我的智能护膝 V11 主板（63 器件真实板）",
+            "label": "智能护膝 V11 主板（63 器件）",
             "task": "audit-3d",
             "eprj3_path": str(knee_eprj3 if knee_eprj3.exists() else knee_epro2),
             "shell_step_path": str(CASES_DIR / "case05_smart_knee_brace" / "out_knee_brace_3dprint_shell" / "enclosure_assembly.step"),
             "out_dir": str(CASES_DIR / "_studio_runs" / "knee_v11_check"),
-            "note": "直接体检你的真实 63 器件智能护膝主板（支持自动识别 .epro2 或 .eprj3）",
+            "note": "检查 63 器件智能护膝主板（支持自动转换 .epro2 或直接读取 .eprj3）",
         },
         {
             "id": "preset_sunken_typec",
-            "label": "🛡 示范 1：沉板 Type-C 忘挖槽防废板 + 双档造壳",
+            "label": "示例 1：沉板 Type-C 挖槽与造壳",
             "task": "build-enclosure",
             "eprj3_path": str(fixtures / "sunken_typec_board" / "sunken_typec_board.eprj3"),
             "shell_step_path": "",
             "out_dir": str(CASES_DIR / "_studio_runs" / "sunken_typec_out"),
-            "note": "自动抓出 C5354966 沉板残片、自动切板框槽，并同时输出原生壳 + 3D打印卡扣壳",
+            "note": "检出 C5354966 沉板残片并切槽，输出嘉立创原生外壳与 3D 打印外壳",
         },
         {
             "id": "preset_import_shell",
-            "label": "📐 示范 2：8 顶点双阶梯工业壳 → 反推板框与限高 DRC",
+            "label": "示例 2：双阶梯外壳反推板框与限高",
             "task": "import-shell",
             "eprj3_path": str(fixtures / "industrial_controller_board" / "industrial_controller_board.eprj3"),
             "shell_step_path": str(CASES_DIR / "case04_multistep_industrial" / "input_industrial_shell.step"),
             "out_dir": str(CASES_DIR / "_studio_runs" / "import_shell_out"),
-            "note": "把外部 SolidWorks/STEP 异形双阶梯外壳自动编译为锁定板框 + 4×M3 孔 + 2 组限高 DRC",
+            "note": "将 8 顶点双阶梯壳体 STEP 写入锁定板框、4 个 M3 孔与双区限高 DRC",
         },
         {
             "id": "preset_eco_conflict",
-            "label": "🔧 示范 3：外壳压薄撞按键 → 一键改壳开窗/挪件急救",
+            "label": "示例 3：外壳压薄冲突修正",
             "task": "resolve-conflict",
             "eprj3_path": str(fixtures / "sensor_board_base" / "sensor_board_base.eprj3"),
             "shell_step_path": "",
             "out_dir": str(CASES_DIR / "_studio_runs" / "eco_conflict_out"),
             "target_max_top_mm": 6.0,
             "strategy": "modify-shell",
-            "note": "结构把外壳压低到 6 mm 撞坏高按键时，自动算干涉并生成顶盖开窗或局部挪件方案",
+            "note": "外壳压低至 6 mm 撞到高按键时，生成顶盖开窗或局部挪件修正方案",
         },
     ]
     return presets
@@ -423,6 +430,8 @@ class JobManager:
                 cli_args += ["--eprj3", str(proj_path), "--out-report", str(report_json), "--exe", str(self.exe_path)]
                 if payload.get("shell_step_path"):
                     cli_args += ["--shell-step", str(payload["shell_step_path"])]
+                if payload.get("height_override_path"):
+                    cli_args += ["--height-override", str(payload["height_override_path"])]
             elif task == "import-shell":
                 sh = str(payload.get("shell_step_path") or "").strip()
                 if not sh or not Path(sh).exists():
@@ -444,6 +453,8 @@ class JobManager:
                 ]
                 if not payload.get("auto_notch_sunken", True):
                     cli_args.append("--no-auto-notch")
+                if payload.get("height_override_path"):
+                    cli_args += ["--height-override", str(payload["height_override_path"])]
             elif task == "resolve-conflict":
                 cli_args += [
                     "--eprj3", str(proj_path),
@@ -512,6 +523,8 @@ class JobManager:
                     finished_at=time.strftime("%H:%M:%S"),
                     result={
                         "summary": (parsed_result or {}).get("summary") or "执行完成",
+                        "coverage": (parsed_result or {}).get("coverage"),
+                        "audit_status": (parsed_result or {}).get("audit_status"),
                         "report_json": str(report_json) if report_json.exists() else None,
                         "report_html": str(html_path) if html_path.exists() else None,
                         "out_dir": str(out_dir),
@@ -520,7 +533,7 @@ class JobManager:
                     report_html_url=html_url,
                 )
             else:
-                self._append_log(job_id, f"[{time.strftime('%H:%M:%S')}] ❌ 执行返回非零状态码 rc={rc}")
+                self._append_log(job_id, f"[{time.strftime('%H:%M:%S')}] [ERROR] 执行返回非零状态码 rc={rc}")
                 self._update(
                     job_id,
                     status="error",
@@ -529,7 +542,7 @@ class JobManager:
                     report_html_url=html_url,
                 )
         except Exception as exc:
-            self._append_log(job_id, f"❌ 异常：{exc}")
+            self._append_log(job_id, f"[ERROR] 异常：{exc}")
             self._update(
                 job_id,
                 status="error",
@@ -579,6 +592,9 @@ def make_handler(job_mgr: JobManager, exe_path: Path):
             p = parsed.path
             if p in ("/", "/index.html"):
                 self._file(UI_HTML_PATH, "text/html")
+                return
+            if p in ("/acceptance-summary", "/ACCEPTANCE_SUMMARY.html"):
+                self._file(REPO_ROOT / "ACCEPTANCE_SUMMARY.html", "text/html")
                 return
             if p == "/api/health":
                 self._json({

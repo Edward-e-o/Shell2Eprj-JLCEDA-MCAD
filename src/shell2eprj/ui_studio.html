@@ -3,260 +3,323 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Shell2Eprj 插件工作台 · 嘉立创 EDA 机电闭环引擎</title>
+<title>Shell2Eprj · 嘉立创板壳检查与外壳工具</title>
 <style>
   :root {
-    --bg: #f4f6f9;
+    --bg: #f6f7f9;
     --surface: #ffffff;
-    --surface-2: #f8fafc;
-    --border: #dfe5ef;
-    --text: #142033;
-    --muted: #5a6b82;
-    --primary: #1b6ef3;
-    --primary-dark: #1354bd;
-    --success: #0d8a55;
-    --success-bg: #e7f7ef;
+    --surface-subtle: #f9fafb;
+    --line: #e2e6ec;
+    --line-strong: #cbd2dc;
+    --ink: #111827;
+    --ink-2: #4b5563;
+    --ink-3: #6b7280;
+    --accent: #1d4ed8;
+    --accent-hover: #1e40af;
+    --accent-tint: #eff6ff;
+    --danger: #b91c1c;
+    --danger-bg: #fef2f2;
+    --danger-line: #fecaca;
     --warn: #b45309;
-    --warn-bg: #fef3c7;
-    --danger: #c81e1e;
-    --danger-bg: #fde8e8;
-    --radius: 12px;
-    --shadow: 0 2px 10px rgba(20, 32, 51, 0.06);
+    --warn-bg: #fffbeb;
+    --warn-line: #fde68a;
+    --radius: 6px;
   }
   * { box-sizing: border-box; }
   body {
     margin: 0;
-    font-family: "Microsoft YaHei UI", "PingFang SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: "Microsoft YaHei UI", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
     background: var(--bg);
-    color: var(--text);
+    color: var(--ink);
+    font-size: 14px;
     line-height: 1.55;
+    font-variant-numeric: tabular-nums;
   }
-  header {
-    background: #10203a;
-    color: #fff;
-    padding: 14px 24px;
+  code, pre {
+    font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+  }
+  code {
+    font-size: 12.5px;
+    background: #f1f3f6;
+    padding: 1px 5px;
+    border-radius: 3px;
+    color: #1f2937;
+  }
+
+  /* Top chrome: flat, calm, JLCEDA-aligned neutral header */
+  header.topbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    padding: 12px 24px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 16px;
     flex-wrap: wrap;
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.16);
   }
-  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand { display: flex; align-items: center; gap: 10px; }
   .brand-mark {
-    width: 38px; height: 38px; border-radius: 10px;
-    background: linear-gradient(135deg, #2b86ff, #0fa968);
-    display: grid; place-items: center; font-weight: 800; font-size: 16px; color: #fff;
+    width: 30px; height: 30px; border-radius: 4px;
+    background: var(--accent);
+    display: grid; place-items: center;
+    font-weight: 700; font-size: 12px; letter-spacing: 0.3px; color: #fff;
   }
-  .brand h1 { margin: 0; font-size: 18px; letter-spacing: 0.2px; }
-  .brand p { margin: 2px 0 0; font-size: 12px; color: #a9bedd; }
-  .status-pills { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .pill {
-    font-size: 12px; padding: 5px 11px; border-radius: 999px;
-    background: rgba(255,255,255,0.1); color: #e2ecfb; border: 1px solid rgba(255,255,255,0.16);
+  .brand h1 { margin: 0; font-size: 16px; font-weight: 600; color: var(--ink); }
+  .brand .subtitle { margin: 1px 0 0; font-size: 12px; color: var(--ink-3); }
+
+  .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  /* Exception-only status badges (hidden when healthy) */
+  .ex-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 12px; font-weight: 500; padding: 3px 8px; border-radius: 4px;
+    white-space: nowrap; flex-shrink: 0;
   }
-  .pill.ok { background: rgba(15, 169, 104, 0.22); border-color: rgba(15, 169, 104, 0.55); color: #bdf6da; }
-  .pill.warn { background: rgba(245, 158, 11, 0.22); border-color: rgba(245, 158, 11, 0.55); color: #fde68a; }
+  .ex-badge.warn { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-line); }
+  .ex-badge.err { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger-line); }
+  .ex-badge.run { background: var(--accent-tint); color: var(--accent); border: 1px solid #bfdbfe; }
 
   nav.tabs {
     background: var(--surface);
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
     padding: 0 24px;
     display: flex;
-    gap: 6px;
+    gap: 4px;
     overflow-x: auto;
   }
   nav.tabs button {
     border: none; background: transparent; cursor: pointer;
-    padding: 13px 16px; font-size: 14px; font-weight: 600; color: var(--muted);
-    border-bottom: 3px solid transparent; white-space: nowrap; transition: all 0.15s;
+    padding: 11px 14px; font-size: 13.5px; font-weight: 500; color: var(--ink-2);
+    border-bottom: 2px solid transparent; white-space: nowrap;
   }
-  nav.tabs button:hover { color: var(--text); }
-  nav.tabs button.active { color: var(--primary); border-bottom-color: var(--primary); }
+  nav.tabs button:hover { color: var(--ink); }
+  nav.tabs button.active { color: var(--accent); font-weight: 600; border-bottom-color: var(--accent); }
 
-  main { max-width: 1320px; margin: 20px auto; padding: 0 20px 48px; }
+  main { max-width: 1280px; margin: 0 auto; padding: 20px 24px 48px; }
   .tab-panel { display: none; }
   .tab-panel.active { display: block; }
 
-  .card {
+  /* Single-layer surface sections (NO nested cards, NO drop shadows) */
+  .panel {
     background: var(--surface);
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: var(--radius);
-    padding: 20px;
-    box-shadow: var(--shadow);
-    margin-bottom: 18px;
+    padding: 20px 24px;
+    margin-bottom: 16px;
   }
-  .card h2 { margin: 0 0 8px; font-size: 18px; }
-  .card h3 { margin: 0 0 8px; font-size: 15px; }
-  .sub { color: var(--muted); font-size: 13.5px; margin: 0 0 14px; }
+  .panel-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap;
+    padding-bottom: 12px; margin-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .panel h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--ink); }
+  .panel h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; color: var(--ink); }
+  .lead { color: var(--ink-2); font-size: 13.5px; margin: 0 0 14px; max-width: 880px; }
+  .muted { color: var(--ink-3); font-size: 12.5px; }
 
-  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
-  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
-  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+  /* Hairline divided rows instead of nested boxes */
+  .cols-3 {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px;
+  }
+  .cols-4 {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
+  }
+  .cols-2 {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;
+  }
+  @media (max-width: 960px) {
+    .cols-3, .cols-4, .cols-2 { grid-template-columns: 1fr; }
+  }
 
-  .step-box {
-    background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 16px;
+  .step-item { padding-top: 2px; }
+  .step-idx {
+    font-size: 12px; font-weight: 600; color: var(--accent); margin-bottom: 4px;
   }
-  .step-num {
-    display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
-    background: var(--primary); color: #fff; font-size: 13px; font-weight: 700; margin-bottom: 8px;
+  .step-item p { margin: 4px 0 0; font-size: 13px; color: var(--ink-2); }
+
+  /* Flat selectable task buttons */
+  .task-option {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    cursor: pointer;
+    text-align: left;
+    display: flex; flex-direction: column; justify-content: space-between;
   }
-  .mode-card {
-    background: var(--surface-2); border: 2px solid var(--border); border-radius: 10px;
-    padding: 14px; cursor: pointer; transition: all 0.15s; text-align: left;
+  .task-option:hover { border-color: var(--line-strong); background: var(--surface-subtle); }
+  .task-option.selected { border-color: var(--accent); background: var(--accent-tint); }
+  .task-option h4 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--ink); }
+  .task-option p { margin: 0; font-size: 12.5px; color: var(--ink-2); }
+  .task-option .action-link {
+    margin-top: 10px; font-size: 12.5px; font-weight: 600; color: var(--accent);
   }
-  .mode-card:hover { border-color: #9dc0fa; background: #f4f8ff; }
-  .mode-card.selected { border-color: var(--primary); background: #eef5ff; }
-  .mode-card .tag {
-    display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px;
-    background: #e1ecff; color: var(--primary-dark); font-weight: 600; margin-bottom: 6px;
-  }
-  .mode-card h4 { margin: 0 0 6px; font-size: 15px; }
-  .mode-card p { margin: 0; font-size: 12.5px; color: var(--muted); }
 
   .btn {
     display: inline-flex; align-items: center; gap: 6px;
-    border: 1px solid var(--border); background: var(--surface); color: var(--text);
-    padding: 8px 14px; border-radius: 8px; font-size: 13.5px; font-weight: 600;
-    cursor: pointer; transition: all 0.15s; text-decoration: none;
+    border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink);
+    padding: 7px 13px; border-radius: var(--radius);
+    font-size: 13px; font-weight: 500; cursor: pointer; text-decoration: none;
+    white-space: nowrap; flex-shrink: 0;
   }
-  .btn:hover { background: #f0f4fa; }
-  .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
-  .btn-primary:hover { background: var(--primary-dark); }
-  .btn-success { background: var(--success); color: #fff; border-color: var(--success); }
-  .btn-success:hover { background: #0a6e43; }
-  .btn-sm { padding: 6px 10px; font-size: 12.5px; }
-  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .btn:hover { background: var(--surface-subtle); }
+  .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-sm { padding: 5px 10px; font-size: 12.5px; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn svg { width: 14px; height: 14px; flex-shrink: 0; }
 
   .form-row { margin-bottom: 14px; }
-  .form-row label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .form-row label { display: block; font-size: 13px; font-weight: 600; color: var(--ink); margin-bottom: 5px; }
   .input-group { display: flex; gap: 8px; }
-  .input-group input, select {
-    flex: 1; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 8px;
-    font-size: 13.5px; background: #fff; color: var(--text);
+  .input-group input, select, input[type="number"] {
+    width: 100%; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius);
+    font-size: 13px; background: var(--surface); color: var(--ink);
   }
-  .input-group input:focus, select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(27,110,243,0.12); }
-  .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .input-group input:focus, select:focus, input[type="number"]:focus {
+    outline: none; border-color: var(--accent);
+  }
+  .hint { font-size: 12px; color: var(--ink-3); margin-top: 4px; }
 
-  .preset-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .preset-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+
+  /* Notice & exception bars (no decorative boxes) */
+  .notice {
+    padding: 10px 14px; border-radius: var(--radius); font-size: 13px; margin-bottom: 14px;
+    border: 1px solid var(--line); background: var(--surface-subtle); color: var(--ink-2);
+  }
+  .notice.err { background: var(--danger-bg); border-color: var(--danger-line); color: var(--danger); }
+  .notice.warn { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn); }
+
   .log-box {
-    background: #0f172a; color: #dbeafe; border-radius: 10px; padding: 14px;
-    font-family: Consolas, "Courier New", monospace; font-size: 12.5px;
-    max-height: 260px; overflow-y: auto; white-space: pre-wrap; word-break: break-all;
+    background: #141820; color: #dce3ee; border-radius: var(--radius); padding: 12px 14px;
+    font-family: Consolas, "Courier New", monospace; font-size: 12px;
+    max-height: 240px; overflow-y: auto; white-space: pre-wrap; word-break: break-all;
   }
-  .banner {
-    padding: 12px 15px; border-radius: 10px; font-size: 13.5px; margin-bottom: 14px;
-  }
-  .banner.info { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; }
-  .banner.ok { background: var(--success-bg); border: 1px solid #a7f3d0; color: #065f46; }
-  .banner.err { background: var(--danger-bg); border: 1px solid #fecaca; color: #991b1b; }
 
-  .gallery-split { display: grid; grid-template-columns: 380px 1fr; gap: 16px; align-items: start; }
+  /* Gallery split: clean list + viewer */
+  .gallery-split { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 20px; align-items: start; }
   @media (max-width: 960px) { .gallery-split { grid-template-columns: 1fr; } }
-  .case-item {
-    border: 2px solid var(--border); border-radius: 10px; padding: 13px; margin-bottom: 10px;
-    cursor: pointer; background: var(--surface); transition: all 0.15s;
+  .case-list { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .case-row {
+    padding: 11px 14px; cursor: pointer; background: var(--surface);
+    border-bottom: 1px solid var(--line);
   }
-  .case-item:hover { border-color: #93c5fd; }
-  .case-item.active { border-color: var(--primary); background: #f0f6ff; }
-  .case-item h4 { margin: 0 0 4px; font-size: 14.5px; }
-  .case-item .meta { font-size: 12px; color: var(--muted); }
-  .badge-pass { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--success-bg); color: var(--success); white-space: nowrap; flex-shrink: 0; }
+  .case-row:last-child { border-bottom: none; }
+  .case-row:hover { background: var(--surface-subtle); }
+  .case-row.active { background: var(--accent-tint); border-left: 3px solid var(--accent); padding-left: 11px; }
+  .case-row-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .case-row h4 { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--ink); }
+  .case-row .score { font-size: 12px; color: var(--ink-3); white-space: nowrap; flex-shrink: 0; }
+  .case-row .meta { font-size: 12px; color: var(--ink-3); margin-top: 3px; }
 
   iframe.viewer3d {
-    width: 100%; height: 640px; border: 1px solid var(--border); border-radius: 10px; background: #0b1220;
+    width: 100%; height: 620px; border: 1px solid var(--line); border-radius: var(--radius); background: #11151d;
   }
   pre.code {
-    background: #111827; color: #e5e7eb; padding: 13px; border-radius: 8px;
-    font-size: 12.5px; overflow-x: auto; margin: 8px 0;
+    background: #161b24; color: #e5e7eb; padding: 12px 14px; border-radius: var(--radius);
+    font-size: 12px; overflow-x: auto; margin: 8px 0 0;
   }
+
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
-  th { background: var(--surface-2); font-weight: 700; }
+  th, td { border-bottom: 1px solid var(--line); padding: 9px 10px; text-align: left; vertical-align: top; }
+  th { font-weight: 600; color: var(--ink-2); background: var(--surface-subtle); border-top: 1px solid var(--line); }
+  .state-ok { color: var(--ink); font-weight: 500; white-space: nowrap; }
+
+  .client-block {
+    padding: 14px 0;
+    border-top: 1px solid var(--line);
+  }
+  .client-block:first-child { border-top: none; padding-top: 0; }
+  .divider { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 </style>
 </head>
 <body>
-<header>
+<header class="topbar">
   <div class="brand">
     <div class="brand-mark">S2E</div>
     <div>
-      <h1>Shell2Eprj 插件工作台</h1>
-      <p>面向嘉立创 EDA 专业版的 MCAD 反向约束编译、三维防废板体检与双档外壳生成插件</p>
+      <h1>Shell2Eprj</h1>
+      <div class="subtitle">嘉立创 PCB 与结构外壳对齐检查、限高规则写入与外壳导出工具</div>
     </div>
   </div>
-  <div class="status-pills">
-    <span id="pillEda" class="pill">检测嘉立创 EDA 中…</span>
-    <span id="pillEext" class="pill">检测 .eext 插件包中…</span>
-    <button class="btn btn-sm" onclick="switchTab('plugin')">安装到嘉立创顶部菜单</button>
+  <div class="topbar-right">
+    <span id="exEda" class="ex-badge warn" style="display:none;">未找到默认路径嘉立创 EDA</span>
+    <span id="exEext" class="ex-badge warn" style="display:none;">菜单插件包尚未生成</span>
+    <button class="btn btn-sm" onclick="switchTab('plugin')">安装嘉立创菜单插件</button>
   </div>
 </header>
 
 <nav class="tabs">
-  <button class="active" data-tab="guide" onclick="switchTab('guide')">1. 三分钟看懂怎么用</button>
-  <button data-tab="run" onclick="switchTab('run')">2. 一键操作台（核心功能）</button>
-  <button data-tab="gallery" onclick="switchTab('gallery')">3. 实测成果画廊（含智能护膝 V11）</button>
-  <button data-tab="plugin" onclick="switchTab('plugin')">4. 嘉立创 EDA 插件窗口 (.eext)</button>
-  <button data-tab="ai" onclick="switchTab('ai')">5. 每个 AI 都能调用（MCP 接入）</button>
+  <button class="active" data-tab="guide" onclick="switchTab('guide')">使用说明</button>
+  <button data-tab="run" onclick="switchTab('run')">执行任务</button>
+  <button data-tab="gallery" onclick="switchTab('gallery')">实测案例</button>
+  <button data-tab="plugin" onclick="switchTab('plugin')">嘉立创菜单插件</button>
+  <button data-tab="ai" onclick="switchTab('ai')">AI 客户端接入</button>
 </nav>
 
 <main>
   <!-- TAB 1: GUIDE -->
   <section id="tab-guide" class="tab-panel active">
-    <div class="card">
-      <h2>一句话讲清：这个插件到底帮你干什么？</h2>
-      <p class="sub">
-        不用懂代码、也不用背命令。你在嘉立创画完 PCB，或者在 SolidWorks 画完外壳后，往往要手动量尺寸、怕沉板 Type-C 忘挖槽打废板、怕 ESP32 天线伸出板外顶坏外壳。
-        <strong>Shell2Eprj 就是帮你把“结构外壳（SolidWorks/STEP）”和“嘉立创 PCB（.eprj3 / .epro2）”自动对齐、自动查碰撞、自动修板框和生成 3D 打印外壳的插件。</strong>
+    <div class="panel">
+      <div class="panel-head">
+        <h2>工具用途与基本流程</h2>
+      </div>
+      <p class="lead">
+        用于在嘉立创 PCB 工程（<code>.eprj3</code> / <code>.epro2</code>）与外部外壳模型（<code>.step</code>）之间做尺寸对齐和碰撞检查：
+        从外壳模型提取板框、安装孔、侧壁开窗与分区限高规则并写回工程；检查沉板接口漏挖槽、器件外伸撞壳与缺失 3D 模型的器件；并支持导出嘉立创原生外壳和 3D 打印外壳。
       </p>
-      <div class="banner info">
-        <strong>和嘉立创官方“AI-3D 外壳生成器（壳作）”有什么区别？</strong><br />
-        官方“壳作”是<strong>正向看图画壳</strong>（只读 PCB → 在弹窗里画外壳）；<strong>Shell2Eprj 专门补齐官方没做的三件硬活</strong>：① 把 SolidWorks 异形阶梯壳<strong>反向写回嘉立创 PCB</strong>（生成锁定板框 + 安装孔 + 原生分区限高 DRC）；② <strong>3D 防废板体检</strong>（自动抓沉板割裂基板、蓝牙天线外伸撞壳，自动切槽）；③ <strong>改版撞壳急救</strong>（改壳开窗或锁死合规器件局部挪件 + 重跑原生 DRC 归零）。同时也能一键生成嘉立创原生外壳 + 拓竹 3D 打印卡扣壳！
+      <div class="notice">
+        与嘉立创官方「壳作」的分工：官方扩展侧重按现有 PCB 正向画壳；本工具侧重<strong>从已有外壳反推 PCB 约束</strong>、<strong>三维碰撞与漏件覆盖率检查</strong>，以及<strong>外壳改薄或换件后的开窗/挪件修正</strong>。
       </div>
-      <div class="grid-3">
-        <div class="step-box">
-          <div class="step-num">1</div>
-          <h3>选你的板子（绝不破坏原文件）</h3>
-          <p class="sub">直接点按钮选你的嘉立创 <code>.eprj3</code> 或旧版 <code>.epro2</code> 工程。软件会自动复制安全副本再操作，你原来的板子丝毫不会受损。</p>
+      <div class="cols-3">
+        <div class="step-item">
+          <div class="step-idx">第一步</div>
+          <h3>选择工程文件（原文件只读保护）</h3>
+          <p>选择 <code>.eprj3</code> 或旧版 <code>.epro2</code>。涉及写回的任务会自动先复制工作副本，不直接覆盖原工程。</p>
         </div>
-        <div class="step-box">
-          <div class="step-num">2</div>
-          <h3>按场景选 4 大按钮之一</h3>
-          <p class="sub">想查撞壳选「防废板体检」；已有 SolidWorks 壳选「外壳反推板框限高」；想要打印壳选「一键双档造壳」；改版顶坏器件选「撞壳急救」。</p>
+        <div class="step-item">
+          <div class="step-idx">第二步</div>
+          <h3>按任务选择功能并运行</h3>
+          <p>查撞壳与漏件选「碰撞与覆盖检查」；已有外壳选「外壳反推约束」；导出外壳选「沉板挖槽与双档造壳」；改版撞壳选「冲突修正」。</p>
         </div>
-        <div class="step-box">
-          <div class="step-num">3</div>
-          <h3>旋转看 3D 图 + 拿现成文件</h3>
-          <p class="sub">跑完直接在窗口里旋转查看红绿 3D 碰撞图；点「在嘉立创 EDA 打开」直接看改好的 PCB/原生壳，或点「打开文件夹」把 STL 拖进拓竹切片打印。</p>
+        <div class="step-item">
+          <div class="step-idx">第三步</div>
+          <h3>核对 3D 检查图并获取产物</h3>
+          <p>在页面内旋转查看碰撞器件与干涉体积，可直接启动嘉立创 EDA 打开更新后的工程，或打开文件夹取用 STL/STEP。</p>
         </div>
       </div>
-    </div>
 
-    <div class="card">
-      <h2>不知道先点哪？按你的实际需求直接点下面卡片试用</h2>
-      <div class="grid-4">
-        <div class="mode-card" onclick="launchPreset('preset_knee_v11')">
-          <span class="tag">你的真实主板</span>
-          <h4>体检「智能护膝 V11」</h4>
-          <p>直接拿你之前做的 63 器件智能护膝主板实测：查出 U22 天线外伸 7.28 mm 与 U19 开关高度瓶颈。</p>
-          <div style="margin-top:10px;"><span class="btn btn-primary btn-sm">带入操作台 →</span></div>
+      <hr class="divider" />
+      <h3 style="margin-bottom:10px;">直接载入内置示例工程试用</h3>
+      <div class="cols-4">
+        <div class="task-option" onclick="launchPreset('preset_knee_v11')">
+          <div>
+            <h4>智能护膝 V11 主板（63 器件）</h4>
+            <p>检查蓝牙天线 U22 外伸、开关 U19 净高与充电口 USBC3 撞壳隐患。</p>
+          </div>
+          <div class="action-link">载入此工程</div>
         </div>
-        <div class="mode-card" onclick="launchPreset('preset_sunken_typec')">
-          <span class="tag">防打废板</span>
-          <h4>沉板 Type-C 挖槽 + 双档造壳</h4>
-          <p>自动识别真沉板 Type-C 忘挖槽，自动切板框槽并同时输出嘉立创原生外壳 + 3D 打印卡扣壳。</p>
-          <div style="margin-top:10px;"><span class="btn btn-primary btn-sm">带入操作台 →</span></div>
+        <div class="task-option" onclick="launchPreset('preset_sunken_typec')">
+          <div>
+            <h4>沉板 Type-C 挖槽与造壳</h4>
+            <p>检出 C5354966 沉板基板干涉并自动切槽，输出原生外壳与打印外壳。</p>
+          </div>
+          <div class="action-link">载入此工程</div>
         </div>
-        <div class="mode-card" onclick="launchPreset('preset_import_shell')">
-          <span class="tag">先结构后电路</span>
-          <h4>SolidWorks 外壳反推 PCB</h4>
-          <p>把外部 8 顶点双阶梯壳体 STEP 自动写成锁定板框、4 个 M3 孔和双区限高 DRC 规则。</p>
-          <div style="margin-top:10px;"><span class="btn btn-primary btn-sm">带入操作台 →</span></div>
+        <div class="task-option" onclick="launchPreset('preset_import_shell')">
+          <div>
+            <h4>双阶梯外壳反推 PCB 约束</h4>
+            <p>提取 8 顶点板框、4 个 M3 孔、双级限高区与侧壁开窗标注并触发 DRC。</p>
+          </div>
+          <div class="action-link">载入此工程</div>
         </div>
-        <div class="mode-card" onclick="launchPreset('preset_eco_conflict')">
-          <span class="tag">改版急救</span>
-          <h4>外壳压薄撞按键自动避让</h4>
-          <p>壳体改薄顶坏器件时，自动生成顶盖开窗避让或锁死合规器件局部挪件，并重跑原生 DRC。</p>
-          <div style="margin-top:10px;"><span class="btn btn-primary btn-sm">带入操作台 →</span></div>
+        <div class="task-option" onclick="launchPreset('preset_eco_conflict')">
+          <div>
+            <h4>外壳改薄冲突修正</h4>
+            <p>外壳压低至 6 mm 撞到按键时，自动生成顶盖开窗或局部挪件方案。</p>
+          </div>
+          <div class="action-link">载入此工程</div>
         </div>
       </div>
     </div>
@@ -264,96 +327,114 @@
 
   <!-- TAB 2: RUN WORKBENCH -->
   <section id="tab-run" class="tab-panel">
-    <div class="card">
-      <h2>第一步：选择你要执行的功能</h2>
+    <div class="panel">
+      <div class="panel-head">
+        <h2>选择任务类型</h2>
+        <span class="muted">写回类任务默认操作安全副本</span>
+      </div>
       <div class="preset-bar" id="presetBar"></div>
-      <div class="grid-4" id="modeGrid">
-        <div class="mode-card selected" data-task="audit-3d" onclick="selectTask('audit-3d')">
-          <span class="tag">只读体检</span>
-          <h4>① 3D 防废板与撞壳体检</h4>
-          <p>导出完整整板 3D STEP，逐颗核对沉板残片、器件外伸和外壳碰撞体积。</p>
+      <div class="cols-4" id="modeGrid">
+        <div class="task-option selected" data-task="audit-3d" onclick="selectTask('audit-3d')">
+          <div>
+            <h4>1. 碰撞与漏件检查</h4>
+            <p>核对沉板基板干涉、器件撞壳体积，并审计无 3D 模型或漏导器件。</p>
+          </div>
         </div>
-        <div class="mode-card" data-task="import-shell" onclick="selectTask('import-shell')">
-          <span class="tag">MCAD → PCB</span>
-          <h4>② 外部外壳 STEP 反推限高</h4>
-          <p>读取 SolidWorks 壳体 STEP，自动向嘉立创 PCB 写入锁定板框、安装孔与分区限高 DRC。</p>
+        <div class="task-option" data-task="import-shell" onclick="selectTask('import-shell')">
+          <div>
+            <h4>2. 外壳反推板框与限高</h4>
+            <p>从外部外壳 STEP 提取板框、安装孔、分区限高与侧壁开窗写入工程。</p>
+          </div>
         </div>
-        <div class="mode-card" data-task="build-enclosure" onclick="selectTask('build-enclosure')">
-          <span class="tag">PCB → 双档外壳</span>
-          <h4>③ 沉板自愈 + 一键双档造壳</h4>
-          <p>自动修沉板槽，同时写入嘉立创原生 3D 外壳并生成可 3D 打印卡扣/蜂窝外壳 STL/STEP。</p>
+        <div class="task-option" data-task="build-enclosure" onclick="selectTask('build-enclosure')">
+          <div>
+            <h4>3. 沉板挖槽与双档造壳</h4>
+            <p>自动补齐沉板槽，同时写入嘉立创原生外壳并导出 3D 打印外壳。</p>
+          </div>
         </div>
-        <div class="mode-card" data-task="resolve-conflict" onclick="selectTask('resolve-conflict')">
-          <span class="tag">改版 ECO 闭环</span>
-          <h4>④ 改版撞壳双向消解急救</h4>
-          <p>在“外壳开窗避让”与“锁死其余器件局部挪件”间一键消解冲突并复验零碰撞。</p>
-        </div>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>第二步：选择文件与参数（支持直接选 .eprj3 或 .epro2）</h2>
-      <div class="form-row">
-        <label>嘉立创工程文件（<code>.eprj3</code> 或 <code>.epro2</code>）</label>
-        <div class="input-group">
-          <input id="inEprj3" type="text" placeholder="点击右侧按钮选择你的 .eprj3 或 .epro2 工程文件…" />
-          <button class="btn" onclick="browseFile('inEprj3', '选择嘉立创工程 (.eprj3 / .epro2)', 'JLCEDA Project (*.eprj3;*.epro2)|*.eprj3;*.epro2|All Files (*.*)|*.*')">浏览文件…</button>
-        </div>
-        <div class="hint">安全保障：写回类操作会自动复制副本执行，绝不覆盖你原来的 PCB；若选了旧版 <code>.epro2</code> 会自动无损转换。</div>
-      </div>
-
-      <div class="form-row" id="rowShellStep">
-        <label id="lblShellStep">外部外壳 STEP 模型（<code>.step</code> / <code>.stp</code>，可选）</label>
-        <div class="input-group">
-          <input id="inShellStep" type="text" placeholder="例如 SolidWorks 导出的壳体 .step（体检/改版时可留空）" />
-          <button class="btn" onclick="browseFile('inShellStep', '选择外壳 STEP 文件', 'STEP Files (*.step;*.stp)|*.step;*.stp|All Files (*.*)|*.*')">浏览 STEP…</button>
-        </div>
-      </div>
-
-      <div class="grid-3">
-        <div class="form-row" id="rowClearance" style="display:none;">
-          <label>板边与内壁间隙（mm）</label>
-          <input id="inClearance" type="number" step="0.1" value="0.3" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;" />
-        </div>
-        <div class="form-row" id="rowWall" style="display:none;">
-          <label>外壳壁厚（mm）</label>
-          <input id="inWall" type="number" step="0.2" value="2.0" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;" />
-        </div>
-        <div class="form-row" id="rowTopH" style="display:none;">
-          <label>目标顶面限高（mm）</label>
-          <input id="inTopH" type="number" step="0.5" value="6.0" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;" />
-        </div>
-        <div class="form-row" id="rowStrategy" style="display:none;">
-          <label>撞壳急救策略</label>
-          <select id="inStrategy">
-            <option value="modify-shell">改外壳自动开窗避让（不动 PCB 走线）</option>
-            <option value="move-component">锁死合规器件、仅挪移超高器件并重跑 DRC</option>
-          </select>
-        </div>
-        <div class="form-row">
-          <label>输出目录（留空则自动按时间建文件夹）</label>
-          <div class="input-group">
-            <input id="inOutDir" type="text" placeholder="留空自动生成在 tests/cases/_studio_runs/…" />
-            <button class="btn" onclick="browseFolder('inOutDir')">选目录…</button>
+        <div class="task-option" data-task="resolve-conflict" onclick="selectTask('resolve-conflict')">
+          <div>
+            <h4>4. 改版撞壳冲突修正</h4>
+            <p>选择顶盖开窗避让或锁死合规器件仅挪移超高器件，修正后复验归零。</p>
           </div>
         </div>
       </div>
 
-      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:6px;">
-        <button id="btnRun" class="btn btn-primary" onclick="runTask()">▶ 立即执行真机任务</button>
-        <span id="runStatusText" style="font-size:13.5px; color:var(--muted);">准备就绪</span>
+      <hr class="divider" />
+      <h3 style="margin-bottom:12px;">输入文件与参数</h3>
+
+      <div class="form-row">
+        <label for="inEprj3">嘉立创工程文件（<code>.eprj3</code> 或 <code>.epro2</code>）</label>
+        <div class="input-group">
+          <input id="inEprj3" type="text" placeholder="选择 .eprj3 或旧版 .epro2 工程路径" />
+          <button class="btn" onclick="browseFile('inEprj3', '选择嘉立创工程 (.eprj3 / .epro2)', 'JLCEDA Project (*.eprj3;*.epro2)|*.eprj3;*.epro2|All Files (*.*)|*.*')">浏览文件</button>
+        </div>
+        <div class="hint">若选择旧版 <code>.epro2</code>，执行时会自动转换为 <code>.eprj3</code> 副本，原文件不会被修改。</div>
+      </div>
+
+      <div class="form-row" id="rowShellStep">
+        <label id="lblShellStep" for="inShellStep">外部外壳模型（<code>.step</code> / <code>.stp</code>，可选）</label>
+        <div class="input-group">
+          <input id="inShellStep" type="text" placeholder="选择外壳 STEP 文件路径（仅查板内干涉时可留空）" />
+          <button class="btn" onclick="browseFile('inShellStep', '选择外壳 STEP 文件', 'STEP Files (*.step;*.stp)|*.step;*.stp|All Files (*.*)|*.*')">浏览 STEP</button>
+        </div>
+      </div>
+
+      <div class="form-row" id="rowOverride">
+        <label for="inOverride">缺失 3D 模型器件高度补充表（<code>.json</code>，可选）</label>
+        <div class="input-group">
+          <input id="inOverride" type="text" placeholder="若有器件缺少 3D 模型，可填首次体检生成的 height_override.template.json 路径" />
+          <button class="btn" onclick="browseFile('inOverride', '选择高度补充表 (.json)', 'JSON Files (*.json)|*.json|All Files (*.*)|*.*')">浏览 JSON</button>
+        </div>
+        <div class="hint">发现未覆盖器件且未提供补充表时，检查结果会强制标为「未完成」，不会误报零干涉。</div>
+      </div>
+
+      <div class="cols-3">
+        <div class="form-row" id="rowClearance" style="display:none;">
+          <label for="inClearance">板边与内壁间隙（mm）</label>
+          <input id="inClearance" type="number" step="0.1" value="0.3" />
+        </div>
+        <div class="form-row" id="rowWall" style="display:none;">
+          <label for="inWall">外壳壁厚（mm）</label>
+          <input id="inWall" type="number" step="0.2" value="2.0" />
+        </div>
+        <div class="form-row" id="rowTopH" style="display:none;">
+          <label for="inTopH">目标顶面限高（mm）</label>
+          <input id="inTopH" type="number" step="0.5" value="6.0" />
+        </div>
+        <div class="form-row" id="rowStrategy" style="display:none;">
+          <label for="inStrategy">冲突修正方式</label>
+          <select id="inStrategy">
+            <option value="modify-shell">外壳顶盖开窗避让（不改动 PCB 走线）</option>
+            <option value="move-component">锁死合规器件，仅挪移冲突器件并重跑 DRC</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label for="inOutDir">输出目录（留空则自动新建）</label>
+          <div class="input-group">
+            <input id="inOutDir" type="text" placeholder="留空自动输出到 tests/cases/_studio_runs/" />
+            <button class="btn" onclick="browseFolder('inOutDir')">选择目录</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-top:4px;">
+        <button id="btnRun" class="btn btn-primary" onclick="runTask()">开始执行</button>
+        <span id="runStateBadge" class="ex-badge run" style="display:none;"></span>
+        <span id="runStatusText" class="muted"></span>
       </div>
     </div>
 
-    <div class="card" id="jobOutputCard" style="display:none;">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
-        <h2 style="margin:0;">执行日志与实时结果</h2>
+    <div class="panel" id="jobOutputCard" style="display:none;">
+      <div class="panel-head">
+        <h2>执行结果与日志</h2>
         <div id="jobActions" style="display:flex; gap:8px; flex-wrap:wrap;"></div>
       </div>
+      <div id="coverageAlertBox" class="notice err" style="display:none;"></div>
       <div id="jobBanner"></div>
       <div id="jobLogs" class="log-box">等待输出…</div>
       <div id="jobViewerWrap" style="margin-top:16px; display:none;">
-        <h3>交互式 3D 碰撞体检视图（左键拖动旋转 / 滚轮缩放 / 右上角切换修复前后）</h3>
+        <h3 style="margin-bottom:8px;">3D 碰撞检查视图（左键旋转 / 滚轮缩放）</h3>
         <iframe id="jobViewer" class="viewer3d"></iframe>
       </div>
     </div>
@@ -361,19 +442,21 @@
 
   <!-- TAB 3: GALLERY -->
   <section id="tab-gallery" class="tab-panel">
-    <div class="card">
-      <h2>已真机跑通的 5 大工程实测成果（含你的智能护膝 V11 主板）</h2>
-      <p class="sub">左侧点击任意工程卡片，右侧立即加载零 CDN 交互式 3D 碰撞报告；可直接在浏览器里拖动旋转、点击器件查看毫米级净高与碰撞体积，也可一键在嘉立创 EDA 中打开改好的工程。</p>
+    <div class="panel">
+      <div class="panel-head">
+        <h2>已验证工程案例</h2>
+        <span class="muted">点击左侧条目切换 3D 碰撞视图与对比图</span>
+      </div>
       <div class="gallery-split">
-        <div id="galleryList">加载中…</div>
+        <div id="galleryList" class="case-list">加载中…</div>
         <div>
           <div id="galleryToolbar" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-            <strong id="galleryTitle">请选择左侧案例</strong>
+            <strong id="galleryTitle" style="font-size:15px;">请选择左侧案例</strong>
             <div id="galleryBtns" style="display:flex; gap:8px; flex-wrap:wrap;"></div>
           </div>
-          <div id="gallerySummary" class="banner info" style="display:none;"></div>
+          <div id="gallerySummary" class="notice" style="display:none;"></div>
           <div id="galleryShowcaseWrap" style="display:none; margin-bottom:12px;">
-            <img id="galleryShowcaseImg" style="width:100%; border-radius:10px; border:1px solid var(--border);" alt="改造前后 3D 对比图" />
+            <img id="galleryShowcaseImg" style="width:100%; border-radius:6px; border:1px solid var(--line); display:block;" alt="改造前后 3D 对比图" />
           </div>
           <iframe id="galleryViewer" class="viewer3d"></iframe>
         </div>
@@ -383,29 +466,36 @@
 
   <!-- TAB 4: JLCEDA PLUGIN -->
   <section id="tab-plugin" class="tab-panel">
-    <div class="card">
-      <h2>把 Shell2Eprj 装进嘉立创 EDA 专业版顶部菜单（原生 .eext 插件）</h2>
-      <p class="sub">除了现在这个独立中文工作台窗口外，我们还按嘉立创官方扩展规范打包好了原生 <code>.eext</code> 插件。装进嘉立创 EDA 专业版后，你在画 PCB 界面顶部会直接多出一个 <strong>「Shell2Eprj 机电闭环」</strong> 菜单，点一下就在嘉立创软件里弹出内嵌操作窗口。</p>
-      <div id="eextStatusBanner" class="banner info">正在检查 .eext 扩展包…</div>
-      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:18px;">
-        <button class="btn btn-primary" onclick="revealEext()">📂 在资源管理器选中 .eext 安装包</button>
-        <button class="btn" onclick="switchTab('run')">继续在当前桌面工作台操作</button>
+    <div class="panel">
+      <div class="panel-head">
+        <h2>安装到嘉立创 EDA 专业版顶部菜单</h2>
       </div>
-      <div class="grid-3">
-        <div class="step-box">
-          <div class="step-num">1</div>
-          <h3>打开嘉立创扩展管理器</h3>
-          <p class="sub">打开嘉立创 EDA 专业版（v4.1.126+），在顶部菜单点击 <strong>设置 / 扩展 → 扩展管理器 → 安装本地扩展</strong>。</p>
+      <p class="lead">
+        除了当前独立工作台窗口，也可将本地插件包安装到嘉立创 EDA 专业版（v4.1.126+）。安装后在 PCB 编辑器顶部会出现「Shell2Eprj 机电闭环」菜单，可直接打开内嵌操作面板。
+      </p>
+      <div id="eextStatusBanner" class="notice">正在检查插件包路径…</div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:20px;">
+        <button class="btn btn-primary" onclick="revealEext()">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h3l1.5 1.5h4.5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-7Z"/></svg>
+          定位 .eext 插件包
+        </button>
+        <button class="btn" onclick="switchTab('run')">返回任务操作台</button>
+      </div>
+      <div class="cols-3">
+        <div class="step-item">
+          <div class="step-idx">第一步</div>
+          <h3>打开扩展管理器</h3>
+          <p>在嘉立创 EDA 专业版顶部依次点击「设置 / 扩展 → 扩展管理器 → 安装本地扩展」。</p>
         </div>
-        <div class="step-box">
-          <div class="step-num">2</div>
-          <h3>选中 .eext 并勾选外部交互</h3>
-          <p class="sub">选择 <code>extension/dist/eext-shell2eprj-studio_v1.0.0.eext</code> 完成安装；在已安装列表中启用 <strong>外部交互权限</strong>（用于连接本机 <code>127.0.0.1:18765</code> 几何引擎）。</p>
+        <div class="step-item">
+          <div class="step-idx">第二步</div>
+          <h3>安装并允许外部交互</h3>
+          <p>选中 <code>extension/dist/eext-shell2eprj-studio_v1.0.0.eext</code>，在扩展列表中勾选「外部交互权限」以连接本机 <code>127.0.0.1:18765</code> 服务。</p>
         </div>
-        <div class="step-box">
-          <div class="step-num">3</div>
-          <h3>在 PCB 界面顶部菜单一键呼出</h3>
-          <p class="sub">打开任意 PCB 文档后，点击顶部新增菜单 <strong>「Shell2Eprj 机电闭环 → 打开机电闭环工作台」</strong>，即可在嘉立创软件内嵌窗口里直接体检、反推限高和双档造壳。</p>
+        <div class="step-item">
+          <div class="step-idx">第三步</div>
+          <h3>从 PCB 菜单打开窗口</h3>
+          <p>打开任意 PCB 后，点击顶部「Shell2Eprj 机电闭环 → 打开机电闭环工作台」，即可在软件内直接运行体检与外壳导出。</p>
         </div>
       </div>
     </div>
@@ -413,10 +503,14 @@
 
   <!-- TAB 5: AI & MCP -->
   <section id="tab-ai" class="tab-panel">
-    <div class="card">
-      <h2>每个 AI 都能用：零依赖 MCP 接入与智能护膝真机跨模型实测</h2>
-      <p class="sub">无论你平时用 <strong>OpenCode（DeepSeek / NVIDIA / Meta / 小米 / 腾讯混元 / OpenRouter / Kilo）</strong>、<strong>Claude (Anthropic)</strong>、<strong>ChatGPT / OpenAI Codex</strong>、<strong>Gemini (Google) / Antigravity</strong> 还是 <strong>Cursor / Cline</strong>，只要把下面对应配置粘进去，这些 AI 就能直接帮你调用本工具操作任何嘉立创 PCB！</p>
+    <div class="panel">
+      <div class="panel-head">
+        <h2>AI 客户端接入配置与真板实测</h2>
+        <span class="muted">将对应配置复制到你的 AI 工具即可直接调度检查与造壳</span>
+      </div>
       <div id="realPcbE2eBox"></div>
+      <hr class="divider" />
+      <h3 style="margin-bottom:10px;">客户端配置文件</h3>
       <div id="aiClientsBox">加载中…</div>
     </div>
   </section>
@@ -429,6 +523,9 @@ let galleryData = [];
 let healthData = {};
 let pollTimer = null;
 
+const ICON_FOLDER = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h3l1.5 1.5h4.5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-7Z"/></svg>';
+const ICON_EXT = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9.5 2.5h4v4M13.5 2.5 7 9M12 9.5v3a1 1 0 0 1-1 1h-7.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3"/></svg>';
+
 function switchTab(id) {
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + id));
@@ -436,15 +533,16 @@ function switchTab(id) {
 
 function selectTask(task) {
   currentTask = task;
-  document.querySelectorAll('#modeGrid .mode-card').forEach(c => c.classList.toggle('selected', c.dataset.task === task));
+  document.querySelectorAll('#modeGrid .task-option').forEach(c => c.classList.toggle('selected', c.dataset.task === task));
   document.getElementById('rowClearance').style.display = task === 'import-shell' ? 'block' : 'none';
   document.getElementById('rowWall').style.display = task === 'build-enclosure' ? 'block' : 'none';
   document.getElementById('rowTopH').style.display = task === 'resolve-conflict' ? 'block' : 'none';
   document.getElementById('rowStrategy').style.display = task === 'resolve-conflict' ? 'block' : 'none';
   document.getElementById('rowShellStep').style.display = (task === 'build-enclosure') ? 'none' : 'block';
+  document.getElementById('rowOverride').style.display = (task === 'audit-3d' || task === 'build-enclosure') ? 'block' : 'none';
   document.getElementById('lblShellStep').innerHTML = task === 'import-shell'
-    ? '外部外壳 STEP 模型（<code>.step</code> / <code>.stp</code>，<strong>必填</strong>）'
-    : '外部外壳 STEP 模型（<code>.step</code> / <code>.stp</code>，可选）';
+    ? '外部外壳模型（<code>.step</code> / <code>.stp</code>，<strong>必填</strong>）'
+    : '外部外壳模型（<code>.step</code> / <code>.stp</code>，可选）';
 }
 
 function launchPreset(id) {
@@ -459,9 +557,10 @@ function applyPreset(p) {
   document.getElementById('inEprj3').value = p.eprj3_path || '';
   document.getElementById('inShellStep').value = p.shell_step_path || '';
   document.getElementById('inOutDir').value = p.out_dir || '';
+  document.getElementById('inOverride').value = p.height_override_path || '';
   if (p.target_max_top_mm) document.getElementById('inTopH').value = p.target_max_top_mm;
   if (p.strategy) document.getElementById('inStrategy').value = p.strategy;
-  document.getElementById('runStatusText').textContent = '已载入预设：' + p.note;
+  document.getElementById('runStatusText').textContent = '已载入示例：' + p.note;
 }
 
 async function browseFile(inputId, title, filter) {
@@ -499,11 +598,20 @@ function revealEext() {
   if (healthData.eext_path) openExplorer(healthData.eext_path);
 }
 
+function setRunBadge(kind, text) {
+  const el = document.getElementById('runStateBadge');
+  if (!text) { el.style.display = 'none'; return; }
+  el.className = 'ex-badge ' + kind;
+  el.textContent = text;
+  el.style.display = 'inline-flex';
+}
+
 async function runTask() {
   const payload = {
     task: currentTask,
     eprj3_path: document.getElementById('inEprj3').value.trim(),
     shell_step_path: document.getElementById('inShellStep').value.trim(),
+    height_override_path: document.getElementById('inOverride').value.trim(),
     out_dir: document.getElementById('inOutDir').value.trim(),
     wall_clearance_mm: parseFloat(document.getElementById('inClearance').value || '0.3'),
     wall_thickness_mm: parseFloat(document.getElementById('inWall').value || '2.0'),
@@ -512,14 +620,16 @@ async function runTask() {
     auto_notch_sunken: true,
     safe_copy: true,
   };
-  if (!payload.eprj3_path) { alert('请先选择嘉立创工程文件（.eprj3 或 .epro2）！'); return; }
+  if (!payload.eprj3_path) { alert('请先选择嘉立创工程文件（.eprj3 或 .epro2）。'); return; }
 
   document.getElementById('btnRun').disabled = true;
-  document.getElementById('runStatusText').textContent = '正在调用嘉立创 EDA 专业版与三维 B-Rep 引擎，请稍候（约 30~90 秒）…';
+  setRunBadge('run', '执行中');
+  document.getElementById('runStatusText').textContent = '正在调用嘉立创 EDA 与几何检查工具（通常需要 30 到 90 秒）…';
   document.getElementById('jobOutputCard').style.display = 'block';
   document.getElementById('jobViewerWrap').style.display = 'none';
+  document.getElementById('coverageAlertBox').style.display = 'none';
   document.getElementById('jobActions').innerHTML = '';
-  document.getElementById('jobBanner').innerHTML = '<div class="banner info">任务执行中… 日志实时刷新</div>';
+  document.getElementById('jobBanner').innerHTML = '<div class="notice">任务正在运行，下方日志实时更新。</div>';
 
   const res = await fetch('/api/run', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -528,7 +638,8 @@ async function runTask() {
 
   if (!res.ok) {
     document.getElementById('btnRun').disabled = false;
-    document.getElementById('jobBanner').innerHTML = '<div class="banner err">启动失败：' + (res.error || '') + '</div>';
+    setRunBadge('err', '启动失败');
+    document.getElementById('jobBanner').innerHTML = '<div class="notice err">启动失败：' + escapeHtml(res.error || '') + '</div>';
     return;
   }
   const jid = res.job_id;
@@ -549,13 +660,26 @@ async function pollJob(jid) {
     clearInterval(pollTimer);
     document.getElementById('btnRun').disabled = false;
     if (job.status === 'done') {
-      document.getElementById('runStatusText').textContent = '✅ 执行完成（' + job.finished_at + '）';
+      const cov = (job.result && (job.result.coverage || (job.result.interference && job.result.interference.coverage))) || null;
+      const alertEl = document.getElementById('coverageAlertBox');
+      if (cov && cov.incomplete) {
+        setRunBadge('err', '体检未完成');
+        const uncov = (cov.uncovered_designators || []).join(', ');
+        alertEl.innerHTML = '<strong>覆盖率告警（未完成）：</strong>检测到 ' + (cov.uncovered_count || 0)
+          + ' 颗器件缺少 3D 模型或导出漏件（<code>' + escapeHtml(uncov) + '</code>），当前禁止判定零干涉。请填写 <code>'
+          + escapeHtml(cov.override_template_path || 'height_override.template.json') + '</code> 后重新检查。';
+        alertEl.style.display = 'block';
+      } else {
+        setRunBadge('', '');
+        alertEl.style.display = 'none';
+      }
+      document.getElementById('runStatusText').textContent = '执行完成（' + job.finished_at + '）';
       const sum = (job.result && job.result.summary) ? job.result.summary : '任务完成';
-      document.getElementById('jobBanner').innerHTML = '<div class="banner ok"><strong>执行成功：</strong>' + escapeHtml(sum) + '</div>';
+      document.getElementById('jobBanner').innerHTML = '<div class="notice"><strong>执行摘要：</strong>' + escapeHtml(sum) + '</div>';
       const acts = [];
-      if (job.out_dir) acts.push(`<button class="btn btn-sm" onclick="openExplorer(${JSON.stringify(job.out_dir)})">📂 打开输出文件夹</button>`);
-      if (job.eprj3_used) acts.push(`<button class="btn btn-success btn-sm" onclick="openJlceda(${JSON.stringify(job.eprj3_used)})">🚀 在嘉立创 EDA 中打开工程</button>`);
-      if (job.report_html_url) acts.push(`<a class="btn btn-primary btn-sm" target="_blank" href="${job.report_html_url}">🔍 新窗口全屏看 3D 图</a>`);
+      if (job.out_dir) acts.push(`<button class="btn btn-sm" onclick="openExplorer(${JSON.stringify(job.out_dir)})">${ICON_FOLDER}打开输出目录</button>`);
+      if (job.eprj3_used) acts.push(`<button class="btn btn-sm" onclick="openJlceda(${JSON.stringify(job.eprj3_used)})">在嘉立创 EDA 打开</button>`);
+      if (job.report_html_url) acts.push(`<a class="btn btn-primary btn-sm" target="_blank" href="${job.report_html_url}">${ICON_EXT}全屏查看 3D 报告</a>`);
       document.getElementById('jobActions').innerHTML = acts.join('');
       if (job.report_html_url) {
         document.getElementById('jobViewerWrap').style.display = 'block';
@@ -563,8 +687,9 @@ async function pollJob(jid) {
       }
       loadGallery();
     } else {
-      document.getElementById('runStatusText').textContent = '❌ 执行失败';
-      document.getElementById('jobBanner').innerHTML = '<div class="banner err"><strong>执行失败：</strong>' + escapeHtml(job.error || '请查看日志') + '</div>';
+      setRunBadge('err', '执行失败');
+      document.getElementById('runStatusText').textContent = '任务异常终止';
+      document.getElementById('jobBanner').innerHTML = '<div class="notice err"><strong>执行失败：</strong>' + escapeHtml(job.error || '请查看下方日志') + '</div>';
     }
   }
 }
@@ -576,14 +701,14 @@ function escapeHtml(s) {
 function selectGalleryCase(idx) {
   const c = galleryData[idx];
   if (!c) return;
-  document.querySelectorAll('.case-item').forEach((el, i) => el.classList.toggle('active', i === idx));
+  document.querySelectorAll('.case-row').forEach((el, i) => el.classList.toggle('active', i === idx));
   document.getElementById('galleryTitle').textContent = c.title;
   const sumEl = document.getElementById('gallerySummary');
   if (c.summary) { sumEl.style.display = 'block'; sumEl.textContent = c.summary; } else { sumEl.style.display = 'none'; }
   const btns = [];
-  if (c.dir) btns.push(`<button class="btn btn-sm" onclick="openExplorer(${JSON.stringify(c.dir)})">📂 打开产物文件夹</button>`);
-  if (c.eprj3_path) btns.push(`<button class="btn btn-success btn-sm" onclick="openJlceda(${JSON.stringify(c.eprj3_path)})">🚀 用嘉立创 EDA 打开工程</button>`);
-  if (c.html_url) btns.push(`<a class="btn btn-primary btn-sm" target="_blank" href="${c.html_url}">🔍 全屏打开 3D 报告</a>`);
+  if (c.dir) btns.push(`<button class="btn btn-sm" onclick="openExplorer(${JSON.stringify(c.dir)})">${ICON_FOLDER}打开目录</button>`);
+  if (c.eprj3_path) btns.push(`<button class="btn btn-sm" onclick="openJlceda(${JSON.stringify(c.eprj3_path)})">在嘉立创 EDA 打开</button>`);
+  if (c.html_url) btns.push(`<a class="btn btn-primary btn-sm" target="_blank" href="${c.html_url}">${ICON_EXT}全屏查看 3D</a>`);
   document.getElementById('galleryBtns').innerHTML = btns.join('');
   if (c.showcase_url) {
     document.getElementById('galleryShowcaseWrap').style.display = 'block';
@@ -598,12 +723,14 @@ async function loadGallery() {
   const res = await fetch('/api/gallery').then(r => r.json());
   galleryData = res.cases || [];
   const box = document.getElementById('galleryList');
-  if (!galleryData.length) { box.innerHTML = '<p class="sub">暂无已落盘报告</p>'; return; }
+  if (!galleryData.length) { box.innerHTML = '<div style="padding:14px;" class="muted">暂无已生成报告</div>'; return; }
   box.innerHTML = galleryData.map((c, idx) => `
-    <div class="case-item ${idx === 0 ? 'active' : ''}" onclick="selectGalleryCase(${idx})">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+    <div class="case-row ${idx === 0 ? 'active' : ''}" onclick="selectGalleryCase(${idx})">
+      <div class="case-row-top">
         <h4>${escapeHtml(c.title)}</h4>
-        ${c.passed ? `<span class="badge-pass">通过 ${c.assertions_ok}/${c.assertions_total}</span>` : ''}
+        ${c.passed === false
+          ? '<span class="ex-badge err">未通过</span>'
+          : (c.assertions_total ? `<span class="score">${c.assertions_ok}/${c.assertions_total}</span>` : '')}
       </div>
       <div class="meta">${escapeHtml(c.badge)}</div>
     </div>
@@ -615,7 +742,7 @@ async function copyText(txt, btn) {
   try {
     await navigator.clipboard.writeText(txt);
     const old = btn.textContent;
-    btn.textContent = '已复制 ✓';
+    btn.textContent = '已复制';
     setTimeout(() => btn.textContent = old, 1500);
   } catch (e) { alert('请手动选中复制'); }
 }
@@ -623,15 +750,18 @@ async function copyText(txt, btn) {
 async function init() {
   const h = await fetch('/api/health').then(r => r.json());
   healthData = h;
-  const pe = document.getElementById('pillEda');
-  pe.textContent = h.jlceda_exists ? '嘉立创 EDA Pro 已就绪' : '未检测到默认路径嘉立创 EDA';
-  pe.className = 'pill ' + (h.jlceda_exists ? 'ok' : 'warn');
-  const px = document.getElementById('pillEext');
-  px.textContent = h.eext_exists ? '.eext 插件包已就绪' : '.eext 待打包';
-  px.className = 'pill ' + (h.eext_exists ? 'ok' : 'warn');
-  document.getElementById('eextStatusBanner').innerHTML = h.eext_exists
-    ? `<strong>安装包已就绪：</strong><code>${escapeHtml(h.eext_path)}</code>`
-    : '尚未打包 .eext，请运行 <code>python tools/package_eext.py</code>。';
+  /* Exception-only top indicators: silent when ready */
+  document.getElementById('exEda').style.display = h.jlceda_exists ? 'none' : 'inline-flex';
+  document.getElementById('exEext').style.display = h.eext_exists ? 'none' : 'inline-flex';
+
+  const eextEl = document.getElementById('eextStatusBanner');
+  if (h.eext_exists) {
+    eextEl.className = 'notice';
+    eextEl.innerHTML = `安装包位置：<code>${escapeHtml(h.eext_path)}</code>`;
+  } else {
+    eextEl.className = 'notice warn';
+    eextEl.innerHTML = '尚未生成 <code>.eext</code> 插件包，请先运行 <code>python tools/package_eext.py</code>。';
+  }
 
   const pr = await fetch('/api/presets').then(r => r.json());
   presetsData = pr.presets || [];
@@ -642,28 +772,35 @@ async function init() {
   const m = await fetch('/api/models').then(r => r.json());
   const e2e = m.real_pcb_e2e;
   if (e2e && e2e.results) {
-    const rows = e2e.results.map(r => `
-      <tr>
-        <td><strong>${escapeHtml(r.vendor)}</strong></td>
-        <td><code>${escapeHtml(r.model)}</code></td>
-        <td>${escapeHtml(r.backend)}</td>
-        <td>${r.passed ? '<span class="badge-pass">✅ 真板 MCP 全通</span>' : escapeHtml(r.status || '受限')}</td>
-        <td>${escapeHtml(r.detail || '')}</td>
-      </tr>
-    `).join('');
+    const rows = e2e.results.map(r => {
+      const stateCell = r.passed
+        ? '<span class="state-ok">通过</span>'
+        : `<span class="ex-badge ${String(r.status || '').includes('FAIL') ? 'err' : 'warn'}">${escapeHtml(r.status || '受限')}</span>`;
+      return `
+        <tr>
+          <td><strong>${escapeHtml(r.vendor)}</strong></td>
+          <td><code>${escapeHtml(r.model)}</code></td>
+          <td>${escapeHtml(r.backend)}</td>
+          <td>${stateCell}</td>
+          <td class="muted">${escapeHtml(r.detail || '')}</td>
+        </tr>
+      `;
+    }).join('');
     document.getElementById('realPcbE2eBox').innerHTML = `
-      <div class="banner ok"><strong>智能护膝 V11 真实主板跨 AI 实测结果：</strong>${e2e.passed_count}/${e2e.total_tested} 路模型直接经真实 MCP Server 调度并完成真板分析/改造（已实测厂商均留存完整原始日志）。</div>
-      <table style="margin-bottom:18px;">
-        <thead><tr><th>模型厂商</th><th>模型名</th><th>运行通道</th><th>智能护膝 V11 真板实测</th><th>说明 / 证据</th></tr></thead>
+      <p class="lead" style="margin-bottom:10px;">
+        智能护膝 V11 真实主板（63 器件）跨模型调度记录：共实测 ${e2e.total_tested} 路，当前通过 ${e2e.passed_count} 路（常态通过以纯文本标示，仅对额度受限或失败项标出异常标签）。
+      </p>
+      <table>
+        <thead><tr><th>模型厂商</th><th>模型</th><th>通道</th><th>实测状态</th><th>说明</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
     `;
   }
   document.getElementById('aiClientsBox').innerHTML = (m.clients || []).map(c => `
-    <div class="step-box" style="margin-bottom:12px;">
+    <div class="client-block">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-        <div><strong>${escapeHtml(c.name)}</strong><div class="hint">配置位置：<code>${escapeHtml(c.file_hint)}</code></div></div>
-        <button class="btn btn-sm" onclick='copyText(${JSON.stringify(c.snippet)}, this)'>一键复制配置</button>
+        <div><strong>${escapeHtml(c.name)}</strong><div class="hint">配置文件：<code>${escapeHtml(c.file_hint)}</code></div></div>
+        <button class="btn btn-sm" onclick='copyText(${JSON.stringify(c.snippet)}, this)'>复制配置</button>
       </div>
       <pre class="code">${escapeHtml(c.snippet)}</pre>
     </div>
@@ -672,7 +809,6 @@ async function init() {
   await loadGallery();
   selectTask('audit-3d');
 
-  // If URL includes ?tab=... or ?eprj3=... (e.g. opened from JLCEDA .eext plugin)
   const qs = new URLSearchParams(location.search);
   if (qs.get('tab')) switchTab(qs.get('tab'));
   if (qs.get('task')) selectTask(qs.get('task'));
