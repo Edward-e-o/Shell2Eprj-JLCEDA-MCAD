@@ -1323,13 +1323,14 @@ def _gate_collisions(layers: list[dict], kind: str) -> list[dict]:
         if kind == "substrate"
         else ("shell_collisions", "shell_collision_list", "enclosure_collisions")
     )
-    out: list[dict] = []
     for layer in layers:
         for key in keys:
             value = layer.get(key)
-            if isinstance(value, list):
-                out.extend(item for item in value if isinstance(item, dict))
-    return out
+            if isinstance(value, list) and value:
+                items = [item for item in value if isinstance(item, dict)]
+                if items:
+                    return items
+    return []
 
 
 def _gate_collision_count(layers: list[dict], kind: str) -> int:
@@ -1879,8 +1880,27 @@ def _generate_default_envelope(
     """无壳模式：按板框 + 保守净高自动生成一个工业标准外壳 STEP。"""
     _epcb2, doc = _load_doc(eprj3_path)
     outline = [(float(x), float(y)) for x, y in doc.get_board_outline_mm()]
+    outline_fallback = None
     if len(outline) < 3:
         raise RuntimeError("板框有效顶点不足 3 个，无法自动生成默认外壳")
+    if len(outline) == 3:
+        # 含圆弧/多段弧线的第三方 .epcb2 板框若仅提取到 3 个离散顶点，直接连三角形会切穿板面；
+        # 退回为覆盖全部顶点与器件坐标的保守外接矩形包络。
+        xs = [p[0] for p in outline]
+        ys = [p[1] for p in outline]
+        for comp in doc.list_components():
+            try:
+                cx = comp.get("x_mm")
+                cy = comp.get("y_mm")
+                if cx is not None and cy is not None:
+                    xs.append(float(cx))
+                    ys.append(float(cy))
+            except (TypeError, ValueError):
+                continue
+        min_x, max_x = min(xs) - 1.5, max(xs) + 1.5
+        min_y, max_y = min(ys) - 1.5, max(ys) + 1.5
+        outline = [(min_x, min_y), (max_x, min_y), (max_x, max_y), (min_x, max_y)]
+        outline_fallback = "bbox_from_sparse_arc_outline"
     inspection = inspect_eprj3_project(eprj3_path)
 
     static_top = 0.0
@@ -1921,6 +1941,7 @@ def _generate_default_envelope(
     payload.update({
         "mode": "shell_less_default_envelope",
         "outline_point_count": len(outline),
+        "outline_fallback": outline_fallback,
         "static_top_height_mm": round(static_top, 3),
         "top_margin_mm": round(float(top_margin_mm), 3),
         "max_top_component_mm": max_top,

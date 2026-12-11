@@ -95,7 +95,8 @@ def test_missing_model_statuses_block():
 # Test 3: 存在 3D 干涉且有建议的情况阻断
 # ---------------------------------------------------------------------------
 def test_interference_with_suggestions_blocks():
-    """3D interference with non-zero volume and suggestions should block."""
+    """3D interference with non-zero volume and suggestions should block without double-counting."""
+    col = {"designator": "U22", "intersection_volume_mm3": 5.23}
     audit = make_audit(
         coverage_ratio=1.0,
         total_interference=5.23,
@@ -103,11 +104,16 @@ def test_interference_with_suggestions_blocks():
         shell_collisions=0,
         uncovered_designators=None,
     )
+    # Mirror real audit_3d_project nesting where both top-level and interference_check carry collisions
+    audit["substrate_collisions"] = [col]
+    audit["interference_check"] = {"substrate_collisions": [col], "substrate_collision_count": 1}
     report = evaluate_gate_decision(audit, min_coverage_ratio=0.95)
     assert report["gate_passed"] is False, f"Expected gate_passed=False, got {report}"
     codes = {r["code"] for r in report["reasons"]}
     assert "SUBSTRATE_INTERFERENCE" in codes or "SHELL_INTERFERENCE" in codes, \
         f"Expected interference reason, got {codes}"
+    sub_reason = next(r for r in report["reasons"] if r["code"] == "SUBSTRATE_INTERFERENCE")
+    assert "1 处" in sub_reason["message"] and "5.23 mm3" in sub_reason["message"], sub_reason
     # Should have fix_suggestions
     assert len(report["fix_suggestions"]) > 0, \
         "Expected non-empty fix_suggestions when interference exists"
@@ -168,7 +174,14 @@ def test_cli_gate_check_help():
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
-        env={**__import__("os").environ, "PYTHONPATH": "src"},
+        encoding="utf-8",
+        errors="replace",
+        env={
+            **__import__("os").environ,
+            "PYTHONPATH": "src",
+            "PYTHONUTF8": "1",
+            "PYTHONIOENCODING": "utf-8",
+        },
     )
     assert result.returncode == 0, f"gate-check --help failed: {result.stderr}"
     # Should print help text containing key arguments
