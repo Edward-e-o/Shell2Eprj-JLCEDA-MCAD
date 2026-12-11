@@ -1,0 +1,69 @@
+name: 社区复现与试用打卡
+description: 在自己的板壳或示例工程上运行 Shell2Eprj，提交复现结果与截图
+title: "[复现打卡] "
+labels: ["reproduction"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这个表单用于记录真实复现证据，服务于赛事「社区影响力」统计。请如实填写，贴图与断言结果会公开展示。
+  - type: input
+    id: project
+    attributes:
+      label: 试用工程
+      description: 说明是示例工程还是自己的板壳，无需上传私有文件
+      placeholder: 例如 示例 Case 01 / 自建 4 层控制板
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Shell2Eprj 版本或提交
+      placeholder: 例如 v0.1.0-beta / commit 哈希
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 运行环境
+      description: 操作系统、Python 版本、嘉立创 EDA 专业版版本
+      placeholder: Windows 11 / Python 3.13 / v4.1.126
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: 运行的命令
+      render: shell
+      placeholder: python tests/run_full_verification.py --fast
+    validations:
+      required: true
+  - type: textarea
+    id: assertions
+    attributes:
+      label: 断言与结果摘要
+      description: 粘贴通过或失败数量，以及关键输出
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: 截图
+      description: 直接拖入图片，建议包含工作台、3D 碰撞报告或外壳结果
+    validations:
+      required: false
+  - type: textarea
+    id: notes
+    attributes:
+      label: 补充说明
+      description: 遇到的问题、改进建议或适用场景
+    validations:
+      required: false
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 提交确认
+      options:
+        - label: 我已确认截图中不含他人的私有原理图、BOM、密钥或个人信息
+          required: true

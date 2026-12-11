@@ -16,7 +16,7 @@
         "shell2eprj.mcp_server"
       ],
       "environment": {
-        "PYTHONPATH": "<REPO_ROOT>/src"
+        "PYTHONPATH": "<PATH_TO_SHELL2EPRJ>/src"
       },
       "enabled": true
     }

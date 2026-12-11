@@ -21,6 +21,7 @@ Runs end-to-end on a SAFE COPY of the user's real production JLCEDA Pro project
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -34,10 +35,16 @@ from shell2eprj.eprj3_io import EpcbDocument  # noqa: E402
 from shell2eprj.mcad_step import check_3d_interferences  # noqa: E402
 from shell2eprj.workflow import write_report_pair  # noqa: E402
 
-DEFAULT_EPRO2 = Path(
-    r"<USER_HOME>\Documents\Codex\2026-10-31\<LOCAL_WORKSPACE>"
-    r"\outputs\V11_丝印收尾_20261111\smart_knee_brace_v11.epro2"
+_KNEE_EPRO2_ENV = "SHELL2EPRJ_KNEE_EPRO2"
+_KNEE_EPRO2_HINT = (
+    "未找到智能护膝 V11 的本地 .epro2 工程文件。\n"
+    "请在运行前通过环境变量指定该文件路径：\n"
+    '  PowerShell:  $env:SHELL2EPRJ_KNEE_EPRO2 = "D:\\你的路径\\your_board.epro2"\n'
+    "  CMD:         set SHELL2EPRJ_KNEE_EPRO2=D:\\你的路径\\your_board.epro2\n"
+    "如果本地已存在转换好的 .eprj3 基础工程，则无需设置此变量。"
 )
+_ENV_EPRO2 = os.environ.get(_KNEE_EPRO2_ENV, "").strip()
+DEFAULT_EPRO2 = Path(_ENV_EPRO2) if _ENV_EPRO2 else None
 
 
 def _extract_height_error_refs(drc_payload: dict) -> list[str]:
@@ -68,6 +75,8 @@ def run_case05(reuse_base_step: bool = True) -> dict:
     base_dir = case_dir / "smart_knee_brace_v11_base"
     base_eprj3 = base_dir / "smart_knee_brace_v11.eprj3"
     if not base_eprj3.exists():
+        if DEFAULT_EPRO2 is None:
+            raise RuntimeError(_KNEE_EPRO2_HINT)
         conv = bridge.convert_epro2_to_eprj3(DEFAULT_EPRO2, case_dir / "converted", target_pcb_name="PCB1_11")
         if not conv.get("ok") or not conv.get("eprj3_path"):
             raise RuntimeError(f"Failed to convert V11 .epro2 -> .eprj3: {conv}")
@@ -285,7 +294,7 @@ def run_case05(reuse_base_step: bool = True) -> dict:
 
     report = {
         "task": "case05_smart_knee_brace_v11",
-        "source_epro2": str(DEFAULT_EPRO2),
+        "source_epro2": str(DEFAULT_EPRO2) if DEFAULT_EPRO2 else "",
         "eprj3_path": str(upgraded_eprj3),
         "epcb2_path": str(upgraded_epcb2),
         "board_step_path": str(board_step),

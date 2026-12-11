@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 板壳众测复现墙（Discussions）
+    url: https://github.com/OWNER/REPO/discussions
+    about: 参与社区众测，查看并分享真实板壳复现结果

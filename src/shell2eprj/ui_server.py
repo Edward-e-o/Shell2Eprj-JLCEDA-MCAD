@@ -222,16 +222,16 @@ def _collect_gallery() -> list[dict]:
 def _build_presets() -> list[dict]:
     fixtures = REPO_ROOT / "tests" / "fixtures"
     knee_eprj3 = CASES_DIR / "case05_smart_knee_brace" / "smart_knee_brace_v11_base" / "smart_knee_brace_v11.eprj3"
-    knee_epro2 = Path(
-        r"<USER_HOME>\Documents\Codex\2026-10-31\<LOCAL_WORKSPACE>"
-        r"\outputs\V11_丝印收尾_20261111\smart_knee_brace_v11.epro2"
-    )
+    # Optional local real-board .epro2 path. Set SHELL2EPRJ_KNEE_EPRO2 on your own machine;
+    # left empty so other users can pick their own board via the file browser.
+    knee_epro2_env = os.environ.get("SHELL2EPRJ_KNEE_EPRO2", "").strip()
+    knee_epro2 = Path(knee_epro2_env) if knee_epro2_env else None
     presets = [
         {
             "id": "preset_knee_v11",
             "label": "智能护膝 V11 主板（63 器件）",
             "task": "audit-3d",
-            "eprj3_path": str(knee_eprj3 if knee_eprj3.exists() else knee_epro2),
+            "eprj3_path": str(knee_eprj3) if knee_eprj3.exists() else (str(knee_epro2) if knee_epro2 else ""),
             "shell_step_path": str(CASES_DIR / "case05_smart_knee_brace" / "out_knee_brace_3dprint_shell" / "enclosure_assembly.step"),
             "out_dir": str(CASES_DIR / "_studio_runs" / "knee_v11_check"),
             "note": "检查 63 器件智能护膝主板（支持自动转换 .epro2 或直接读取 .eprj3）",

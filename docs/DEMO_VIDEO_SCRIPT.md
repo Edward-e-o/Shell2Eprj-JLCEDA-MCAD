@@ -44,7 +44,7 @@
 ## 分镜四（2:25 – 3:05）：真实产品板【智能护膝 V11 · 63 器件】插件窗口一键改造与实体打印展示（Case 05）
 - **实操演示**：
   1. 双击 **`启动_Shell2Eprj插件工作台.bat`**（或在嘉立创 EDA 专业版顶部菜单点击 **「Shell2Eprj 机电闭环」** 弹出原生 `.eext` 内嵌插件窗口），无需敲命令；
-  2. 直接选入真实 63 器件产品板 `smart_knee_brace_v11.epro2`（自动无损转 `.eprj3` 副本，1046 条原铜线零改动）→ 通过 Gzip+分片突破 8 MB 墙导出 **29.6 MB** 整板 STEP；
+  2. 直接选入真实 63 器件产品板 `<USER_BOARD_EPRO2>`（自动无损转 `.eprj3` 副本，1046 条原铜线零改动）→ 通过 Gzip+分片突破 8 MB 墙导出 **29.6 MB** 整板 STEP；
   3. 打开 [case05_knee_brace_3d_report.html](../tests/cases/case05_smart_knee_brace/case05_knee_brace_3d_report.html) 与对比图 [case05_knee_brace_showcase.png](../tests/cases/case05_smart_knee_brace/case05_knee_brace_showcase.png)：展示普通板框壳触发 **`U22` ESP32-C3 蓝牙天线外伸 `+7.28 mm` 撞顶壁、`U19` 拨动开关（`6.90 mm`）撞顶+左壁、`USBC3` 撞左壁（`30.508 mm³`）** → 一键升级为自动外扩塑胶天线护舱 + 侧开窗 + 卡扣蜂窝 3D 打印外壳，63 器件碰撞归零 **`0.000 mm³`**，并同步导出嘉立创原生上下壳 `STEP/STL`！
   4. 若已用本机拓竹 3D 打印机打印外壳：插入 5 秒实物卡扣合壳实拍镜头（极强加分项！）。
 

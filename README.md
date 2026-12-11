@@ -4,6 +4,20 @@
 
 #嘉立创EDA AI生态热身赛
 
+MIT License · Python 3.11+ · 6 大案例 46/46 断言 · 12 家大模型实测
+
+![智能护膝 V11 改造前后 3D 对比](tests/cases/case05_smart_knee_brace/case05_knee_brace_showcase.png)
+
+![Shell2Eprj 中文插件工作台与 Case 06 覆盖率红线告警](docs/screenshots/ui_after_deai.png)
+
+## 30 秒极速启动
+
+```powershell
+启动_Shell2Eprj插件工作台.bat   # 双击运行，打开中文工作台
+python -m shell2eprj.cli ui      # 或命令行打开工作台
+python tests/run_full_verification.py --fast
+```
+
 ## 一、项目定位与生态互补价值（与官方 `eext-pcb-enclosure-generator` 精准互补）
 
 硬件产品化过程中，**70% 以上属于“先定结构外壳（SolidWorks/CAD），再在受限空间内画 PCB”或“结构改版压薄迫使 PCB 避让”的反向协同场景**。
@@ -103,7 +117,7 @@ python tests/benchmark_models.py
 - **场景与痛点**：硬件产品化阶段 ECAD 与 MCAD 割裂导致三大高频返工：① 外部 SolidWorks 异形壳体与低矮限高区靠人工量尺寸抄进 PCB 极易偏位或漏设规则；② 沉板式 Type-C（如立创 `C5354966`）忘挖板框槽或封装内边框重线，常规 2D DRC 难以直观拦截但打样必废板；③ 改版压缩壳厚或器件换高后缺乏自动化三维实体干涉定位与双向修复闭环。
 - **核心功能**：① 外部外壳 STEP → `.eprj3` 约束编译器（自动生成锁定板框、安装孔与嘉立创原生 `CONSTRAINT/HEIGHT` 分区 DRC 规则）；② 三维 B-Rep 防废板核验器（突破 8 MB IPC 限制，精准检出沉板基板残片/干涉与壳件碰撞且对正常插脚零误报，一键自动挖槽）；③ 双档外壳协同生成器（同步输出嘉立创原生 `SHELL/BOSS/SHELL_ENTITY` 与带卡扣/蜂窝散热/首层反倒角补偿的工业级 `STEP/STL`）；④ 零依赖 MCP Server 与 Agent Skill 多模型接口。
 - **EDA 接入方案**：深度基于嘉立创 EDA 专业版 v4.1.126+ CLI（`open --headless`、`invoke`、`format validate`、`doc format`）与 `.eprj3`/`.epcb2` 明文记录流，通过 `CompressionStream('gzip')` + 分片桥接无损导出大尺寸整板 STEP，并调用原生 `pcb_Drc.check`、`get3DFile`、`get3DShellFile` 完成端到端复验。
-- **预期交付与验证**：开源交付跨平台 Python CLI、零依赖 MCP Server、跨模型护栏 `model_compat.py`、Agent Skill、中文文档、目标验收表（[ACCEPTANCE_MATRIX.md](ACCEPTANCE_MATRIX.md)）、4 个仓库内置可一键复现的真机测试案例（含 8 顶点双阶梯 8 器件工业控制盒，28/28 断言已全绿通过）、零 CDN 离线 3D HTML 碰撞交互报告、多模型厂商实测报告与日志（[docs/MULTI_MODEL_COMPATIBILITY.md](docs/MULTI_MODEL_COMPATIBILITY.md)）及演示视频分镜脚本（[docs/DEMO_VIDEO_SCRIPT.md](docs/DEMO_VIDEO_SCRIPT.md)）。
+- **预期交付与验证**：开源交付跨平台 Python CLI、零依赖 MCP Server、跨模型护栏 `model_compat.py`、Agent Skill、中文图形化工作台与 `.eext` 原生插件、一页式工程总验收表（[ACCEPTANCE_SUMMARY.html](ACCEPTANCE_SUMMARY.html) / [ACCEPTANCE_MATRIX.md](ACCEPTANCE_MATRIX.md)）、6 个仓库内置可一键复现的真机测试案例（含 8 顶点双阶梯工业控制盒、真实 63 器件智能护膝主板及缺模型覆盖率+侧壁开窗校验，46/46 断言已全绿通过）、零 CDN 离线 3D HTML 碰撞交互报告、多模型厂商实测报告与日志（[docs/MULTI_MODEL_COMPATIBILITY.md](docs/MULTI_MODEL_COMPATIBILITY.md)）及演示视频分镜脚本（[docs/DEMO_VIDEO_SCRIPT.md](docs/DEMO_VIDEO_SCRIPT.md)）。
 
 ---
 
@@ -113,18 +127,25 @@ python tests/benchmark_models.py
 shell2eprj/
 ├── 启动_Shell2Eprj插件工作台.bat       # 双击即开中文图形化插件工作台（0 命令行门槛）
 ├── README.md                          # 项目总览、快速上手与立项说明
-├── ACCEPTANCE_MATRIX.md               # 赛事目标验收表（5 大案例 36/36 真机断言全绿）
+├── LICENSE                            # MIT 开源许可证
+├── CONTRIBUTING.md                    # 社区众测复现打卡与贡献指南
+├── ACCEPTANCE_SUMMARY.html            # 一页式工程总验收表（6 大案例 + 多模型真板实测）
+├── ACCEPTANCE_MATRIX.md               # 赛事目标验收表（6 大案例 46/46 真机断言全绿）
 ├── THIRD_PARTY_NOTICES.md             # 开源参考与 MIT 许可证合规声明
 ├── pyproject.toml                     # Python 包配置与 CLI/MCP/UI 入口
+├── .github/                           # GitHub Actions 跨平台 CI 与社区复现/Bug/需求 Issue 模板
 ├── extension/                         # 嘉立创 EDA 专业版原生菜单插件包（含 .eext 安装包）
 │   ├── extension.json                 # 官方扩展清单元数据（headerMenus.pcb 5 项菜单）
 │   └── dist/                          # IIFE 入口、内嵌 iframe 面板与打包好的 .eext
 ├── configs/ai_clients/                # OpenCode / Claude / OpenAI Codex / Cursor / Antigravity 一键 MCP 配置
 ├── docs/
 │   ├── USER_GUIDE_PLAIN_ZH.md         # 零门槛 3 分钟大白话图文操作手册
+│   ├── EEXT_INSTALL_10MIN.md          # 嘉立创 EDA 原生 .eext 插件 10 分钟安装留证手册
 │   ├── github_ideas_digest.md         # GitHub 6 仓开源设计调研报告
 │   ├── COMPETITOR_DIFFERENTIATION.md  # 与官方 eext-pcb-enclosure-generator 源码级互补对比
 │   ├── MULTI_MODEL_COMPATIBILITY.md   # 跨厂商多模型实测报告（含智能护膝 V11 真实 MCP 实测）
+│   ├── VERIFIED_MODELS_ROSTER.md      # 12 家全球大模型厂商复现协议与验证名单
+│   ├── OPUS55_REVIEW_20261211.md      # 工程终期评审与 P0/P1 落地跟踪记录
 │   └── DEMO_VIDEO_SCRIPT.md           # 3 分 35 秒冲奖演示视频分镜脚本
 ├── skills/shell2eprj/
 │   └── SKILL.md                       # AI Agent 标准化技能说明（含 5 大 MCP 工具与证据分级）
@@ -136,12 +157,13 @@ shell2eprj/
 ├── src/shell2eprj/
 │   ├── eprj3_io.py                    # .eprj3/.epcb2 记录流读写（LF 规范、墓碑记录无损、沉板槽、原生 SHELL 与多区 HEIGHT）
 │   ├── cli_bridge.py                  # JLCEDA Pro v4.1.126+ 安全无头桥接（.epro2→.eprj3 转换、Gzip+分片突破 8MB 限制）
-│   ├── mcad_step.py                   # 外部外壳 STEP 逆向约束提取与三维 B-Rep 防废板干涉求解器
+│   ├── mcad_step.py                   # 外部外壳 STEP 逆向约束提取、三维 B-Rep 干涉求解与缺模型覆盖率红线审计
+│   ├── shell_openings.py              # 壳体侧壁贯穿开窗识别、板边接口偏差校验与文档层标注回写
 │   ├── enclosure_gen.py               # 工业增强档 build123d 外壳生成器（卡扣/蜂窝/反倒角/CCW 校正）
 │   ├── report_3d_html.py              # 零 CDN 单文件离线 3D 交互碰撞体检报告生成器
 │   ├── model_compat.py                # 跨模型工具调用提取、别名/单位自愈与中英双语纠偏护栏
 │   ├── ui_server.py & ui_studio.html  # 零依赖本地中文插件工作台窗口与 .eext 伴侣 HTTP 服务
-│   ├── workflow.py                    # 五大端到端业务编排与 JSON/Markdown/3D HTML 三联报告器
+│   ├── workflow.py                    # 端到端业务编排与 JSON/Markdown/3D HTML 三联报告器
 │   ├── cli.py                         # 统一命令行接口（含 ui / convert-epro2）
 │   └── mcp_server.py                  # 零依赖标准 stdio JSON-RPC 2.0 MCP Server（5 大工具）
 ├── probes/                            # v4.1.126 底层可行性探针脚本与实测 JSON 证据
@@ -151,10 +173,23 @@ shell2eprj/
     ├── run_all_cases.py               # Case 01-03 真机验收脚本（19/19 通过）
     ├── run_case04.py                  # Case 04 8 顶点双阶梯工业控制盒真机验收脚本（9/9 通过）
     ├── run_case05_knee_brace.py       # Case 05 真实 63 器件智能护膝 V11 主板改造实测脚本（8/8 通过）
-    ├── run_full_verification.py       # 一键全量/快速复核总入口（--fast / 全真机）
+    ├── run_case06_coverage_and_openings.py # Case 06 缺 3D 模型覆盖率审计与侧壁开窗反推实测脚本（10/10 通过）
+    ├── run_full_verification.py       # 一键全量/快速复核总入口（--fast / 全真机，刷新总验收表）
     ├── benchmark_models.py            # 27 路多模型标准 3 题批量实测脚本
     ├── benchmark_real_pcb_e2e.py      # 跨 AI 真实智能护膝 V11 活体 MCP 实测脚本
     ├── record_host_model_eval.py      # 宿主直连模型低 Token 评测记账脚本
-    ├── cases/                         # 五大案例 JSON/Markdown/3D HTML 报告与对比图
+    ├── cases/                         # 六大案例 JSON/Markdown/3D HTML 报告与对比图
     └── multi_model_logs/              # 各模型厂商原始评测日志（含 real_pcb_v11/）
 ```
+
+---
+
+## 五、数据脱敏与安全声明
+
+公开仓库仅包含开源合成测试夹具与脱敏统计报告。真实产品板（Case 05 智能护膝 V11、Case 06 覆盖率审计板）的原始原理图、BOM、Gerber 及本机路径均已剥离，仓库中不含任何密钥、账号或个人隐私信息。仓库内的 `.eprj3` 夹具均为自行绘制的合成样例，不涉及他人私有工程。
+
+## 六、社区众测与参与方式
+
+- 本地跑通与贡献流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+- 复现打卡、Bug 反馈、新外壳需求可通过仓库 Issue 模板提交。
+- 板壳众测复现墙在仓库 Discussions，欢迎分享真实板壳试用结果与截图。

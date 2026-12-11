@@ -33,9 +33,9 @@ from shell2eprj.model_compat import extract_tool_call, normalize_tool_call  # no
 sys.path.insert(0, str(ROOT / "tests"))
 import benchmark_models as bm  # noqa: E402
 
-OPENCODE_CLI = Path(r"<USER_HOME>\AppData\Local\Programs\ai.opencode.desktop\resources\opencode-cli.exe")
+OPENCODE_CLI = Path.home() / "AppData" / "Local" / "Programs" / "ai.opencode.desktop" / "resources" / "opencode-cli.exe"
 CODEX_CLI = Path(r"C:\Program Files\WindowsApps\OpenAI.Codex_26.1120.6357.0_x64__2p2nqsd0c76g0\app\resources\codex.exe")
-CLAUDE_CLI = Path(r"<USER_HOME>\AppData\Roaming\npm\claude.CMD")
+CLAUDE_CLI = Path.home() / "AppData" / "Roaming" / "npm" / "claude.CMD"
 
 CASE05_DIR = ROOT / "tests" / "cases" / "case05_smart_knee_brace"
 V11_EPRJ3 = (CASE05_DIR / "smart_knee_brace_v11_upgraded" / "smart_knee_brace_v11.eprj3").as_posix()

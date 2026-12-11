@@ -1,0 +1,45 @@
+name: 新外壳结构 / 封装规则需求
+description: 提出新的外壳接口类型、外壳形态或封装尺寸映射规则
+title: "[需求] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请描述你希望支持的外壳或封装规则，越具体越容易评估与实现。
+  - type: input
+    id: interface
+    attributes:
+      label: 接口类型
+      description: 例如 Type-C 沉板、Micro USB、DC 座、排针、FPC
+      placeholder: 例如 Type-C 沉板
+    validations:
+      required: true
+  - type: textarea
+    id: form
+    attributes:
+      label: 外壳形态
+      description: 描述外壳结构，例如开窗位置、壁厚、卡扣、台阶、沉台深度
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: 期望约束
+      description: 说明需要自动生成的限高、开孔、避让或 DRC 规则
+    validations:
+      required: true
+  - type: input
+    id: package
+    attributes:
+      label: 相关封装或器件型号
+      description: 选填，例如封装名、立创编号或器件型号
+    validations:
+      required: false
+  - type: textarea
+    id: reference
+    attributes:
+      label: 参考样例
+      description: 选填，可贴公开的封装尺寸图或结构草图
+    validations:
+      required: false

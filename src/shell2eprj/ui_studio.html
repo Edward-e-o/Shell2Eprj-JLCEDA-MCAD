@@ -138,7 +138,7 @@
   .step-item p { margin: 4px 0 0; font-size: 13px; color: var(--ink-2); }
 
   /* Flat selectable task buttons */
-  .task-option {
+  .mode-tile {
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius);
@@ -147,11 +147,11 @@
     text-align: left;
     display: flex; flex-direction: column; justify-content: space-between;
   }
-  .task-option:hover { border-color: var(--line-strong); background: var(--surface-subtle); }
-  .task-option.selected { border-color: var(--accent); background: var(--accent-tint); }
-  .task-option h4 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--ink); }
-  .task-option p { margin: 0; font-size: 12.5px; color: var(--ink-2); }
-  .task-option .action-link {
+  .mode-tile:hover { border-color: var(--line-strong); background: var(--surface-subtle); }
+  .mode-tile.selected { border-color: var(--accent); background: var(--accent-tint); }
+  .mode-tile h4 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--ink); }
+  .mode-tile p { margin: 0; font-size: 12.5px; color: var(--ink-2); }
+  .mode-tile .action-link {
     margin-top: 10px; font-size: 12.5px; font-weight: 600; color: var(--accent);
   }
 
@@ -293,28 +293,28 @@
       <hr class="divider" />
       <h3 style="margin-bottom:10px;">直接载入内置示例工程试用</h3>
       <div class="cols-4">
-        <div class="task-option" onclick="launchPreset('preset_knee_v11')">
+        <div class="mode-tile" onclick="launchPreset('preset_knee_v11')">
           <div>
             <h4>智能护膝 V11 主板（63 器件）</h4>
             <p>检查蓝牙天线 U22 外伸、开关 U19 净高与充电口 USBC3 撞壳隐患。</p>
           </div>
           <div class="action-link">载入此工程</div>
         </div>
-        <div class="task-option" onclick="launchPreset('preset_sunken_typec')">
+        <div class="mode-tile" onclick="launchPreset('preset_sunken_typec')">
           <div>
             <h4>沉板 Type-C 挖槽与造壳</h4>
             <p>检出 C5354966 沉板基板干涉并自动切槽，输出原生外壳与打印外壳。</p>
           </div>
           <div class="action-link">载入此工程</div>
         </div>
-        <div class="task-option" onclick="launchPreset('preset_import_shell')">
+        <div class="mode-tile" onclick="launchPreset('preset_import_shell')">
           <div>
             <h4>双阶梯外壳反推 PCB 约束</h4>
             <p>提取 8 顶点板框、4 个 M3 孔、双级限高区与侧壁开窗标注并触发 DRC。</p>
           </div>
           <div class="action-link">载入此工程</div>
         </div>
-        <div class="task-option" onclick="launchPreset('preset_eco_conflict')">
+        <div class="mode-tile" onclick="launchPreset('preset_eco_conflict')">
           <div>
             <h4>外壳改薄冲突修正</h4>
             <p>外壳压低至 6 mm 撞到按键时，自动生成顶盖开窗或局部挪件方案。</p>
@@ -334,25 +334,25 @@
       </div>
       <div class="preset-bar" id="presetBar"></div>
       <div class="cols-4" id="modeGrid">
-        <div class="task-option selected" data-task="audit-3d" onclick="selectTask('audit-3d')">
+        <div class="mode-tile selected" data-task="audit-3d" onclick="selectTask('audit-3d')">
           <div>
             <h4>1. 碰撞与漏件检查</h4>
             <p>核对沉板基板干涉、器件撞壳体积，并审计无 3D 模型或漏导器件。</p>
           </div>
         </div>
-        <div class="task-option" data-task="import-shell" onclick="selectTask('import-shell')">
+        <div class="mode-tile" data-task="import-shell" onclick="selectTask('import-shell')">
           <div>
             <h4>2. 外壳反推板框与限高</h4>
             <p>从外部外壳 STEP 提取板框、安装孔、分区限高与侧壁开窗写入工程。</p>
           </div>
         </div>
-        <div class="task-option" data-task="build-enclosure" onclick="selectTask('build-enclosure')">
+        <div class="mode-tile" data-task="build-enclosure" onclick="selectTask('build-enclosure')">
           <div>
             <h4>3. 沉板挖槽与双档造壳</h4>
             <p>自动补齐沉板槽，同时写入嘉立创原生外壳并导出 3D 打印外壳。</p>
           </div>
         </div>
-        <div class="task-option" data-task="resolve-conflict" onclick="selectTask('resolve-conflict')">
+        <div class="mode-tile" data-task="resolve-conflict" onclick="selectTask('resolve-conflict')">
           <div>
             <h4>4. 改版撞壳冲突修正</h4>
             <p>选择顶盖开窗避让或锁死合规器件仅挪移超高器件，修正后复验归零。</p>
@@ -533,7 +533,7 @@ function switchTab(id) {
 
 function selectTask(task) {
   currentTask = task;
-  document.querySelectorAll('#modeGrid .task-option').forEach(c => c.classList.toggle('selected', c.dataset.task === task));
+  document.querySelectorAll('#modeGrid .mode-tile').forEach(c => c.classList.toggle('selected', c.dataset.task === task));
   document.getElementById('rowClearance').style.display = task === 'import-shell' ? 'block' : 'none';
   document.getElementById('rowWall').style.display = task === 'build-enclosure' ? 'block' : 'none';
   document.getElementById('rowTopH').style.display = task === 'resolve-conflict' ? 'block' : 'none';

@@ -8,3 +8,11 @@
 *.md text eol=lf
 *.json text eol=lf
 *.vbs text eol=crlf
+
+# Prevent GitHub Linguist from misclassifying this Python project as HTML/JSON
+tests/cases/** linguist-generated
+tests/multi_model_logs/** linguist-generated
+probes/** linguist-generated
+ACCEPTANCE_SUMMARY.html linguist-generated
+*.html linguist-documentation
+*.json linguist-generated

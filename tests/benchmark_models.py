@@ -36,8 +36,8 @@ DOC_PATH = ROOT / "docs" / "MULTI_MODEL_COMPATIBILITY.md"
 SUMMARY_PATH = LOG_DIR / "benchmark_summary.json"
 
 OC_EXE_CANDIDATES = [
-    Path(r"<USER_HOME>\AppData\Local\Programs\ai.opencode.desktop\resources\opencode-cli.exe"),
-    Path(r"<USER_HOME>\AppData\Roaming\ai.opencode.desktop\cli\2.3.0-x64\opencode-cli.exe"),
+    Path.home() / "AppData" / "Local" / "Programs" / "ai.opencode.desktop" / "resources" / "opencode-cli.exe",
+    Path.home() / "AppData" / "Roaming" / "ai.opencode.desktop" / "cli" / "2.3.0-x64" / "opencode-cli.exe",
 ]
 CODEX_GLOB = r"C:\Program Files\WindowsApps\OpenAI.Codex*\app\resources\codex.exe"
 
@@ -379,7 +379,7 @@ def run_codex(model_id: str, prompt: str, timeout: int) -> dict:
 
 
 def run_claude(model_id: str, prompt: str, timeout: int) -> dict:
-    exe = shutil.which("claude") or r"<USER_HOME>\AppData\Roaming\npm\claude.CMD"
+    exe = shutil.which("claude") or str(Path.home() / "AppData" / "Roaming" / "npm" / "claude.CMD")
     if not Path(exe).exists() and not shutil.which("claude"):
         return _result(error="claude CLI 未找到", error_kind="cli_missing")
     cmd = [exe, "-p", "--output-format", "json", "--no-session-persistence",
