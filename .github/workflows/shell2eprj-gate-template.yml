@@ -1,0 +1,41 @@
+name: shell2eprj Gate Check
+
+on:
+  workflow_dispatch:
+    inputs:
+      eprj3_path:
+        description: 'Path to .eprj3 or .epro2 project file'
+        required: true
+        default: ''
+      out_dir:
+        description: 'Output directory for gate reports'
+        required: false
+        default: ''
+      min_coverage:
+        description: 'Minimum 3D coverage ratio (0-1)'
+        required: false
+        default: '0.95'
+      shell_step_path:
+        description: 'Optional shell STEP path; omit for shell-less mode'
+        required: false
+        default: ''
+
+jobs:
+  gate-check:
+    runs-on: windows-latest
+    env:
+      PYTHONPATH: src
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run gate-check
+        run: python tests/test_gate_check.py
+
+      - name: Upload gate reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-reports-${{ github.run_id }}
+          path: |
+            tests/test_gate_check_tmp.*
+            .github/workflows/gate-report-*.*

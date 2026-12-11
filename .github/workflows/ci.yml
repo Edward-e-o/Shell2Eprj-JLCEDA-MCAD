@@ -24,5 +24,7 @@ jobs:
           python-version: "3.12"
       - name: Run model compatibility tests
         run: python tests/test_model_compat.py
+      - name: Run gate-check tests
+        run: python tests/test_gate_check.py
       - name: Run fast full verification
         run: python tests/run_full_verification.py --fast

@@ -466,6 +466,18 @@ class JobManager:
                 ]
                 if payload.get("shell_step_path"):
                     cli_args += ["--shell-step", str(payload["shell_step_path"])]
+            elif task == "gate-check":
+                cli_args += [
+                    "--eprj3", str(proj_path),
+                    "--out-dir", str(out_dir / "gate_out"),
+                    "--min-coverage", str(payload.get("min_coverage", 0.95)),
+                    "--out-report", str(report_json),
+                    "--exe", str(self.exe_path),
+                ]
+                if payload.get("shell_step_path"):
+                    cli_args += ["--shell-step", str(payload["shell_step_path"])]
+                if payload.get("height_overrides_path"):
+                    cli_args += ["--height-overrides", str(payload["height_overrides_path"])]
             else:
                 raise ValueError(f"不支持的任务类型：{task}")
 

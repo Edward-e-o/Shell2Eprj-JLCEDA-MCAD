@@ -4,19 +4,23 @@
 
 #嘉立创EDA AI生态热身赛
 
-MIT License · Python 3.11+ · 6 大案例 46/46 断言 · 12 家大模型实测
+MIT License · Python 3.11+ · 6 大案例 46/46 断言 · 12 家大模型实测 · AI 画板机电出厂门禁
+
+![10 秒看懂：红色撞壳拦截到零干涉归零](docs/screenshots/interference_to_zero.gif)
 
 ![智能护膝 V11 改造前后 3D 对比](tests/cases/case05_smart_knee_brace/case05_knee_brace_showcase.png)
 
 ![Shell2Eprj 中文插件工作台与 Case 06 覆盖率红线告警](docs/screenshots/ui_after_deai.png)
 
-## 30 秒极速启动
+## 30 秒极速启动（无壳单文件出厂门禁）
 
 ```powershell
-启动_Shell2Eprj插件工作台.bat   # 双击运行，打开中文工作台
-python -m shell2eprj.cli ui      # 或命令行打开工作台
-python tests/run_full_verification.py --fast
+python -m shell2eprj.cli gate-check --project <your_board.eprj3>   # 仅需 1 个板子文件，无外部外壳 STEP 也能出厂体检
+启动_Shell2Eprj插件工作台.bat                                       # 双击运行，打开中文工作台（含无壳门禁入口）
+python tests/run_full_verification.py --fast                        # 3 秒跑完单测、门禁判定与 6 大案例复核
 ```
+
+> 3 行命令 5 分钟复现与社区回执指引见 [docs/QUICKSTART_5MIN.md](docs/QUICKSTART_5MIN.md)；硬件仓库 PR 自动拦截模板见 [.github/workflows/shell2eprj-gate-template.yml](.github/workflows/shell2eprj-gate-template.yml)。
 
 ## 一、项目定位与生态互补价值（与官方 `eext-pcb-enclosure-generator` 精准互补）
 
@@ -184,12 +188,24 @@ shell2eprj/
 
 ---
 
-## 五、数据脱敏与安全声明
+## 五、面向打样与售后的防废板成本账（AI 画板出厂终检价值）
+
+无论是人工画板还是 AI 快速生成的 4–6 层高密度板，常见废板事故往往不是纯 2D 连线错误，而是**下单后才暴露的机电装配冲突**。`Shell2Eprj` 通过无壳出厂门禁（`gate-check` / `shell2eprj_gate_check`）把拦截前移到下单前：
+
+| 典型事故环节 | 传统发现时机 | 单轮返工损耗（时间 + 直接成本） | Shell2Eprj 拦截点与证据 |
+| --- | --- | --- | --- |
+| 沉板接插件（如 `C5354966`）忘挖槽或板框重线 | 打样回板装配时废板 | 3–5 天 + 约 200–600 元（重打样/SMT） | B-Rep 基板残片检出（`93.604→0 mm³`）并自动挖槽 |
+| 板边天线/开关/接口外伸撞壳或开窗错位 | 3D 打印/手板试装失败 | 2–5 天 + 约 150–800 元（改壳+改板） | 实测抓出真板 3 处撞壳（`30.508→0 mm³`）与 `1.000 mm` 开窗偏位 |
+| 封装缺 3D 模型或 STEP 网格漏导导致的“假零干涉” | 样机合壳顶坏高器件 | 4–7 天 + 约 300–1500 元（拆焊+改模） | 覆盖率 `<95%` 强制报红 `FAIL_INCOMPLETE_COVERAGE`，补高度保守盒抓出 `192.754 mm³` |
+
+该门禁同时暴露为标准 CLI（通过返 `0` / 阻断返 `2`）、GitHub Action 模板与零依赖 MCP 工具 `shell2eprj_gate_check`，可直接接在任意 AI 画板工具及后续嘉立创官方 Agent 下游形成「出板 → 门禁 → 修复 → 复检」质量闭环。
+
+## 六、数据脱敏与安全声明
 
 公开仓库仅包含开源合成测试夹具与脱敏统计报告。真实产品板（Case 05 智能护膝 V11、Case 06 覆盖率审计板）的原始原理图、BOM、Gerber 及本机路径均已剥离，仓库中不含任何密钥、账号或个人隐私信息。仓库内的 `.eprj3` 夹具均为自行绘制的合成样例，不涉及他人私有工程。
 
-## 六、社区众测与参与方式
+## 七、社区众测与参与方式
 
-- 本地跑通与贡献流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+- 5 分钟 3 行命令复现见 [docs/QUICKSTART_5MIN.md](docs/QUICKSTART_5MIN.md)，贡献流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 - 复现打卡、Bug 反馈、新外壳需求可通过仓库 Issue 模板提交。
 - 板壳众测复现墙在仓库 Discussions，欢迎分享真实板壳试用结果与截图。

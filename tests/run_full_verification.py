@@ -274,6 +274,7 @@ def main() -> int:
 
     results: list[tuple[str, bool]] = []
     results.append(("model_compat & MCP unit tests", _run([sys.executable, "tests/test_model_compat.py"], "Unit Tests")))
+    results.append(("gate-check unit tests", _run([sys.executable, "tests/test_gate_check.py"], "Gate Check Tests")))
 
     if not args.fast:
         results.append(("Cases 01-03 end-to-end JLCEDA+build123d", _run([sys.executable, "tests/run_all_cases.py"], "Cases 01-03")))

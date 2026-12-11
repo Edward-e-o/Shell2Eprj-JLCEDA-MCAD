@@ -62,5 +62,6 @@ description: 嘉立创 EDA 专业版 (.eprj3 / CLI v4.1.126+) 与 SolidWorks/STE
 - `shell2eprj_import_shell(shell_step_path, eprj3_path, wall_clearance_mm?, run_client_drc?)`：外部壳体 STEP 反向编译板框、安装孔与限高 DRC；
 - `shell2eprj_build_enclosure(eprj3_path, out_dir, auto_notch_sunken?, enable_snap_fit?, enable_hex_vents?, wall_thickness_mm?)`：自动沉板挖槽 + 原生/3D 打印双档造壳；
 - `shell2eprj_resolve_conflict(eprj3_path, out_dir, target_max_top_mm, strategy, shell_step_path?)`：改版撞壳双向自愈闭环。
+- `shell2eprj_gate_check(eprj3_path, out_dir, shell_step_path?, min_coverage_ratio?, height_overrides_path?)`：无壳一键出厂门禁——单文件输入，自动补保守默认外壳、跑 3D 覆盖率与干涉红线审计，输出 gate_report.json / gate_report.md / gate_report.html。
 
 一键接入配置见 `configs/ai_clients/`（支持 OpenCode、Claude、OpenAI Codex、Gemini/Antigravity、Cursor、Cline）。

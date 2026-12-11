@@ -71,7 +71,7 @@ listing = mcp_server.handle_request({"jsonrpc": "2.0", "id": 2, "method": "tools
 names = [tool["name"] for tool in listing["result"]["tools"]]
 assert names == ["shell2eprj_audit_3d", "shell2eprj_import_shell",
                  "shell2eprj_build_enclosure", "shell2eprj_resolve_conflict",
-                 "shell2eprj_inspect_eprj3"], names
+                 "shell2eprj_inspect_eprj3", "shell2eprj_gate_check"], names
 resolve_schema = [t for t in listing["result"]["tools"]
                   if t["name"] == "shell2eprj_resolve_conflict"][0]["inputSchema"]
 assert "shell_step_path" in resolve_schema["properties"]
@@ -117,5 +117,72 @@ bad_call = mcp_server.handle_request({
 })
 assert bad_call["result"]["isError"] is True, bad_call
 assert "out_dir" in bad_call["result"]["content"][0]["text"], bad_call
+
+# ------------------------------------------- 4. gate-check alias + shell-less ---
+gate_alias = normalize_tool_call(
+    "gate-check",
+    {"project": "C:/work/board.eprj3", "dir": "C:/gate_out", "min_coverage": "0.9"},
+    TOOLS,
+)
+assert gate_alias["tool"] == "shell2eprj_gate_check", gate_alias
+assert gate_alias["compat_ok"] is True, gate_alias
+assert gate_alias["arguments"]["eprj3_path"] == "C:/work/board.eprj3", gate_alias
+assert gate_alias["arguments"]["out_dir"] == "C:/gate_out", gate_alias
+assert gate_alias["arguments"]["min_coverage_ratio"] == 0.9, gate_alias
+
+assert normalize_tool_call("出厂门禁", {"board_path": "C:/a.eprj3", "output_dir": "C:/out"}, TOOLS)["tool"] == "shell2eprj_gate_check"
+
+gate_missing = normalize_tool_call("gate-check", {"project": "C:/a.eprj3"}, TOOLS)
+assert gate_missing["compat_ok"] is False, gate_missing
+assert "out_dir" in gate_missing["repair_hint"], gate_missing
+
+gate_captured = {}
+
+
+def _fake_gate(**kwargs):
+    gate_captured.update(kwargs)
+    return {
+        "gate_passed": True,
+        "status": "PASS",
+        "coverage_ratio": 1.0,
+        "reasons": [],
+        "fix_suggestions": [],
+        "report_paths": {"json": "C:/out/gate_report.json",
+                         "markdown": "C:/out/gate_report.md",
+                         "html": "C:/out/gate_report.html"},
+    }
+
+
+original_gate = getattr(workflow, "gate_check_project", None)
+workflow.gate_check_project = _fake_gate
+try:
+    gate_call = mcp_server.handle_request({
+        "jsonrpc": "2.0", "id": 5, "method": "tools/call",
+        "params": {"name": "gate-check", "arguments": {
+            "project": "C:/work/board.eprj3",
+            "output_dir": "C:/work/gate_out",
+            "min_coverage": "0.9",
+        }},
+    })
+finally:
+    if original_gate is not None:
+        workflow.gate_check_project = original_gate
+
+gate_result = gate_call["result"]
+assert gate_result["isError"] is False, gate_result
+gate_payload = json.loads(gate_result["content"][0]["text"])
+assert gate_payload["gate_passed"] is True, gate_payload
+assert gate_payload["report_paths"]["markdown"].endswith("gate_report.md"), gate_payload
+assert gate_captured["eprj3_path"] == "C:/work/board.eprj3", gate_captured
+assert gate_captured["out_dir"] == "C:/work/gate_out", gate_captured
+assert gate_captured["min_coverage_ratio"] == 0.9, gate_captured
+assert "shell_step_path" not in gate_captured, gate_captured
+
+gate_bad_call = mcp_server.handle_request({
+    "jsonrpc": "2.0", "id": 6, "method": "tools/call",
+    "params": {"name": "gate-check", "arguments": {"project": "C:/a.eprj3"}},
+})
+assert gate_bad_call["result"]["isError"] is True, gate_bad_call
+assert "out_dir" in gate_bad_call["result"]["content"][0]["text"], gate_bad_call
 
 print("MODEL_COMPAT_OK")

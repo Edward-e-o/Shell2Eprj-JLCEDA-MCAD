@@ -44,6 +44,12 @@ TOOL_ALIASES = {
     "inspect_eprj3_project": "shell2eprj_inspect_eprj3",
     "inspect_pcb": "shell2eprj_inspect_eprj3",
     "inspect": "shell2eprj_inspect_eprj3",
+    "gate_check": "shell2eprj_gate_check",
+    "gate-check": "shell2eprj_gate_check",
+    "pre_order_check": "shell2eprj_gate_check",
+    "preorder_gate": "shell2eprj_gate_check",
+    "出厂门禁": "shell2eprj_gate_check",
+    "无壳检查": "shell2eprj_gate_check",
 }
 
 ARG_ALIASES = {
@@ -53,6 +59,7 @@ ARG_ALIASES = {
     "project_path": "eprj3_path",
     "eprj3_file": "eprj3_path",
     "pcb_path": "eprj3_path",
+    "board_path": "eprj3_path",
     # shell / board STEP models
     "shell_step": "shell_step_path",
     "step_path": "shell_step_path",
@@ -78,6 +85,11 @@ ARG_ALIASES = {
     "max_top_mm": "target_max_top_mm",
     "max_height_mm": "target_max_top_mm",
     "target_height_mm": "target_max_top_mm",
+    # gate-check coverage threshold
+    "min_coverage": "min_coverage_ratio",
+    "coverage_ratio": "min_coverage_ratio",
+    "height_overrides": "height_overrides_path",
+    "height_override": "height_overrides_path",
     # switches
     "run_drc": "run_client_drc",
     "enable_drc": "run_client_drc",

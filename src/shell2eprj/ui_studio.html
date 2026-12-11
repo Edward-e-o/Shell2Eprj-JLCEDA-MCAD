@@ -358,6 +358,12 @@
             <p>选择顶盖开窗避让或锁死合规器件仅挪移超高器件，修正后复验归零。</p>
           </div>
         </div>
+        <div class="mode-tile" data-task="gate-check" onclick="selectTask('gate-check')">
+          <div>
+            <h4>5. 无壳出厂门禁（单文件）</h4>
+            <p>单文件输入，自动补保守默认外壳，跑 3D 覆盖率与干涉红线审计，输出三件套报告。</p>
+          </div>
+        </div>
       </div>
 
       <hr class="divider" />
@@ -539,7 +545,8 @@ function selectTask(task) {
   document.getElementById('rowTopH').style.display = task === 'resolve-conflict' ? 'block' : 'none';
   document.getElementById('rowStrategy').style.display = task === 'resolve-conflict' ? 'block' : 'none';
   document.getElementById('rowShellStep').style.display = (task === 'build-enclosure') ? 'none' : 'block';
-  document.getElementById('rowOverride').style.display = (task === 'audit-3d' || task === 'build-enclosure') ? 'block' : 'none';
+  // gate-check 显示 override 行，其余任务根据需要；shell-step 行对 gate-check 也可见
+  document.getElementById('rowOverride').style.display = (task === 'audit-3d' || task === 'build-enclosure' || task === 'gate-check') ? 'block' : 'none';
   document.getElementById('lblShellStep').innerHTML = task === 'import-shell'
     ? '外部外壳模型（<code>.step</code> / <code>.stp</code>，<strong>必填</strong>）'
     : '外部外壳模型（<code>.step</code> / <code>.stp</code>，可选）';

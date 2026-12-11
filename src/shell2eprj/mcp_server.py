@@ -149,6 +149,39 @@ TOOLS = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "shell2eprj_gate_check",
+        "description": (
+            "无壳一键出厂门禁：只给一个 .eprj3 或 .epro2 工程，自动补保守默认外壳、跑 3D 覆盖率与"
+            "干涉红线审计，输出 gate_report.json / gate_report.md / gate_report.html。"
+            "Shell-less pre-factory gate from a single project file: auto-builds a conservative default "
+            "enclosure, audits 3D coverage and interference, then writes JSON/Markdown/HTML reports. "
+            "必填 required: eprj3_path, out_dir；可选 optional: shell_step_path, min_coverage_ratio"
+            "(number, 0-1), height_overrides_path。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "eprj3_path": {"type": "string", "description": "Path to the .eprj3 or .epro2 project."},
+                "out_dir": {"type": "string", "description": "Output directory for gate reports and models."},
+                "shell_step_path": {
+                    "type": "string",
+                    "description": "Optional shell STEP model; omit for shell-less gate mode.",
+                },
+                "min_coverage_ratio": {
+                    "type": "number",
+                    "description": "Minimum 3D coverage ratio allowed (0-1, default 0.95).",
+                    "default": 0.95,
+                },
+                "height_overrides_path": {
+                    "type": "string",
+                    "description": "Optional JSON path providing heights for components missing 3D models.",
+                },
+            },
+            "required": ["eprj3_path", "out_dir"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 # MCP tool name -> shell2eprj.workflow function name
@@ -158,6 +191,7 @@ TOOL_FUNCTIONS = {
     "shell2eprj_build_enclosure": "build_dual_enclosure",
     "shell2eprj_resolve_conflict": "resolve_eco_conflict",
     "shell2eprj_inspect_eprj3": "inspect_eprj3_project",
+    "shell2eprj_gate_check": "gate_check_project",
 }
 
 _SCHEMA_BY_TOOL = {tool["name"]: tool["inputSchema"] for tool in TOOLS}

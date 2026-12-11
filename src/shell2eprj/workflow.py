@@ -14,7 +14,9 @@
 
 from __future__ import annotations
 
+import html as _html
 import json
+import shutil
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable
@@ -67,10 +69,23 @@ __all__ = [
     "build_dual_enclosure",
     "resolve_eco_conflict",
     "write_report_pair",
+    "gate_check_project",
+    "evaluate_gate_decision",
+    "render_gate_report_md",
+    "render_gate_report_html",
 ]
 
 DEFAULT_EXE = Path("D:/lceda-pro/lceda-pro.exe")
 PCB_THICKNESS_MM = 1.6
+# 无壳模式下没有真实器件高度时的保守兜底净高（mm）
+DEFAULT_ENVELOPE_TOP_MM = 16.5
+DEFAULT_BOTTOM_CLEARANCE_MM = 3.0
+_GATE_MISSING_STATUSES = ("no_model", "mesh_dropped", "no_height")
+_MISSING_STATUS_LABELS = {
+    "no_model": "未绑定 3D 模型",
+    "mesh_dropped": "声明了 3D/网格模型但 STEP 导出缺失",
+    "no_height": "STEP 实体高度不足，无法判定撞壳",
+}
 
 _PATH_KEYS = (
     "board_step_path",
@@ -1258,3 +1273,767 @@ def inspect_eprj3_project(eprj3_path: Path) -> dict:
             f"分区限高约束 {len(height_regions)} 处。"
         ),
     }
+
+
+# --------------------------------------------------------------------------- #
+# 6) 无壳一键出厂门禁（Shell-less Gate Mode，纯 Python 判定 + 报告渲染）
+# --------------------------------------------------------------------------- #
+def _gate_layers(audit_result: Any) -> list[dict]:
+    """把审计结果摊平成"候选层"，兼容裸干涉结果与 audit_3d_project 报告嵌套。"""
+    layers: list[dict] = []
+    if isinstance(audit_result, dict):
+        layers.append(audit_result)
+        for key in ("interference_check", "final_interference_check", "audit", "audit_result"):
+            sub = audit_result.get(key)
+            if isinstance(sub, dict):
+                layers.append(sub)
+    return layers
+
+
+def _gate_number(mapping: Any, keys: Iterable[str]) -> float | None:
+    if not isinstance(mapping, dict):
+        return None
+    for key in keys:
+        if mapping.get(key) is None:
+            continue
+        try:
+            return float(mapping[key])
+        except (TypeError, ValueError):
+            continue
+    return None
+
+
+def _gate_coverage(audit_result: Any) -> dict:
+    for layer in _gate_layers(audit_result):
+        for key in ("coverage_audit", "coverage", "coverage_report"):
+            value = layer.get(key)
+            if isinstance(value, dict):
+                return value
+    return {}
+
+
+def _gate_max_number(layers: list[dict], keys: Iterable[str]) -> float | None:
+    values = [v for v in (_gate_number(layer, keys) for layer in layers) if v is not None]
+    return max(values) if values else None
+
+
+def _gate_collisions(layers: list[dict], kind: str) -> list[dict]:
+    keys = (
+        ("substrate_collisions", "substrate_collision_list", "board_collisions")
+        if kind == "substrate"
+        else ("shell_collisions", "shell_collision_list", "enclosure_collisions")
+    )
+    out: list[dict] = []
+    for layer in layers:
+        for key in keys:
+            value = layer.get(key)
+            if isinstance(value, list):
+                out.extend(item for item in value if isinstance(item, dict))
+    return out
+
+
+def _gate_collision_count(layers: list[dict], kind: str) -> int:
+    counts = [
+        v
+        for v in (
+            _gate_number(layer, (f"{kind}_collision_count", f"{kind}_collisions_count"))
+            for layer in layers
+        )
+        if v is not None
+    ]
+    return int(max(counts)) if counts else len(_gate_collisions(layers, kind))
+
+
+def _gate_conflict_refs(layers: list[dict], keys: Iterable[str]) -> list[str]:
+    refs: list[str] = []
+    for layer in layers:
+        for key in keys:
+            value = layer.get(key)
+            if not isinstance(value, list):
+                continue
+            for item in value:
+                ref = None
+                if isinstance(item, str):
+                    ref = item
+                elif isinstance(item, dict):
+                    ref = item.get("designator") or item.get("ref") or item.get("component") or item.get("name")
+                if ref and str(ref) not in refs:
+                    refs.append(str(ref))
+    return refs
+
+
+def _gate_unique(*groups: Iterable[str]) -> list[str]:
+    out: list[str] = []
+    for group in groups:
+        for ref in group or []:
+            ref = str(ref).strip()
+            if ref and ref not in out:
+                out.append(ref)
+    return out
+
+
+def _gate_collision_volume(items: list[dict]) -> float:
+    total = 0.0
+    for item in items:
+        value = _gate_number(item, ("intersection_volume_mm3", "volume_mm3", "interference_volume_mm3", "volume"))
+        if value:
+            total += value
+    return round(total, 3)
+
+
+def evaluate_gate_decision(audit_result: dict, min_coverage_ratio: float = 0.95) -> dict:
+    """出厂门禁硬判定（纯 Python，不依赖 build123d / 客户端）。
+
+    红线：
+    1. 3D 覆盖率低于上限，或存在未覆盖器件（no_model / mesh_dropped / no_height）且无高度 override，
+       判定 ``FAIL_INCOMPLETE_COVERAGE``，明确禁止宣称 0 干涉；
+    2. 存在基板干涉 / 外壳干涉，或未消解的限高、开窗冲突，判定 ``FAIL_MECHANICAL_CONFLICT``；
+    3. 只有覆盖率达标且干涉体积为 0 才 ``PASS``。
+    """
+    audit_result = audit_result if isinstance(audit_result, dict) else {}
+    min_ratio = float(min_coverage_ratio)
+    layers = _gate_layers(audit_result)
+    coverage = _gate_coverage(audit_result)
+
+    total = _gate_number(coverage, ("total_components", "total", "component_count", "total_count"))
+    mapped = _gate_number(coverage, ("mapped_count", "mapped", "covered_count"))
+    overridden = _gate_number(coverage, ("overridden_count",))
+    effective = _gate_number(coverage, ("effective_covered_count", "effective_covered"))
+
+    ratio: float | None
+    if total is not None and total > 0:
+        covered = effective if effective is not None else (mapped or 0.0) + (overridden or 0.0)
+        ratio = max(0.0, min(1.0, covered / total))
+    elif total is not None and total == 0:
+        ratio = 1.0
+    else:
+        ratio = _gate_number(coverage, ("coverage_ratio",))
+
+    component_count = _gate_max_number(layers, ("component_count", "total_components"))
+    coverage_unknown = False
+    if ratio is None:
+        if component_count is not None and component_count > 0:
+            coverage_unknown = True
+            ratio = 0.0
+        else:
+            ratio = 1.0
+
+    uncovered_refs = _gate_unique(coverage.get("uncovered_designators") or [])
+    status_groups: dict[str, list[str]] = {status: [] for status in _GATE_MISSING_STATUSES}
+    for comp in coverage.get("components") or []:
+        if not isinstance(comp, dict):
+            continue
+        status = comp.get("status")
+        if status in status_groups and not comp.get("override_applied"):
+            designator = comp.get("designator")
+            if designator:
+                status_groups[status].append(str(designator))
+    for status, refs in status_groups.items():
+        uncovered_refs = _gate_unique(uncovered_refs, refs)
+
+    reasons: list[dict] = []
+
+    def add_reason(code: str, message: str, refs: Iterable[str] | None = None) -> None:
+        reasons.append({
+            "code": code,
+            "severity": "error",
+            "message": message,
+            "refs": list(refs or []),
+        })
+
+    if coverage_unknown:
+        add_reason(
+            "COVERAGE_AUDIT_MISSING",
+            "审计结果里没有 coverage_audit 覆盖率数据，无法证明全部器件已纳入干涉判定，按红线直接拦截。",
+        )
+    if ratio < min_ratio - 1e-9:
+        add_reason(
+            "COVERAGE_RATIO_BELOW_MIN",
+            f"3D 模型覆盖率 {ratio * 100:.1f}% 低于红线 {min_ratio * 100:.1f}%，不够格作为出厂依据。",
+            uncovered_refs[:20],
+        )
+    if uncovered_refs:
+        add_reason(
+            "COVERAGE_INCOMPLETE",
+            f"仍有 {len(uncovered_refs)} 颗器件未纳入 3D 干涉判定，禁止宣称 0 干涉。",
+            uncovered_refs[:20],
+        )
+    for status in _GATE_MISSING_STATUSES:
+        refs = status_groups[status]
+        count = _gate_number(coverage, (f"{status}_count",))
+        if refs or (count and count > 0):
+            add_reason(
+                f"COVERAGE_{status.upper()}",
+                f"{len(refs) or int(count or 0)} 颗器件 {_MISSING_STATUS_LABELS[status]}。",
+                refs[:20],
+            )
+
+    volume = _gate_max_number(
+        layers,
+        (
+            "total_interference_volume_mm3",
+            "total_collision_volume_mm3",
+            "interference_volume_mm3",
+            "collision_volume_mm3",
+        ),
+    )
+    volume = round(volume or 0.0, 3)
+
+    substrate = _gate_collisions(layers, "substrate")
+    shell = _gate_collisions(layers, "shell")
+    substrate_count = _gate_collision_count(layers, "substrate")
+    shell_count = _gate_collision_count(layers, "shell")
+
+    substrate_refs = _gate_unique([str(c.get("designator")) for c in substrate if c.get("designator")])
+    shell_refs = _gate_unique([str(c.get("designator")) for c in shell if c.get("designator")])
+
+    if substrate or substrate_count > 0:
+        add_reason(
+            "SUBSTRATE_INTERFERENCE",
+            f"基板干涉 {max(substrate_count, len(substrate))} 处，干涉体积 {_gate_collision_volume(substrate)} mm3。",
+            substrate_refs[:20],
+        )
+    if shell or shell_count > 0:
+        add_reason(
+            "SHELL_INTERFERENCE",
+            f"外壳干涉 {max(shell_count, len(shell))} 处，干涉体积 {_gate_collision_volume(shell)} mm3。",
+            shell_refs[:20],
+        )
+    if volume > 1e-9 and not substrate and not shell and substrate_count == 0 and shell_count == 0:
+        add_reason("TOTAL_INTERFERENCE", f"总干涉体积 {volume} mm3，大于 0 即不可出厂。")
+
+    height_conflicts = _gate_conflict_refs(
+        layers, ("height_conflicts", "unresolved_height_conflicts", "height_conflict_refs")
+    )
+    opening_conflicts = _gate_conflict_refs(
+        layers, ("opening_conflicts", "opening_misalignments", "opening_conflict_refs")
+    )
+    if height_conflicts:
+        add_reason("HEIGHT_CONFLICT", f"存在 {len(height_conflicts)} 处未消解的限高冲突。", height_conflicts[:20])
+    if opening_conflicts:
+        add_reason("OPENING_CONFLICT", f"存在 {len(opening_conflicts)} 处未消解的开窗冲突。", opening_conflicts[:20])
+
+    conflict_refs = _gate_unique(substrate_refs, shell_refs, height_conflicts, opening_conflicts)
+    coverage_ok = (
+        not coverage_unknown
+        and ratio >= min_ratio - 1e-9
+        and not uncovered_refs
+        and not bool(coverage.get("incomplete"))
+    )
+    mechanical_conflict = bool(
+        volume > 1e-9
+        or substrate
+        or shell
+        or substrate_count > 0
+        or shell_count > 0
+        or height_conflicts
+        or opening_conflicts
+    )
+
+    if not coverage_ok:
+        status = "FAIL_INCOMPLETE_COVERAGE"
+    elif mechanical_conflict:
+        status = "FAIL_MECHANICAL_CONFLICT"
+    else:
+        status = "PASS"
+    gate_passed = status == "PASS"
+
+    fix_suggestions: list[str] = []
+    if not gate_passed:
+        if coverage_unknown:
+            fix_suggestions.append(
+                "重跑 audit-3d：确认 mcad_step.coverage_audit 正常执行，报告里必须带 coverage_audit 才能做门禁判定。"
+            )
+        if uncovered_refs:
+            fix_suggestions.append(
+                "用 audit-3d 生成的 height_override.template.json，为 "
+                f"{'、'.join(uncovered_refs[:8])} 等器件填写 height_mm 后加 --height-overrides 重测。"
+            )
+            fix_suggestions.append(
+                "能补 STEP 模型的器件先在嘉立创 EDA 里绑定 3D 模型，再重新导出整板 STEP；纯网格模型请换成 STEP。"
+            )
+        if ratio < min_ratio - 1e-9 and not uncovered_refs:
+            fix_suggestions.append(
+                f"覆盖率 {ratio * 100:.1f}% 低于 {min_ratio * 100:.1f}%：补齐缺失器件的模型或高度表，直到覆盖率达到红线。"
+            )
+        if substrate:
+            fix_suggestions.append(
+                "基板干涉优先按报告里的 recommended_notch 挖沉板槽（build-enclosure 可自动挖），不要直接改板框外形。"
+            )
+        if shell:
+            refs_text = "、".join(shell_refs[:8]) or "撞壳器件"
+            fix_suggestions.append(
+                f"{refs_text} 撞外壳：调大默认外壳 max_top_component_mm / top_margin_mm，或用 resolve-conflict 做顶盖避让窗。"
+            )
+        if height_conflicts or opening_conflicts:
+            fix_suggestions.append(
+                "限高/开窗冲突先在 ECO 里消解：改壳开窗或挪件，复跑 gate-check 到冲突清零再出厂。"
+            )
+        if not fix_suggestions:
+            fix_suggestions.append("复核审计输入后重新运行 gate-check。")
+
+    audit_status = None
+    for layer in layers:
+        if layer.get("audit_status"):
+            audit_status = layer.get("audit_status")
+            break
+
+    return {
+        "gate_passed": gate_passed,
+        "status": status,
+        "coverage_ratio": round(ratio, 4),
+        "min_coverage_ratio": round(min_ratio, 4),
+        "interference_volume_mm3": round(volume, 6),
+        "uncovered_refs": uncovered_refs,
+        "conflict_refs": conflict_refs,
+        "reasons": reasons,
+        "fix_suggestions": fix_suggestions,
+        "audit_status": audit_status,
+        "component_count": int(component_count) if component_count is not None else None,
+        "checked_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "summary": (
+            f"门禁{'通过' if gate_passed else '拦截'}（{status}）：覆盖率 {ratio * 100:.1f}%"
+            f"（红线 {min_ratio * 100:.1f}%），干涉体积 {volume} mm3，"
+            f"未覆盖器件 {len(uncovered_refs)} 颗，冲突器件 {len(conflict_refs)} 颗。"
+        ),
+    }
+
+
+_GATE_REPORT_CSS = """
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px 22px 44px; background: #ffffff; color: #1f2937;
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    font-size: 14px; line-height: 1.65;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; }
+  h1 { font-size: 21px; font-weight: 600; margin: 0 0 4px; }
+  h2 { font-size: 15px; font-weight: 600; margin: 0 0 10px; }
+  .meta { color: #6b7280; font-size: 12px; margin-bottom: 20px; }
+  .card {
+    background: #f6f7f9; border: 1px solid #e2e6ec; border-radius: 4px;
+    padding: 16px 18px; margin-bottom: 16px;
+  }
+  table { width: 100%; border-collapse: collapse; background: #ffffff; }
+  th, td { border-bottom: 1px solid #e2e6ec; padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { font-size: 12px; font-weight: 600; color: #4b5563; background: #f6f7f9; white-space: nowrap; }
+  tr:last-child td { border-bottom: none; }
+  .bad { color: #b91c1c; font-weight: 600; }
+  .plain { color: #1f2937; }
+  .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  ul, ol { margin: 6px 0 0; padding-left: 20px; }
+  .note { color: #6b7280; font-size: 12px; }
+"""
+
+
+def _gate_md_cell(value: Any) -> str:
+    return str("" if value is None else value).replace("|", "\\|").replace("\n", " ")
+
+
+def render_gate_report_md(gate_report: dict) -> str:
+    """渲染可直接贴进 GitHub PR / Issue 评论的中文 Markdown 门禁报告（无 emoji）。"""
+    report = gate_report if isinstance(gate_report, dict) else {}
+    passed = bool(report.get("gate_passed"))
+    status = str(report.get("status") or ("PASS" if passed else "FAIL"))
+    coverage = report.get("coverage_ratio")
+    min_coverage = report.get("min_coverage_ratio")
+    volume = report.get("interference_volume_mm3")
+    uncovered = report.get("uncovered_refs") or []
+    conflicts = report.get("conflict_refs") or []
+    reasons = report.get("reasons") or []
+    suggestions = report.get("fix_suggestions") or []
+
+    lines: list[str] = ["# Shell2Eprj 出厂门禁报告", ""]
+    lines.append(f"- 结论：**{'通过' if passed else '未通过'}**（状态码 `{status}`）")
+    if coverage is not None:
+        lines.append(f"- 3D 模型覆盖率：{float(coverage) * 100:.1f}%（红线 {float(min_coverage or 0) * 100:.1f}%）")
+    if volume is not None:
+        lines.append(f"- 干涉体积：{volume} mm3")
+    lines.append(f"- 未覆盖器件：{'、'.join(map(str, uncovered)) if uncovered else '无'}")
+    lines.append(f"- 冲突器件：{'、'.join(map(str, conflicts)) if conflicts else '无'}")
+    for key, label in (("project", "工程"), ("safe_project_path", "安全副本"), ("shell_step_path", "外壳 STEP")):
+        if report.get(key):
+            lines.append(f"- {label}：`{report[key]}`")
+    if report.get("checked_at"):
+        lines.append(f"- 生成时间：{report['checked_at']}")
+    lines.append("")
+
+    if not passed:
+        lines += ["## 拦截原因", ""]
+        if reasons:
+            lines.append("| 严重级别 | 代码 | 说明 | 器件 |")
+            lines.append("| --- | --- | --- | --- |")
+            for item in reasons:
+                if not isinstance(item, dict):
+                    continue
+                lines.append(
+                    "| "
+                    + " | ".join(
+                        (
+                            _gate_md_cell(item.get("severity") or "error"),
+                            _gate_md_cell(item.get("code")),
+                            _gate_md_cell(item.get("message")),
+                            _gate_md_cell("、".join(map(str, item.get("refs") or [])) or "-"),
+                        )
+                    )
+                    + " |"
+                )
+            lines.append("")
+        else:
+            lines += ["未生成结构化拦截原因，请查看 gate_report.json。", ""]
+
+        lines += ["## 修复建议", ""]
+        if suggestions:
+            for index, item in enumerate(suggestions, 1):
+                lines.append(f"{index}. {item}")
+        else:
+            lines.append("1. 复核审计输入后重新运行 gate-check。")
+        lines.append("")
+
+    lines += [
+        "## 判定规则",
+        "",
+        f"- 覆盖率必须不低于 {float(min_coverage or 0) * 100:.1f}%，且没有未覆盖器件；",
+        "- 基板干涉与外壳干涉体积必须为 0，且没有未消解的限高 / 开窗冲突；",
+        "- 任一条不满足即拦截，不允许宣称 0 干涉或直接出厂。",
+        "",
+    ]
+    if report.get("summary"):
+        lines += [f"> {report['summary']}", ""]
+    lines.append("本报告由 Shell2Eprj 自动生成，数据来自本地 3D 干涉审计与覆盖率审计。")
+    return "\n".join(lines)
+
+
+def render_gate_report_html(gate_report: dict) -> str:
+    """渲染单文件离线中文 HTML 门禁报告（白底浅灰卡，仅异常项标红，无渐变无发光点）。"""
+    report = gate_report if isinstance(gate_report, dict) else {}
+    passed = bool(report.get("gate_passed"))
+    status = str(report.get("status") or ("PASS" if passed else "FAIL"))
+    coverage = report.get("coverage_ratio")
+    min_coverage = report.get("min_coverage_ratio")
+    volume = report.get("interference_volume_mm3")
+    uncovered = report.get("uncovered_refs") or []
+    conflicts = report.get("conflict_refs") or []
+    reasons = report.get("reasons") or []
+    suggestions = report.get("fix_suggestions") or []
+
+    def esc(value: Any) -> str:
+        return _html.escape("" if value is None else str(value))
+
+    verdict_class = "plain" if passed else "bad"
+    verdict_text = "通过" if passed else "未通过"
+
+    rows: list[str] = []
+    rows.append(
+        "<tr><td>结论</td>"
+        f'<td class="{verdict_class}">{verdict_text}（{esc(status)}）</td></tr>'
+    )
+    if coverage is not None:
+        coverage_text = f"{float(coverage) * 100:.1f}%"
+        if min_coverage is not None:
+            coverage_text += f"（红线 {float(min_coverage) * 100:.1f}%）"
+        coverage_class = "plain" if passed else ("bad" if float(coverage) < float(min_coverage or 0) - 1e-9 else "plain")
+        rows.append(f'<tr><td>3D 模型覆盖率</td><td class="num {coverage_class}">{coverage_text}</td></tr>')
+    if volume is not None:
+        volume_class = "bad" if float(volume) > 1e-9 else "plain"
+        rows.append(f'<tr><td>干涉体积</td><td class="num {volume_class}">{esc(volume)} mm3</td></tr>')
+    rows.append(
+        f'<tr><td>未覆盖器件</td><td class="{"bad" if uncovered else "plain"}">'
+        f'{"、".join(map(esc, uncovered)) if uncovered else "无"}</td></tr>'
+    )
+    rows.append(
+        f'<tr><td>冲突器件</td><td class="{"bad" if conflicts else "plain"}">'
+        f'{"、".join(map(esc, conflicts)) if conflicts else "无"}</td></tr>'
+    )
+    for key, label in (("project", "工程"), ("safe_project_path", "安全副本"), ("shell_step_path", "外壳 STEP")):
+        if report.get(key):
+            rows.append(f"<tr><td>{label}</td><td>{esc(report[key])}</td></tr>")
+    if report.get("checked_at"):
+        rows.append(f"<tr><td>生成时间</td><td>{esc(report['checked_at'])}</td></tr>")
+
+    reason_rows: list[str] = []
+    for item in reasons:
+        if not isinstance(item, dict):
+            continue
+        reason_rows.append(
+            "<tr>"
+            f'<td class="bad">{esc(item.get("severity") or "error")}</td>'
+            f"<td>{esc(item.get('code'))}</td>"
+            f"<td>{esc(item.get('message'))}</td>"
+            f"<td>{esc('、'.join(map(str, item.get('refs') or [])) or '-')}</td>"
+            "</tr>"
+        )
+
+    suggestions_html = "".join(f"<li>{esc(item)}</li>" for item in suggestions) or "<li>复核审计输入后重新运行 gate-check。</li>"
+    summary_html = f'<p class="note">{esc(report.get("summary"))}</p>' if report.get("summary") else ""
+
+    reasons_section = ""
+    if not passed:
+        reasons_section = (
+            "<section class=\"card\"><h2>拦截原因</h2>"
+            + (
+                "<table><thead><tr><th>严重级别</th><th>代码</th><th>说明</th><th>器件</th></tr></thead><tbody>"
+                + "".join(reason_rows)
+                + "</tbody></table>"
+                if reason_rows
+                else "<p>未生成结构化拦截原因，请查看 gate_report.json。</p>"
+            )
+            + "</section>"
+            "<section class=\"card\"><h2>修复建议</h2>"
+            f"<ol>{suggestions_html}</ol></section>"
+        )
+
+    return (
+        "<!DOCTYPE html>\n"
+        '<html lang="zh-CN">\n<head>\n<meta charset="utf-8">\n'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        "<title>Shell2Eprj 出厂门禁报告</title>\n"
+        f"<style>{_GATE_REPORT_CSS}</style>\n</head>\n<body>\n<div class=\"wrap\">\n"
+        "<h1>Shell2Eprj 出厂门禁报告</h1>\n"
+        f'<div class="meta">状态码 {esc(status)} · 判定规则：覆盖率达标且干涉为 0 才允许出厂</div>\n'
+        "<section class=\"card\"><h2>判定摘要</h2>"
+        "<table><tbody>" + "".join(rows) + "</tbody></table>"
+        f"{summary_html}</section>\n"
+        f"{reasons_section}\n"
+        "<section class=\"card\"><h2>判定规则</h2><ul>"
+        f"<li>覆盖率必须不低于 {float(min_coverage or 0) * 100:.1f}%，且没有未覆盖器件；</li>"
+        "<li>基板干涉与外壳干涉体积必须为 0，且没有未消解的限高 / 开窗冲突；</li>"
+        "<li>任一条不满足即拦截，不允许宣称 0 干涉或直接出厂。</li>"
+        "</ul></section>\n"
+        '<p class="note">本报告由 Shell2Eprj 自动生成，数据来自本地 3D 干涉审计与覆盖率审计。</p>\n'
+        "</div>\n</body>\n</html>\n"
+    )
+
+
+def _gate_override_heights(height_overrides_path: Path | None) -> list[float]:
+    if not height_overrides_path:
+        return []
+    path = Path(height_overrides_path)
+    if not path.exists():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except Exception:
+        return []
+    heights: list[float] = []
+    entries = data.get("components") if isinstance(data, dict) else data
+    if isinstance(entries, dict):
+        entries = [dict(value, designator=key) if isinstance(value, dict) else {"designator": key, "height_mm": value}
+                   for key, value in entries.items()]
+    for item in entries or []:
+        if isinstance(item, dict) and item.get("height_mm") is not None:
+            try:
+                height = float(item["height_mm"])
+            except (TypeError, ValueError):
+                continue
+            if height > 0:
+                heights.append(height)
+    return heights
+
+
+def _prepare_safe_project(project: Path, out_dir: Path, exe_path: Path) -> Path:
+    """把输入工程复制/转换到 out_dir 下的安全副本，绝不改动原工程。"""
+    project = Path(project)
+    suffix = project.suffix.lower()
+    if suffix == ".epro2":
+        bridge = JlcedaCliBridge(Path(exe_path))
+        converted = bridge.convert_epro2_to_eprj3(project, out_dir / "safe_convert")
+        if not converted.get("ok") or not converted.get("eprj3_path"):
+            detail = {k: v for k, v in converted.items() if k != "invoke"}
+            raise RuntimeError(f".epro2 安全转换失败：{json.dumps(detail, ensure_ascii=False, default=str)}")
+        return Path(converted["eprj3_path"])
+    if suffix != ".eprj3":
+        raise ValueError(f"只支持 .eprj3 / .epro2 工程，收到：{project.name}")
+    if not project.exists():
+        raise FileNotFoundError(f"找不到工程文件：{project}")
+
+    src_root = project.parent
+    safe_root = out_dir / "safe_copy" / f"{project.stem}_safe"
+    if safe_root.exists():
+        shutil.rmtree(safe_root)
+    safe_root.mkdir(parents=True)
+    safe_eprj3 = safe_root / project.name
+    shutil.copy2(project, safe_eprj3)
+    ignore = shutil.ignore_patterns("*.stl", "*.STL", "*.3mf", "*.step", "*.stp", "*.STEP", "*.STP")
+    for sub in ("pcb", "sch"):
+        src_sub = src_root / sub
+        if src_sub.is_dir():
+            shutil.copytree(src_sub, safe_root / sub, ignore=ignore)
+    for name in ("eprj3-intro.md",):
+        src_file = src_root / name
+        if src_file.is_file():
+            shutil.copy2(src_file, safe_root / name)
+    for epcb in sorted(src_root.glob("*.epcb2")):
+        shutil.copy2(epcb, safe_root / epcb.name)
+    return safe_eprj3
+
+
+def _generate_default_envelope(
+    eprj3_path: Path,
+    out_dir: Path,
+    clearance_xy_mm: float,
+    wall_thickness_mm: float,
+    top_margin_mm: float,
+    height_overrides_path: Path | None = None,
+) -> tuple[Path, dict]:
+    """无壳模式：按板框 + 保守净高自动生成一个工业标准外壳 STEP。"""
+    _epcb2, doc = _load_doc(eprj3_path)
+    outline = [(float(x), float(y)) for x, y in doc.get_board_outline_mm()]
+    if len(outline) < 3:
+        raise RuntimeError("板框有效顶点不足 3 个，无法自动生成默认外壳")
+    inspection = inspect_eprj3_project(eprj3_path)
+
+    static_top = 0.0
+    for value in (inspection.get("height_rules_mm") or {}).values():
+        try:
+            static_top = max(static_top, float(value))
+        except (TypeError, ValueError):
+            continue
+    override_heights = _gate_override_heights(height_overrides_path)
+    if override_heights:
+        static_top = max(static_top, max(override_heights))
+    if static_top <= 0:
+        static_top = DEFAULT_ENVELOPE_TOP_MM
+
+    max_top = round(static_top + float(top_margin_mm), 3)
+    spec = EnclosureSpec(
+        outline_points_mm=outline,
+        pcb_thickness_mm=PCB_THICKNESS_MM,
+        max_top_component_mm=max_top,
+        bottom_clearance_mm=DEFAULT_BOTTOM_CLEARANCE_MM,
+        wall_thickness_mm=float(wall_thickness_mm),
+        board_xy_clearance_mm=float(clearance_xy_mm),
+        first_layer_antichamfer_mm=0.4,
+        enable_snap_fit=False,
+        enable_hex_vents=False,
+    )
+    envelope_dir = out_dir / "default_envelope"
+    payload = generate_parametric_enclosure(spec, envelope_dir)
+    payload = dict(payload) if isinstance(payload, dict) else {}
+    step = Path(payload.get("assembly_step") or envelope_dir / "enclosure_assembly.step")
+    if not step.exists():
+        found = _find_first(envelope_dir, ("*assembly*.step", "*.step", "*.stp"))
+        if found is not None:
+            step = found
+    if not step.exists():
+        raise RuntimeError("默认外壳 STEP 未生成（build123d 依赖缺失或几何生成失败）")
+
+    payload.update({
+        "mode": "shell_less_default_envelope",
+        "outline_point_count": len(outline),
+        "static_top_height_mm": round(static_top, 3),
+        "top_margin_mm": round(float(top_margin_mm), 3),
+        "max_top_component_mm": max_top,
+        "board_xy_clearance_mm": float(clearance_xy_mm),
+        "wall_thickness_mm": float(wall_thickness_mm),
+    })
+    return step, payload
+
+
+def _write_gate_reports(gate_report: dict, out_dir: Path) -> dict:
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    json_path = out_dir / "gate_report.json"
+    md_path = out_dir / "gate_report.md"
+    html_path = out_dir / "gate_report.html"
+    json_path.write_text(
+        json.dumps(gate_report, ensure_ascii=False, indent=2, default=str),
+        encoding="utf-8",
+    )
+    md_path.write_text(render_gate_report_md(gate_report), encoding="utf-8")
+    html_path.write_text(render_gate_report_html(gate_report), encoding="utf-8")
+    return {"json": str(json_path), "markdown": str(md_path), "html": str(html_path)}
+
+
+def gate_check_project(
+    eprj3_path: Path,
+    out_dir: Path,
+    shell_step_path: Path | None = None,
+    clearance_xy_mm: float = 0.4,
+    wall_thickness_mm: float = 2.0,
+    top_margin_mm: float = 1.0,
+    min_coverage_ratio: float = 0.95,
+    height_overrides_path: Path | None = None,
+    exe_path: Path = DEFAULT_EXE,
+) -> dict:
+    """无壳一键出厂门禁：单文件输入，自动补默认外壳，跑 3D 审计并输出门禁三件套。
+
+    输入 ``.eprj3`` 或 ``.epro2``；两种都会先做安全副本，原工程一个字节都不改。
+    ``shell_step_path is None`` 时进入无壳模式，在 ``out_dir/default_envelope/``
+    生成保守工业标准外壳 STEP，再交给 :func:`audit_3d_project` 做覆盖率与干涉红线审计。
+    """
+    project = Path(eprj3_path)
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    exe_path = Path(exe_path)
+    height_overrides_path = Path(height_overrides_path) if height_overrides_path else None
+
+    context: dict[str, Any] = {
+        "task": "gate_check_project",
+        "project": str(project),
+        "out_dir": str(out_dir),
+        "mode": "shell_less" if shell_step_path is None else "with_shell",
+    }
+    shell_for_audit = Path(shell_step_path) if shell_step_path is not None else None
+    audit_result: dict = {}
+
+    try:
+        safe_project = _prepare_safe_project(project, out_dir, exe_path)
+        context["safe_project_path"] = str(safe_project)
+        if shell_for_audit is None:
+            generated_shell, envelope_payload = _generate_default_envelope(
+                safe_project,
+                out_dir,
+                clearance_xy_mm=clearance_xy_mm,
+                wall_thickness_mm=wall_thickness_mm,
+                top_margin_mm=top_margin_mm,
+                height_overrides_path=height_overrides_path,
+            )
+            shell_for_audit = generated_shell
+            context["generated_shell_step"] = str(generated_shell)
+            context["envelope"] = envelope_payload
+        context["shell_step_path"] = str(shell_for_audit)
+        audit_result = audit_3d_project(
+            safe_project,
+            shell_step_path=shell_for_audit,
+            work_dir=out_dir / "audit_work",
+            exe_path=exe_path,
+            height_override_path=height_overrides_path,
+        )
+    except Exception as exc:  # noqa: BLE001 - 门禁必须产出可解释的拦截报告
+        context["audit_error"] = f"{type(exc).__name__}: {exc}"
+        audit_result = {"ok": False, "error": context["audit_error"], "coverage": None}
+
+    gate_report = evaluate_gate_decision(audit_result, min_coverage_ratio=min_coverage_ratio)
+
+    interference = audit_result.get("interference_check") if isinstance(audit_result, dict) else None
+    interference = interference if isinstance(interference, dict) else {}
+    if interference.get("ok") is False or (isinstance(audit_result, dict) and audit_result.get("ok") is False):
+        if not gate_report["reasons"]:
+            gate_report["reasons"].append({
+                "code": "AUDIT_FAILED",
+                "severity": "error",
+                "message": f"3D 审计未完成：{interference.get('error') or audit_result.get('error') or '未知原因'}",
+                "refs": [],
+            })
+        gate_report["gate_passed"] = False
+        gate_report["status"] = "FAIL_INCOMPLETE_COVERAGE"
+        gate_report["fix_suggestions"].append(
+            "先修好 3D 审计链路（整板 STEP 导出 / build123d / 客户端 DRC），再重跑 gate-check。"
+        )
+
+    gate_report.update(context)
+    gate_report["audit_summary"] = {
+        "audit_status": audit_result.get("audit_status") if isinstance(audit_result, dict) else None,
+        "component_count": audit_result.get("component_count") if isinstance(audit_result, dict) else None,
+        "substrate_collision_count": audit_result.get("substrate_collision_count") if isinstance(audit_result, dict) else None,
+        "shell_collision_count": audit_result.get("shell_collision_count") if isinstance(audit_result, dict) else None,
+        "total_collision_volume_mm3": audit_result.get("total_collision_volume_mm3") if isinstance(audit_result, dict) else None,
+        "coverage_incomplete": audit_result.get("coverage_incomplete") if isinstance(audit_result, dict) else None,
+    }
+    gate_report["gate_exit_code"] = 0 if gate_report["gate_passed"] else 2
+    gate_report["reports"] = _write_gate_reports(gate_report, out_dir)
+    gate_report["report_paths"] = gate_report["reports"]
+    # 报告里已写入一次，这里再写一次以包含 reports / report_paths 路径字段
+    _write_gate_reports(gate_report, out_dir)
+    return gate_report

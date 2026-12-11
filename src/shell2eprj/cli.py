@@ -5,6 +5,7 @@
     import-shell     把外壳 STEP 的 PCB 约束写回 .epcb2
     build-enclosure  双档外壳（嘉立创原生 + 工业增强）并闭环复验
     resolve-conflict ECO 冲突消解（改壳 / 挪件）
+    gate-check       无壳一键出厂门禁（单工程文件，自动补默认壳并出三件套报告）
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from .workflow import (
     DEFAULT_EXE,
     audit_3d_project,
     build_dual_enclosure,
+    gate_check_project,
     import_shell_to_eprj3,
     resolve_eco_conflict,
     write_report_pair,
@@ -26,6 +28,12 @@ from .workflow import (
 
 def _pretty(payload: dict) -> str:
     return json.dumps(payload, ensure_ascii=False, indent=2, default=str)
+
+
+def default_gate_out_dir(project: Path) -> Path:
+    """gate-check 未指定 --out-dir 时，默认落在工程同级的 <工程名>_gate_out。"""
+    project = Path(project)
+    return project.parent / f"{project.stem}_gate_out"
 
 
 def _emit(report: dict, out_report: Path | None) -> int:
@@ -95,6 +103,19 @@ def build_parser() -> argparse.ArgumentParser:
                      help="外部阶梯外壳 STEP（可选；提供时按该外壳判定碰撞）")
     _add_common(eco)
 
+    gate = subs.add_parser("gate-check", help="无壳一键出厂门禁（单工程文件，自动补默认壳并出三件套报告）")
+    gate.add_argument("--eprj3", "--project", dest="eprj3", type=Path, required=True,
+                      help=".eprj3 或 .epro2 工程文件（--project 同义）")
+    gate.add_argument("--out-dir", type=Path, default=None,
+                      help="门禁报告与默认外壳输出目录（留空则放在工程同级的 <工程名>_gate_out）")
+    gate.add_argument("--shell-step", type=Path, default=None,
+                      help="已有外壳 STEP（可选；留空即无壳模式，自动生成保守默认外壳）")
+    gate.add_argument("--min-coverage", "--min-coverage-ratio", dest="min_coverage",
+                      type=float, default=0.95, help="3D 覆盖率红线，0-1（默认 0.95）")
+    gate.add_argument("--height-overrides", "--height-override", dest="height_overrides",
+                      type=Path, default=None, help="缺失 3D 模型器件高度补充表 JSON（可选）")
+    gate.add_argument("--exe", type=Path, default=DEFAULT_EXE, help="lceda-pro 可执行文件路径")
+
     conv = subs.add_parser("convert-epro2", help="把旧版 .epro2 工程无损转换为本地 .eprj3 文件夹")
     conv.add_argument("--epro2", type=Path, required=True, help=".epro2 归档文件")
     conv.add_argument("--out-dir", type=Path, required=True, help="输出文件夹")
@@ -127,6 +148,19 @@ def main(argv: list[str] | None = None) -> int:
         res = bridge.convert_epro2_to_eprj3(args.epro2, args.out_dir, target_pcb_name=args.pcb_name)
         print(_pretty(res))
         return 0 if res.get("ok") else 1
+
+    if args.command == "gate-check":
+        report = gate_check_project(
+            eprj3_path=args.eprj3,
+            out_dir=args.out_dir or default_gate_out_dir(args.eprj3),
+            shell_step_path=args.shell_step,
+            min_coverage_ratio=args.min_coverage,
+            height_overrides_path=args.height_overrides,
+            exe_path=Path(args.exe),
+        )
+        print(_pretty(report))
+        print(f"\n【结论】{report.get('summary', '见上方 JSON')}", file=sys.stderr)
+        return 0 if report.get("gate_passed") else 2
 
     out_report = Path(args.out_report) if args.out_report else None
     exe_path = Path(args.exe)
