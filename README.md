@@ -22,6 +22,20 @@ python tests/run_full_verification.py --fast                        # 3 秒跑�
 
 > 3 行命令 5 分钟复现与社区回执指引见 [docs/QUICKSTART_5MIN.md](docs/QUICKSTART_5MIN.md)；硬件仓库 PR 自动拦截模板见 [.github/workflows/shell2eprj-gate-template.yml](.github/workflows/shell2eprj-gate-template.yml)。
 
+## 第三方开源真板无壳出厂门禁实测（5 块 GitHub 公开板 · 共 554 颗真实器件）
+
+无需外部外壳 STEP，直接对 5 个公开 GitHub 嘉立创 `.epro2` 工程执行单文件 `gate-check`（完整实测明细与复现命令见 [docs/REAL_OPEN_SOURCE_BENCHMARK.md](docs/REAL_OPEN_SOURCE_BENCHMARK.md)）：
+
+| 开源项目 | Stars | 协议 | 器件数 | 3D 覆盖率 | 实测干涉 | 门禁拦截结论 | 耗时 |
+|---|---:|---|---:|---:|---:|---|---:|
+| [YHorizon-Robot/YHorizon-JM](https://github.com/YHorizon-Robot/YHorizon-JM) | 442 | Open Source | 126 | 90.5% | 0.0 mm³ | `FAIL_INCOMPLETE_COVERAGE`（12 颗无模型） | 112.2s |
+| [rhodesepass/hardware](https://github.com/rhodesepass/hardware) | 252 | CERN-OHL-P-2.0 | 147 | 24.5% | **101.551 mm³** | `FAIL_INCOMPLETE_COVERAGE`（23 颗网格漏导 + 基板干涉） | 89.6s |
+| [YUAXI/HomeAssistant-PWM-Fan-Controlx4](https://github.com/YUAXI/HomeAssistant-PWM-Fan-Controlx4) | 59 | MIT | 64 | 0.0% | 0.0 mm³ | `FAIL_INCOMPLETE_COVERAGE`（整板缺 3D 模型阻断误判） | 72.8s |
+| [Prateek-elec/single-channel-bldc-esc](https://github.com/Prateek-elec/single-channel-bldc-esc) | 0 | MIT | 131 | 84.7% | 0.0 mm³ | `FAIL_INCOMPLETE_COVERAGE`（弧线板框自愈，零误报） | 30.5s |
+| [PrashantHalai-212/STM32-FLIGHT-CONTROLLER](https://github.com/PrashantHalai-212/STM32-FLIGHT-CONTROLLER) | 0 | MIT | 86 | 84.9% | 0.0 mm³ | `FAIL_INCOMPLETE_COVERAGE`（弧线板框自愈，零误报） | 28.5s |
+
+> **关键发现**：5/5 真实第三方开源工程均存在不同程度的 3D 模型缺失或网格漏导（覆盖率 0%–90.5%），普通 3D 工具极易误报“0 干涉”；同时在真板实测中直接暴露并修复了稀疏弧线板框退化包络与嵌套冲突双重计数两项边界 Bug（`f869641`）。
+
 ## 一、项目定位与生态互补价值（与官方 `eext-pcb-enclosure-generator` 精准互补）
 
 硬件产品化过程中，**70% 以上属于“先定结构外壳（SolidWorks/CAD），再在受限空间内画 PCB”或“结构改版压薄迫使 PCB 避让”的反向协同场景**。
