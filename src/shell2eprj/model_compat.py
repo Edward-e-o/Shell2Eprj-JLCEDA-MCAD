@@ -50,6 +50,13 @@ TOOL_ALIASES = {
     "preorder_gate": "shell2eprj_gate_check",
     "出厂门禁": "shell2eprj_gate_check",
     "无壳检查": "shell2eprj_gate_check",
+    "export_step": "shell2eprj_export_step",
+    "export-step": "shell2eprj_export_step",
+    "safe_export_step": "shell2eprj_export_step",
+    "export_step_with_self_check": "shell2eprj_export_step",
+    "导出自检": "shell2eprj_export_step",
+    "带自检导出": "shell2eprj_export_step",
+    "安全导出": "shell2eprj_export_step",
 }
 
 ARG_ALIASES = {
@@ -74,6 +81,10 @@ ARG_ALIASES = {
     "output_path": "out_dir",
     "dest_dir": "out_dir",
     "dir": "out_dir",
+    "out_step": "out_step_path",
+    "step_out": "out_step_path",
+    "export_step_path": "out_step_path",
+    "target_step": "out_step_path",
     # millimetre parameters
     "wall_clearance": "wall_clearance_mm",
     "clearance_mm": "wall_clearance_mm",

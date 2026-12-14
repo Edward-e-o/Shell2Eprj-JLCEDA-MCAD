@@ -37,7 +37,8 @@ DEFAULT_EXE = Path("D:/lceda-pro/lceda-pro.exe")
 REPO_ROOT = Path(__file__).resolve().parents[2]
 UI_HTML_PATH = Path(__file__).resolve().parent / "ui_studio.html"
 CASES_DIR = REPO_ROOT / "tests" / "cases"
-EXTENSION_EEXT = REPO_ROOT / "extension" / "dist" / "eext-shell2eprj-studio_v1.0.0.eext"
+_EEXT_CANDIDATES = sorted((REPO_ROOT / "extension" / "dist").glob("eext-shell2eprj-studio_v*.eext"))
+EXTENSION_EEXT = _EEXT_CANDIDATES[-1] if _EEXT_CANDIDATES else (REPO_ROOT / "extension" / "dist" / "eext-shell2eprj-studio_v1.1.0.eext")
 
 
 def _detect_cad_python_cmd() -> list[str]:
@@ -467,17 +468,35 @@ class JobManager:
                 if payload.get("shell_step_path"):
                     cli_args += ["--shell-step", str(payload["shell_step_path"])]
             elif task == "gate-check":
+                gate_out = out_dir / "gate_out"
+                report_json = gate_out / "gate_report.json"
                 cli_args += [
                     "--eprj3", str(proj_path),
-                    "--out-dir", str(out_dir / "gate_out"),
+                    "--out-dir", str(gate_out),
                     "--min-coverage", str(payload.get("min_coverage", 0.95)),
-                    "--out-report", str(report_json),
                     "--exe", str(self.exe_path),
                 ]
                 if payload.get("shell_step_path"):
                     cli_args += ["--shell-step", str(payload["shell_step_path"])]
-                if payload.get("height_overrides_path"):
-                    cli_args += ["--height-overrides", str(payload["height_overrides_path"])]
+                if payload.get("height_overrides_path") or payload.get("height_override_path"):
+                    cli_args += ["--height-overrides", str(payload.get("height_overrides_path") or payload.get("height_override_path"))]
+            elif task == "export-step":
+                exp_out = out_dir / "export_out"
+                report_json = exp_out / f"{proj_path.stem}.export_self_check.json"
+                cli_args += [
+                    "--eprj3", str(proj_path),
+                    "--out-dir", str(exp_out),
+                    "--min-coverage", str(payload.get("min_coverage", 0.95)),
+                    "--exe", str(self.exe_path),
+                ]
+                if payload.get("shell_step_path"):
+                    cli_args += ["--shell-step", str(payload["shell_step_path"])]
+                if payload.get("height_overrides_path") or payload.get("height_override_path"):
+                    cli_args += ["--height-overrides", str(payload.get("height_overrides_path") or payload.get("height_override_path"))]
+                if payload.get("strict_critical") is False:
+                    cli_args.append("--no-strict-critical")
+                if payload.get("allow_incomplete") is True:
+                    cli_args.append("--allow-incomplete")
             else:
                 raise ValueError(f"不支持的任务类型：{task}")
 
@@ -508,9 +527,11 @@ class JobManager:
 
             html_path = report_json.with_name(report_json.stem.replace("_report", "") + "_3d_report.html")
             if not html_path.exists():
-                hits = sorted(out_dir.glob("*_3d_report.html"))
-                if hits:
-                    html_path = hits[0]
+                for pat in ("*.export_self_check.html", "gate_report.html", "*_3d_report.html"):
+                    hits = sorted(out_dir.rglob(pat))
+                    if hits:
+                        html_path = hits[0]
+                        break
 
             html_url = None
             if html_path.exists():
@@ -527,16 +548,25 @@ class JobManager:
                 except Exception:
                     pass
 
-            if rc == 0:
-                self._append_log(job_id, f"[{time.strftime('%H:%M:%S')}] ✅ 执行完成！输出目录：{out_dir}")
+            if rc == 0 or (rc == 2 and task in ("gate-check", "export-step") and parsed_result):
+                blocked = rc == 2
+                self._append_log(
+                    job_id,
+                    f"[{time.strftime('%H:%M:%S')}] {'门禁/导出自检已拦截（请查明细）' if blocked else '执行完成'}！输出目录：{out_dir}",
+                )
                 self._update(
                     job_id,
                     status="done",
                     finished_at=time.strftime("%H:%M:%S"),
                     result={
-                        "summary": (parsed_result or {}).get("summary") or "执行完成",
+                        "summary": (parsed_result or {}).get("summary") or ("自检拦截" if blocked else "执行完成"),
+                        "blocked": blocked,
+                        "status_code": (parsed_result or {}).get("status"),
                         "coverage": (parsed_result or {}).get("coverage"),
                         "audit_status": (parsed_result or {}).get("audit_status"),
+                        "delivered_step_path": (parsed_result or {}).get("delivered_step_path"),
+                        "quarantined_step_path": (parsed_result or {}).get("quarantined_step_path"),
+                        "critical_missing_refs": (parsed_result or {}).get("critical_missing_refs"),
                         "report_json": str(report_json) if report_json.exists() else None,
                         "report_html": str(html_path) if html_path.exists() else None,
                         "out_dir": str(out_dir),

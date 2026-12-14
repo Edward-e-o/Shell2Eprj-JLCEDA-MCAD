@@ -71,7 +71,8 @@ listing = mcp_server.handle_request({"jsonrpc": "2.0", "id": 2, "method": "tools
 names = [tool["name"] for tool in listing["result"]["tools"]]
 assert names == ["shell2eprj_audit_3d", "shell2eprj_import_shell",
                  "shell2eprj_build_enclosure", "shell2eprj_resolve_conflict",
-                 "shell2eprj_inspect_eprj3", "shell2eprj_gate_check"], names
+                 "shell2eprj_inspect_eprj3", "shell2eprj_gate_check",
+                 "shell2eprj_export_step"], names
 resolve_schema = [t for t in listing["result"]["tools"]
                   if t["name"] == "shell2eprj_resolve_conflict"][0]["inputSchema"]
 assert "shell_step_path" in resolve_schema["properties"]

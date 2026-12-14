@@ -12,12 +12,13 @@ MIT License · Python 3.11+ · 6 大案例 46/46 断言 · 12 家大模型实测
 
 ![Shell2Eprj 中文插件工作台与 Case 06 覆盖率红线告警](docs/screenshots/ui_after_deai.png)
 
-## 30 秒极速启动（无壳单文件出厂门禁）
+## 30 秒极速启动（带自检导出 STEP / 无壳出厂门禁）
 
 ```powershell
+python -m shell2eprj.cli export-step --project <your_board.eprj3>  # 带四重自检导出 STEP：不达标或漏导 USB/开关直接拦截隔离
 python -m shell2eprj.cli gate-check --project <your_board.eprj3>   # 仅需 1 个板子文件，无外部外壳 STEP 也能出厂体检
-启动_Shell2Eprj插件工作台.bat                                       # 双击运行，打开中文工作台（含无壳门禁入口）
-python tests/run_full_verification.py --fast                        # 3 秒跑完单测、门禁判定与 6 大案例复核
+启动_Shell2Eprj插件工作台.bat                                       # 双击运行，打开中文工作台（含导出自检与无壳门禁入口）
+python tests/run_full_verification.py --fast                        # 3 秒跑完单测、导出自检、门禁判定与 6 大案例复核
 ```
 
 > 3 行命令 5 分钟复现与社区回执指引见 [docs/QUICKSTART_5MIN.md](docs/QUICKSTART_5MIN.md)；硬件仓库 PR 自动拦截模板见 [.github/workflows/shell2eprj-gate-template.yml](.github/workflows/shell2eprj-gate-template.yml)。
@@ -48,7 +49,8 @@ python tests/run_full_verification.py --fast                        # 3 秒跑�
 
 1. **平实工程界面与双形态插件：独立中文工作台 + 嘉立创 EDA 原生 `.eext` 菜单插件（开箱即用，不敲命令）**
    - 双击根目录 **`启动_Shell2Eprj插件工作台.bat`**（或运行 `python -m shell2eprj.cli ui`）即可打开中文图形化工作台：浏览 `.eprj3` / `.epro2`（自动无损转换且**自动复制安全副本，绝不改动原工程**）、一键运行、查看 3D 交互碰撞图、定位输出目录或直接拉起嘉立创 EDA 专业版查看；
-   - 同步提供按官方规范打包的嘉立创 EDA 专业版原生插件 [eext-shell2eprj-studio_v1.0.0.eext](extension/dist/eext-shell2eprj-studio_v1.0.0.eext)，安装后在 PCB 顶部菜单新增 **「Shell2Eprj 机电闭环」**，新机 10 分钟安装手册见 [docs/EEXT_INSTALL_10MIN.md](docs/EEXT_INSTALL_10MIN.md)，大白话操作指南见 [docs/USER_GUIDE_PLAIN_ZH.md](docs/USER_GUIDE_PLAIN_ZH.md)。
+   - 同步提供按官方规范打包的嘉立创 EDA 专业版原生插件 [eext-shell2eprj-studio_v1.1.0.eext](extension/dist/eext-shell2eprj-studio_v1.1.0.eext)，安装后在 PCB 顶部菜单新增 **「Shell2Eprj 机电闭环」**（顶部直达 **「带自检导出 3D STEP（防漏件/防撞壳拦截）」** 与 **「无壳一键出厂门禁」**），新机 10 分钟安装手册见 [docs/EEXT_INSTALL_10MIN.md](docs/EEXT_INSTALL_10MIN.md)，大白话操作指南见 [docs/USER_GUIDE_PLAIN_ZH.md](docs/USER_GUIDE_PLAIN_ZH.md)。
+   - **社区听劝升级（`v0.3.0` · 导出自带四重自检拦截 `export-step`）**：针对硬件同行反馈「导出为什么没有自检」，新增导出即自检门禁——在释放 3D STEP 前自动校验 ① ISO-10303-21 实体物理健全性、② 3D 模型覆盖率红线（默认 95%）、③ **高危结构/接口器件（USB / Type-C / SW / KEY / J / CARD / ANT / ESP32 等）零漏导专项拦截**（即使整板覆盖率 ≥ 95%，漏掉任意关键开关/接口依然强制拦停）、④ 沉板基板与外壳 0 干涉；任一项不通过时拒绝产出干净 `.step`，自动隔离为 `.INCOMPLETE_DO_NOT_USE.step` 并生成自检凭证（也支持 `--board-step` 对手工已导出的 STEP 原地补做自检）。
 2. **真实产品板实战与缺 3D 模型覆盖率红线防护（Case 05 8/8 + Case 06 10/10 全绿）**
    - 直接从旧版 `.epro2`（15.8 MB）无损转成 `.eprj3` 并通过 Gzip+分片突破 8 MB IPC 限制，导出 **29.6 MB** 完整整板 STEP（63/63 器件全映射、0 基板误报）；
    - 自动捕获普通紧贴外壳会触发的 **3 处真实撞壳隐患（`30.508 mm³`）**：`U22` ESP32-C3 蓝牙天线顶边外伸 `+7.28 mm`、`U19` 拨动开关（`6.90 mm` 高、左伸 `0.30 mm`、下伸 `-1.00 mm`）、`USBC3` Type-C 左伸 `0.73 mm`；在**不动 1046 条原铜线、原生 DRC 零回归错误**的前提下，外扩天线保护舱（`Y→74.58 mm`）并切出左壁接口窗，输出 3D 打印外壳（63 器件全量复验 **`0.000 mm³`**）与嘉立创原生双壳（对比图见 [case05_knee_brace_showcase.png](tests/cases/case05_smart_knee_brace/case05_knee_brace_showcase.png)）；

@@ -20,7 +20,7 @@ import traceback
 from shell2eprj.model_compat import normalize_tool_call
 
 SERVER_NAME = "shell2eprj"
-SERVER_VERSION = "0.1.0"
+SERVER_VERSION = "0.3.0"
 PROTOCOL_VERSION = "2024-11-05"
 
 # --------------------------------------------------------------------------- #
@@ -182,6 +182,46 @@ TOOLS = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "shell2eprj_export_step",
+        "description": (
+            "带四重自检的 3D STEP 安全导出：自动校验导出 STEP 的 ISO-10303-21 物理健全性、3D 覆盖率红线（默认 95%）、"
+            "高危结构/接口器件（USB/SW/J/CARD/ANT 等）零漏导以及基板/外壳 0 干涉；不达标自动拦截并隔离为 "
+            ".INCOMPLETE_DO_NOT_USE.step，防止把残缺 3D 误发给结构工程师。"
+            "Guarded 3D STEP export with 4-point self-check (STEP integrity, coverage redline, zero dropped critical "
+            "connectors/switches, and zero interference) with quarantine-on-fail. "
+            "必填 required: eprj3_path；可选 optional: out_step_path, out_dir, shell_step_path, board_step_path, "
+            "min_coverage_ratio(number, 0-1), strict_critical(boolean), allow_incomplete(boolean), height_overrides_path。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "eprj3_path": {"type": "string", "description": "Path to the .eprj3 or .epro2 project."},
+                "out_step_path": {"type": "string", "description": "Target verified .step output file path."},
+                "out_dir": {"type": "string", "description": "Output directory for STEP and export self-check reports."},
+                "shell_step_path": {"type": "string", "description": "Optional external shell STEP for collision check."},
+                "board_step_path": {"type": "string", "description": "Optional already-exported board STEP to self-check in place."},
+                "min_coverage_ratio": {
+                    "type": "number",
+                    "description": "Minimum 3D coverage ratio allowed (0-1, default 0.95).",
+                    "default": 0.95,
+                },
+                "strict_critical": {
+                    "type": "boolean",
+                    "description": "Block export if any critical structural/connector part (USB/SW/J/CARD/ANT) lacks 3D.",
+                    "default": True,
+                },
+                "allow_incomplete": {
+                    "type": "boolean",
+                    "description": "Explicitly allow releasing an incomplete STEP with warning certificate.",
+                    "default": False,
+                },
+                "height_overrides_path": {"type": "string", "description": "Optional height override JSON path."},
+            },
+            "required": ["eprj3_path"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 # MCP tool name -> shell2eprj.workflow function name
@@ -192,6 +232,7 @@ TOOL_FUNCTIONS = {
     "shell2eprj_resolve_conflict": "resolve_eco_conflict",
     "shell2eprj_inspect_eprj3": "inspect_eprj3_project",
     "shell2eprj_gate_check": "gate_check_project",
+    "shell2eprj_export_step": "export_step_with_self_check",
 }
 
 _SCHEMA_BY_TOOL = {tool["name"]: tool["inputSchema"] for tool in TOOLS}

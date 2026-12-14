@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import html as _html
 import json
+import re
 import shutil
 from datetime import datetime
 from pathlib import Path
@@ -164,7 +165,7 @@ def _num(value: Any, default: float = 0.0) -> float:
 
 def _comp_public(comp: dict) -> dict:
     """器件坐标清单转成干净的可序列化结构。"""
-    return {
+    out = {
         "designator": comp.get("designator"),
         "x_mm": _num(comp.get("x_mm")),
         "y_mm": _num(comp.get("y_mm")),
@@ -172,6 +173,9 @@ def _comp_public(comp: dict) -> dict:
         "angle": _num(comp.get("angle")),
         "locked": bool(comp.get("locked")),
     }
+    if comp.get("footprint_name"):
+        out["footprint_name"] = str(comp["footprint_name"])
+    return out
 
 
 def _comps_3d(result: Any) -> dict:
@@ -2058,3 +2062,451 @@ def gate_check_project(
     # 报告里已写入一次，这里再写一次以包含 reports / report_paths 路径字段
     _write_gate_reports(gate_report, out_dir)
     return gate_report
+
+
+# --------------------------------------------------------------------------- #
+# 7) 带四重自检的 3D STEP 安全导出（响应社区“导出居然没有自检吗”反馈）
+# --------------------------------------------------------------------------- #
+_CRITICAL_REF_PREFIX_RE = re.compile(
+    r"^(USBC|USB|TYPEC|SW|KEY|BTN|CONN|CON|CN|CARD|SD|SIM|TF|ANT|SMA|IPEX|HDMI|RJ|FPC|FFC|JACK|BAT|DC|J|P|H)\d*$",
+    re.IGNORECASE,
+)
+_CRITICAL_META_KEYWORDS = (
+    "USB", "TYPE-C", "TYPEC", "SWITCH", "SW-TH", "SW-SMD", "TACT", "KEY", "BUTTON", "TOGGLE",
+    "CONN", "HEADER", "SOCKET", "CARD", "SD", "SIM", "ANTENNA", "WIFIM", "ESP32", "ESPC3", "ESP8266",
+    "JACK", "PLUG", "TERMINAL", "RJ45", "HDMI", "FPC", "FFC", "SMA", "IPEX",
+)
+
+
+def inspect_step_file_integrity(step_path: Path | None) -> dict:
+    """纯标准库校验 STEP 文件物理健全性（ISO-10303-21 头尾、实体计数、非空体积）。"""
+    if step_path is None:
+        return {"ok": False, "exists": False, "size_bytes": 0, "error": "未生成 STEP 文件路径"}
+    p = Path(step_path)
+    if not p.exists() or not p.is_file():
+        return {"ok": False, "exists": False, "size_bytes": 0, "path": str(p), "error": f"STEP 文件不存在：{p.name}"}
+    size = p.stat().st_size
+    if size < 256:
+        return {
+            "ok": False,
+            "exists": True,
+            "size_bytes": size,
+            "path": str(p),
+            "error": f"STEP 文件体积异常偏小（{size} bytes），疑似导出中断或空文件。",
+        }
+    try:
+        head = p.read_bytes()[:4096].decode("latin-1", errors="ignore")
+        with p.open("rb") as fh:
+            fh.seek(max(0, size - 4096))
+            tail = fh.read().decode("latin-1", errors="ignore")
+        has_header = "ISO-10303-21;" in head
+        has_footer = "END-ISO-10303-21;" in tail
+        # 对 ≤64 MB STEP 做快速实体计数，核实至少包含实体/壳面
+        solid_count = 0
+        shell_count = 0
+        if size <= 64 * 1024 * 1024:
+            raw = p.read_bytes()
+            solid_count = raw.count(b"MANIFOLD_SOLID_BREP")
+            shell_count = raw.count(b"CLOSED_SHELL") + raw.count(b"OPEN_SHELL")
+        else:
+            solid_count = -1
+            shell_count = -1
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "exists": True, "size_bytes": size, "path": str(p), "error": f"读取 STEP 失败：{exc}"}
+
+    ok = has_header and has_footer and (solid_count != 0 or shell_count != 0)
+    err = None
+    if not has_header or not has_footer:
+        err = "STEP 文件缺少标准 ISO-10303-21 头尾标记，可能导出截断。"
+    elif solid_count == 0 and shell_count == 0:
+        err = "STEP 文件中未检测到任何 3D 实体（MANIFOLD_SOLID_BREP / SHELL），为空模型。"
+    return {
+        "ok": ok,
+        "exists": True,
+        "path": str(p),
+        "size_bytes": size,
+        "has_iso_header": has_header,
+        "has_iso_footer": has_footer,
+        "manifold_solid_count": solid_count,
+        "shell_count": shell_count,
+        "error": err,
+    }
+
+
+def detect_critical_structural_missing(audit_result: dict) -> list[dict]:
+    """从审计结果中识别高危结构/接口类未覆盖器件（即使总覆盖率 >= 95% 也会致命撞壳）。"""
+    if not isinstance(audit_result, dict):
+        return []
+    cov = audit_result.get("coverage") or audit_result.get("coverage_audit") or {}
+    cov = cov if isinstance(cov, dict) else {}
+
+    # 建立位号 -> 元数据索引（优先读 audit_result["components"] 与 coverage["components"]）
+    meta_by_ref: dict[str, dict] = {}
+    for bucket in (audit_result.get("components"), cov.get("components")):
+        if isinstance(bucket, list):
+            for item in bucket:
+                if not isinstance(item, dict):
+                    continue
+                ref = str(item.get("designator") or item.get("ref") or "").strip()
+                if ref:
+                    merged = dict(meta_by_ref.get(ref) or {})
+                    merged.update(item)
+                    meta_by_ref[ref] = merged
+
+    uncovered_refs: list[str] = []
+    seen: set[str] = set()
+    for raw_list in (
+        cov.get("uncovered_designators"),
+        audit_result.get("uncovered_designators"),
+        cov.get("mesh_dropped_designators"),
+        cov.get("no_model_designators"),
+    ):
+        if isinstance(raw_list, list):
+            for r in raw_list:
+                rs = str(r).strip()
+                if rs and rs not in seen:
+                    seen.add(rs)
+                    uncovered_refs.append(rs)
+    # 兼容仅写在 components[*].status 里的场景
+    for ref, item in meta_by_ref.items():
+        st = str(item.get("status") or "").lower()
+        if st in ("no_model", "mesh_dropped", "no_height", "missing") and ref not in seen:
+            seen.add(ref)
+            uncovered_refs.append(ref)
+
+    hits: list[dict] = []
+    for ref in uncovered_refs:
+        info = meta_by_ref.get(ref) or {}
+        st = str(info.get("status") or "uncovered")
+        haystack = " ".join(
+            str(info.get(k) or "")
+            for k in ("name", "footprint", "footprint_name", "package", "device_name", "value", "comment", "model_3d")
+        ).upper()
+        matched_by = None
+        if _CRITICAL_REF_PREFIX_RE.match(ref):
+            matched_by = "designator_prefix"
+        else:
+            for kw in _CRITICAL_META_KEYWORDS:
+                if kw in haystack:
+                    matched_by = f"meta_keyword:{kw}"
+                    break
+        if matched_by:
+            hits.append({
+                "designator": ref,
+                "status": st,
+                "matched_by": matched_by,
+                "footprint": info.get("footprint_name") or info.get("footprint") or info.get("package") or "",
+            })
+    return hits
+
+
+def evaluate_export_self_check(
+    audit_result: dict,
+    step_integrity: dict,
+    *,
+    min_coverage_ratio: float = 0.95,
+    strict_critical: bool = True,
+) -> dict:
+    """汇总 3D STEP 导出四重自检结论：物理健全性 + 覆盖率红线 + 高危接插件零漏导 + 干涉归零。"""
+    gate = evaluate_gate_decision(audit_result, min_coverage_ratio=min_coverage_ratio)
+    reasons = [dict(r) for r in (gate.get("reasons") or []) if isinstance(r, dict)]
+    suggestions = list(gate.get("fix_suggestions") or [])
+
+    step_ok = bool((step_integrity or {}).get("ok"))
+    if not step_ok:
+        reasons.insert(0, {
+            "code": "EXPORT_STEP_CORRUPT_OR_EMPTY",
+            "severity": "error",
+            "message": (step_integrity or {}).get("error") or "导出的 STEP 文件损坏或为空。",
+            "refs": [],
+        })
+        suggestions.insert(0, "检查嘉立创 EDA 3D 导出链路与磁盘权限，确保生成有效 ISO-10303-21 STEP 后重试。")
+
+    critical_hits = detect_critical_structural_missing(audit_result)
+    critical_refs = [h["designator"] for h in critical_hits]
+    if strict_critical and critical_refs:
+        reasons.insert(0, {
+            "code": "EXPORT_CRITICAL_STRUCTURAL_MISSING",
+            "severity": "error",
+            "message": (
+                f"检测到 {len(critical_refs)} 颗高危结构/接口器件缺失或漏导 3D 模型"
+                f"（{'、'.join(critical_refs[:10])}），即使整板覆盖率达标也极易导致装壳翻车，已强制拦截导出。"
+            ),
+            "refs": critical_refs,
+        })
+        suggestions.insert(
+            0,
+            f"优先在嘉立创 EDA 中为关键接口/开关器件（{'、'.join(critical_refs[:8])}）绑定有效 STEP 3D 模型，或通过高度补充表显式声明外形。",
+        )
+
+    passed = step_ok and bool(gate.get("gate_passed")) and (not (strict_critical and critical_refs))
+    if passed:
+        status = "EXPORT_VERIFIED"
+    elif not step_ok:
+        status = "EXPORT_BLOCKED_CORRUPT_STEP"
+    elif strict_critical and critical_refs:
+        status = "EXPORT_BLOCKED_CRITICAL_MISSING"
+    elif float(gate.get("interference_volume_mm3") or 0.0) > 1e-9:
+        status = "EXPORT_BLOCKED_INTERFERENCE"
+    else:
+        status = "EXPORT_BLOCKED_INCOMPLETE"
+
+    cov_pct = float(gate.get("coverage_ratio") or 0.0) * 100.0
+    min_pct = float(min_coverage_ratio) * 100.0
+    vol = float(gate.get("interference_volume_mm3") or 0.0)
+    summary = (
+        f"导出自检{'通过并放行' if passed else '拦截隔离'}（{status}）："
+        f"STEP 健全性={'正常' if step_ok else '异常'}，3D 覆盖率 {cov_pct:.1f}%（红线 {min_pct:.1f}%），"
+        f"高危接口漏件 {len(critical_refs)} 颗，干涉体积 {vol} mm3。"
+    )
+    return {
+        "export_passed": passed,
+        "status": status,
+        "step_integrity": step_integrity,
+        "coverage_ratio": gate.get("coverage_ratio"),
+        "min_coverage_ratio": round(float(min_coverage_ratio), 4),
+        "strict_critical": bool(strict_critical),
+        "critical_missing_components": critical_hits,
+        "critical_missing_refs": critical_refs,
+        "uncovered_refs": gate.get("uncovered_refs") or [],
+        "conflict_refs": gate.get("conflict_refs") or [],
+        "interference_volume_mm3": gate.get("interference_volume_mm3"),
+        "component_count": gate.get("component_count"),
+        "reasons": reasons,
+        "fix_suggestions": suggestions,
+        "checked_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "summary": summary,
+    }
+
+
+def render_export_self_check_md(report: dict) -> str:
+    """渲染无 emoji 的中文 STEP 导出自检凭证（Markdown）。"""
+    r = report if isinstance(report, dict) else {}
+    passed = bool(r.get("export_passed"))
+    status = str(r.get("status") or "UNKNOWN")
+    lines = [
+        "# Shell2Eprj 3D STEP 导出自检报告",
+        "",
+        f"- 导出结论：**{'通过并放行' if passed else '拦截隔离'}**（状态码 `{status}`）",
+        f"- 3D 模型覆盖率：{float(r.get('coverage_ratio') or 0.0) * 100:.1f}%（红线 {float(r.get('min_coverage_ratio') or 0.95) * 100:.1f}%）",
+        f"- 高危结构/接口器件漏导：{'、'.join(r.get('critical_missing_refs') or []) or '无'}",
+        f"- 全部未覆盖器件：{'、'.join(r.get('uncovered_refs') or []) or '无'}",
+        f"- 3D 干涉体积：{r.get('interference_volume_mm3', 0.0)} mm3",
+    ]
+    integ = r.get("step_integrity") or {}
+    lines.append(
+        f"- STEP 文件健全性：{'通过' if integ.get('ok') else '异常'}"
+        f"（{integ.get('size_bytes', 0)} bytes，实体数 {integ.get('manifold_solid_count', '未知')}）"
+    )
+    if r.get("delivered_step_path"):
+        lines.append(f"- 已放行 STEP：`{r['delivered_step_path']}`")
+    if r.get("quarantined_step_path"):
+        lines.append(f"- 已隔离残缺 STEP：`{r['quarantined_step_path']}`（禁止直接用于结构装机）")
+    if r.get("released_with_override"):
+        lines.append("- 风险提示：本次因显式传入 `--allow-incomplete` 强制放行，请勿将此文件作为最终量产依据。")
+    lines.append("")
+
+    reasons = r.get("reasons") or []
+    if reasons:
+        lines += ["## 拦截原因明细", "", "| 级别 | 代码 | 说明 | 涉及位号 |", "| --- | --- | --- | --- |"]
+        for item in reasons:
+            if isinstance(item, dict):
+                lines.append(
+                    "| "
+                    + " | ".join((
+                        _gate_md_cell(item.get("severity") or "error"),
+                        _gate_md_cell(item.get("code")),
+                        _gate_md_cell(item.get("message")),
+                        _gate_md_cell("、".join(map(str, item.get("refs") or [])) or "-"),
+                    ))
+                    + " |"
+                )
+        lines.append("")
+    suggestions = r.get("fix_suggestions") or []
+    if suggestions:
+        lines += ["## 修复步骤", ""]
+        for idx, s in enumerate(suggestions, 1):
+            lines.append(f"{idx}. {s}")
+        lines.append("")
+    lines.append(f"> {r.get('summary') or ''}")
+    return "\n".join(lines)
+
+
+def render_export_self_check_html(report: dict) -> str:
+    """渲染离线单文件中文 HTML STEP 导出自检凭证（纯白平实工程风格，无 emoji）。"""
+    r = report if isinstance(report, dict) else {}
+    passed = bool(r.get("export_passed"))
+    status = str(r.get("status") or "UNKNOWN")
+
+    def esc(val: Any) -> str:
+        return _html.escape("" if val is None else str(val))
+
+    integ = r.get("step_integrity") or {}
+    rows = [
+        f'<tr><td>导出结论</td><td class="{"plain" if passed else "bad"}">{"通过并放行" if passed else "拦截隔离"}（{esc(status)}）</td></tr>',
+        f'<tr><td>STEP 物理健全性</td><td class="{"plain" if integ.get("ok") else "bad"}">{"正常" if integ.get("ok") else "异常"} · {esc(integ.get("size_bytes", 0))} bytes · 实体 {esc(integ.get("manifold_solid_count", "-"))}</td></tr>',
+        f'<tr><td>3D 模型覆盖率</td><td class="num {"plain" if passed else "bad"}">{float(r.get("coverage_ratio") or 0.0) * 100:.1f}%（红线 {float(r.get("min_coverage_ratio") or 0.95) * 100:.1f}%）</td></tr>',
+        f'<tr><td>高危接口/开关漏导</td><td class="{"bad" if r.get("critical_missing_refs") else "plain"}">{"、".join(map(esc, r.get("critical_missing_refs") or [])) or "无"}</td></tr>',
+        f'<tr><td>全部未覆盖器件</td><td class="{"bad" if r.get("uncovered_refs") else "plain"}">{"、".join(map(esc, r.get("uncovered_refs") or [])) or "无"}</td></tr>',
+        f'<tr><td>3D 干涉体积</td><td class="num {"bad" if float(r.get("interference_volume_mm3") or 0.0) > 1e-9 else "plain"}">{esc(r.get("interference_volume_mm3", 0.0))} mm3</td></tr>',
+    ]
+    if r.get("delivered_step_path"):
+        rows.append(f'<tr><td>已放行 STEP</td><td>{esc(r["delivered_step_path"])}</td></tr>')
+    if r.get("quarantined_step_path"):
+        rows.append(f'<tr><td>隔离残缺 STEP</td><td class="bad">{esc(r["quarantined_step_path"])}</td></tr>')
+
+    reason_html = ""
+    reasons = [item for item in (r.get("reasons") or []) if isinstance(item, dict)]
+    if reasons:
+        r_rows = "".join(
+            f'<tr><td class="bad">{esc(i.get("severity") or "error")}</td>'
+            f'<td>{esc(i.get("code"))}</td><td>{esc(i.get("message"))}</td>'
+            f'<td>{esc("、".join(map(str, i.get("refs") or [])) or "-")}</td></tr>'
+            for i in reasons
+        )
+        s_items = "".join(f"<li>{esc(s)}</li>" for s in (r.get("fix_suggestions") or []))
+        reason_html = (
+            '<section class="card"><h2>拦截原因明细</h2>'
+            '<table><thead><tr><th>级别</th><th>代码</th><th>说明</th><th>位号</th></tr></thead>'
+            f"<tbody>{r_rows}</tbody></table></section>"
+            f'<section class="card"><h2>修复建议</h2><ol>{s_items}</ol></section>'
+        )
+
+    return (
+        "<!DOCTYPE html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n"
+        "<title>Shell2Eprj 3D STEP 导出自检凭证</title>\n"
+        f"<style>{_GATE_REPORT_CSS}</style>\n</head>\n<body>\n<div class=\"wrap\">\n"
+        "<h1>Shell2Eprj 3D STEP 导出自检凭证</h1>\n"
+        f'<div class="meta">状态码 {esc(status)} · 规则：STEP 健全 + 覆盖率达标 + 高危接口零漏导 + 零干涉才放行</div>\n'
+        f'<section class="card"><h2>自检摘要</h2><table><tbody>{"".join(rows)}</tbody></table>'
+        f'<p class="note">{esc(r.get("summary"))}</p></section>\n'
+        f"{reason_html}\n"
+        '<p class="note">本凭证由 Shell2Eprj 导出自检门禁自动生成。</p>\n'
+        "</div>\n</body>\n</html>\n"
+    )
+
+
+def export_step_with_self_check(
+    eprj3_path: Path,
+    out_step_path: Path | None = None,
+    out_dir: Path | None = None,
+    *,
+    shell_step_path: Path | None = None,
+    board_step_path: Path | None = None,
+    min_coverage_ratio: float = 0.95,
+    strict_critical: bool = True,
+    allow_incomplete: bool = False,
+    height_overrides_path: Path | None = None,
+    run_client_drc: bool = True,
+    exe_path: Path = DEFAULT_EXE,
+) -> dict:
+    """带四重自检的 3D STEP 安全导出（物理健全性 + 覆盖率红线 + 高危接口零漏导 + 干涉归零）。
+
+    - 自检全部通过：释放干净的 ``out_step_path`` 并附带 ``export_self_check.{json,md,html}`` 凭证。
+    - 任一项未通过（默认 ``allow_incomplete=False``）：**拒绝产出误导性的干净 STEP**，
+      将残缺模型隔离重命名为 ``<stem>.INCOMPLETE_DO_NOT_USE.step``，返回 ``export_exit_code=2``。
+    - 也支持传入 ``board_step_path`` 对用户已手工导出的 STEP 原地补做导出自检。
+    """
+    project = Path(eprj3_path)
+    if out_step_path is not None:
+        target_step = Path(out_step_path)
+        work_root = Path(out_dir) if out_dir else target_step.parent
+    else:
+        work_root = Path(out_dir) if out_dir else (project.parent / f"{project.stem}_export_out")
+        target_step = work_root / f"{project.stem}.step"
+    work_root.mkdir(parents=True, exist_ok=True)
+    target_step.parent.mkdir(parents=True, exist_ok=True)
+
+    quarantine_step = target_step.with_name(f"{target_step.stem}.INCOMPLETE_DO_NOT_USE.step")
+    work_dir = work_root / "export_self_check_work"
+    work_dir.mkdir(parents=True, exist_ok=True)
+
+    audit_result: dict = {}
+    exported_raw_step: Path | None = None
+    safe_project: Path | None = None
+    audit_error: str | None = None
+
+    try:
+        safe_project = _prepare_safe_project(project, work_dir, Path(exe_path))
+        audit_result = audit_3d_project(
+            safe_project,
+            shell_step_path=Path(shell_step_path) if shell_step_path else None,
+            work_dir=work_dir / "audit",
+            board_step_path=Path(board_step_path) if board_step_path else None,
+            run_client_drc=run_client_drc,
+            exe_path=Path(exe_path),
+            height_override_path=Path(height_overrides_path) if height_overrides_path else None,
+        )
+        raw_path_str = audit_result.get("board_step_path")
+        if raw_path_str:
+            exported_raw_step = Path(raw_path_str)
+    except Exception as exc:  # noqa: BLE001
+        audit_error = f"{type(exc).__name__}: {exc}"
+        audit_result = {"ok": False, "error": audit_error, "coverage": None}
+
+    step_integrity = inspect_step_file_integrity(exported_raw_step)
+    decision = evaluate_export_self_check(
+        audit_result,
+        step_integrity,
+        min_coverage_ratio=min_coverage_ratio,
+        strict_critical=strict_critical,
+    )
+    if audit_error and not any(r.get("code") == "AUDIT_FAILED" for r in decision["reasons"]):
+        decision["reasons"].insert(0, {
+            "code": "AUDIT_FAILED",
+            "severity": "error",
+            "message": f"导出或自检过程异常：{audit_error}",
+            "refs": [],
+        })
+        decision["export_passed"] = False
+
+    delivered_step: Path | None = None
+    quarantined_step: Path | None = None
+    released_with_override = False
+
+    if decision["export_passed"] and exported_raw_step and exported_raw_step.exists():
+        if exported_raw_step.resolve() != target_step.resolve():
+            shutil.copy2(exported_raw_step, target_step)
+        if quarantine_step.exists():
+            quarantine_step.unlink()
+        delivered_step = target_step
+    elif allow_incomplete and step_integrity.get("ok") and exported_raw_step and exported_raw_step.exists():
+        if exported_raw_step.resolve() != target_step.resolve():
+            shutil.copy2(exported_raw_step, target_step)
+        delivered_step = target_step
+        released_with_override = True
+        decision["status"] = "EXPORT_WARN_INCOMPLETE_ALLOWED"
+    else:
+        # 严格防误用：如果目标位置已有旧版干净 STEP，避免让用户误以为本次导出成功，将其移出/删除
+        if exported_raw_step and exported_raw_step.exists():
+            if exported_raw_step.resolve() != quarantine_step.resolve():
+                shutil.copy2(exported_raw_step, quarantine_step)
+            quarantined_step = quarantine_step
+            if target_step.exists() and target_step.resolve() != exported_raw_step.resolve():
+                target_step.unlink()
+
+    report: dict[str, Any] = {
+        "task": "export_step_with_self_check",
+        "project": str(project),
+        "safe_project_path": str(safe_project) if safe_project else None,
+        "out_dir": str(work_root),
+        "target_step_path": str(target_step),
+        "delivered_step_path": str(delivered_step) if delivered_step else None,
+        "quarantined_step_path": str(quarantined_step) if quarantined_step else None,
+        "released_with_override": released_with_override,
+        "coverage": audit_result.get("coverage") if isinstance(audit_result, dict) else None,
+        "audit_status": audit_result.get("audit_status") if isinstance(audit_result, dict) else None,
+        **decision,
+        "export_exit_code": 0 if (decision["export_passed"] or released_with_override) else 2,
+    }
+
+    # 写出 JSON / Markdown / HTML 三件套导出自检凭证
+    stem = target_step.stem
+    json_path = work_root / f"{stem}.export_self_check.json"
+    md_path = work_root / f"{stem}.export_self_check.md"
+    html_path = work_root / f"{stem}.export_self_check.html"
+    report["reports"] = {"json": str(json_path), "markdown": str(md_path), "html": str(html_path)}
+    json_path.write_text(json.dumps(report, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+    md_path.write_text(render_export_self_check_md(report), encoding="utf-8")
+    html_path.write_text(render_export_self_check_html(report), encoding="utf-8")
+    return report

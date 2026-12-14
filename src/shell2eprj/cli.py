@@ -6,6 +6,7 @@
     build-enclosure  双档外壳（嘉立创原生 + 工业增强）并闭环复验
     resolve-conflict ECO 冲突消解（改壳 / 挪件）
     gate-check       无壳一键出厂门禁（单工程文件，自动补默认壳并出三件套报告）
+    export-step      带四重自检的 3D STEP 安全导出（防漏件/防高危接口缺失/防撞壳隔离拦截）
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from .workflow import (
     DEFAULT_EXE,
     audit_3d_project,
     build_dual_enclosure,
+    export_step_with_self_check,
     gate_check_project,
     import_shell_to_eprj3,
     resolve_eco_conflict,
@@ -116,6 +118,30 @@ def build_parser() -> argparse.ArgumentParser:
                       type=Path, default=None, help="缺失 3D 模型器件高度补充表 JSON（可选）")
     gate.add_argument("--exe", type=Path, default=DEFAULT_EXE, help="lceda-pro 可执行文件路径")
 
+    exp = subs.add_parser(
+        "export-step",
+        help="带四重自检的 3D STEP 安全导出（核对 STEP 健全性、覆盖率红线、高危接口零漏导与 0 干涉）",
+    )
+    exp.add_argument("--eprj3", "--project", dest="eprj3", type=Path, required=True,
+                     help=".eprj3 或 .epro2 工程文件（--project 同义）")
+    exp.add_argument("--out", "--out-step", dest="out_step", type=Path, default=None,
+                     help="放行后的目标 STEP 路径（留空则输出到 <out-dir>/<工程名>.step）")
+    exp.add_argument("--out-dir", type=Path, default=None,
+                     help="输出与导出自检凭证目录（留空则落在工程同级的 <工程名>_export_out）")
+    exp.add_argument("--shell-step", type=Path, default=None, help="已有外部外壳 STEP（可选，附加查撞壳）")
+    exp.add_argument("--board-step", type=Path, default=None,
+                     help="已有手工导出的整板 STEP（可选，跳过重导直接原地补做导出自检）")
+    exp.add_argument("--min-coverage", "--min-coverage-ratio", dest="min_coverage",
+                     type=float, default=0.95, help="3D 模型覆盖率红线，0-1（默认 0.95）")
+    exp.add_argument("--no-strict-critical", action="store_true",
+                     help="关闭高危结构/接口件（USB/SW/J/CARD/ANT 等）零漏导专项拦截")
+    exp.add_argument("--allow-incomplete", action="store_true",
+                     help="显式强制放行残缺 STEP（仍会产出告警凭证，默认拦截并隔离为 .INCOMPLETE_DO_NOT_USE.step）")
+    exp.add_argument("--height-overrides", "--height-override", dest="height_overrides",
+                     type=Path, default=None, help="缺失 3D 模型器件高度补充表 JSON（可选）")
+    exp.add_argument("--no-drc", action="store_true", help="跳过客户端原生 DRC")
+    exp.add_argument("--exe", type=Path, default=DEFAULT_EXE, help="lceda-pro 可执行文件路径")
+
     conv = subs.add_parser("convert-epro2", help="把旧版 .epro2 工程无损转换为本地 .eprj3 文件夹")
     conv.add_argument("--epro2", type=Path, required=True, help=".epro2 归档文件")
     conv.add_argument("--out-dir", type=Path, required=True, help="输出文件夹")
@@ -161,6 +187,24 @@ def main(argv: list[str] | None = None) -> int:
         print(_pretty(report))
         print(f"\n【结论】{report.get('summary', '见上方 JSON')}", file=sys.stderr)
         return 0 if report.get("gate_passed") else 2
+
+    if args.command == "export-step":
+        report = export_step_with_self_check(
+            eprj3_path=args.eprj3,
+            out_step_path=args.out_step,
+            out_dir=args.out_dir,
+            shell_step_path=args.shell_step,
+            board_step_path=args.board_step,
+            min_coverage_ratio=args.min_coverage,
+            strict_critical=not args.no_strict_critical,
+            allow_incomplete=args.allow_incomplete,
+            height_overrides_path=args.height_overrides,
+            run_client_drc=not args.no_drc,
+            exe_path=Path(args.exe),
+        )
+        print(_pretty(report))
+        print(f"\n【结论】{report.get('summary', '见上方 JSON')}", file=sys.stderr)
+        return int(report.get("export_exit_code", 2))
 
     out_report = Path(args.out_report) if args.out_report else None
     exe_path = Path(args.exe)

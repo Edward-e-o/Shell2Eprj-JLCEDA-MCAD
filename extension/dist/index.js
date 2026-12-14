@@ -29,8 +29,14 @@ var edaEsbuildExportName = (() => {
     });
   }
 
+  async function openExportStep() {
+    await _openPanel("run", "export-step", "Shell2Eprj · 带自检导出 3D STEP（防漏件/防撞壳拦截）");
+  }
+  async function openGateCheck() {
+    await _openPanel("run", "gate-check", "Shell2Eprj · 无壳一键出厂门禁");
+  }
   async function openStudio() {
-    await _openPanel("guide", "audit-3d", "Shell2Eprj · 机电闭环插件工作台");
+    await _openPanel("guide", "export-step", "Shell2Eprj · 机电闭环插件工作台");
   }
   async function openAudit() {
     await _openPanel("run", "audit-3d", "Shell2Eprj · 沉板防废板 3D 体检");
@@ -46,6 +52,8 @@ var edaEsbuildExportName = (() => {
   }
 
   return {
+    openExportStep,
+    openGateCheck,
     openStudio,
     openAudit,
     openImportShell,

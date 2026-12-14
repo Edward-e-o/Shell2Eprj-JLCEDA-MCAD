@@ -364,6 +364,12 @@
             <p>单文件输入，自动补保守默认外壳，跑 3D 覆盖率与干涉红线审计，输出三件套报告。</p>
           </div>
         </div>
+        <div class="mode-tile" data-task="export-step" onclick="selectTask('export-step')">
+          <div>
+            <h4>6. 带自检导出 3D STEP</h4>
+            <p>导出即自检：校验 STEP 健全性、95% 覆盖率与高危开关/接口零漏导，不达标自动隔离拦截。</p>
+          </div>
+        </div>
       </div>
 
       <hr class="divider" />
@@ -545,8 +551,8 @@ function selectTask(task) {
   document.getElementById('rowTopH').style.display = task === 'resolve-conflict' ? 'block' : 'none';
   document.getElementById('rowStrategy').style.display = task === 'resolve-conflict' ? 'block' : 'none';
   document.getElementById('rowShellStep').style.display = (task === 'build-enclosure') ? 'none' : 'block';
-  // gate-check 显示 override 行，其余任务根据需要；shell-step 行对 gate-check 也可见
-  document.getElementById('rowOverride').style.display = (task === 'audit-3d' || task === 'build-enclosure' || task === 'gate-check') ? 'block' : 'none';
+  // gate-check 与 export-step 均支持高度补充表与可选外壳
+  document.getElementById('rowOverride').style.display = (task === 'audit-3d' || task === 'build-enclosure' || task === 'gate-check' || task === 'export-step') ? 'block' : 'none';
   document.getElementById('lblShellStep').innerHTML = task === 'import-shell'
     ? '外部外壳模型（<code>.step</code> / <code>.stp</code>，<strong>必填</strong>）'
     : '外部外壳模型（<code>.step</code> / <code>.stp</code>，可选）';
@@ -669,7 +675,16 @@ async function pollJob(jid) {
     if (job.status === 'done') {
       const cov = (job.result && (job.result.coverage || (job.result.interference && job.result.interference.coverage))) || null;
       const alertEl = document.getElementById('coverageAlertBox');
-      if (cov && cov.incomplete) {
+      if (job.result && job.result.blocked) {
+        setRunBadge('err', '自检拦截');
+        const crit = (job.result.critical_missing_refs || []).join(', ');
+        const qPath = job.result.quarantined_step_path || '';
+        alertEl.innerHTML = '<strong>导出/门禁已拦截（' + escapeHtml(job.result.status_code || 'BLOCKED') + '）：</strong>'
+          + escapeHtml(job.result.summary || '')
+          + (crit ? '<br/>高危接口/开关漏导：<code>' + escapeHtml(crit) + '</code>' : '')
+          + (qPath ? '<br/>残缺 STEP 已隔离为：<code>' + escapeHtml(qPath) + '</code>（防止误发给结构）' : '');
+        alertEl.style.display = 'block';
+      } else if (cov && cov.incomplete) {
         setRunBadge('err', '体检未完成');
         const uncov = (cov.uncovered_designators || []).join(', ');
         alertEl.innerHTML = '<strong>覆盖率告警（未完成）：</strong>检测到 ' + (cov.uncovered_count || 0)
