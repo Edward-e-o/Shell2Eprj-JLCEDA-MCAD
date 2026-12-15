@@ -154,11 +154,23 @@ def build_parser() -> argparse.ArgumentParser:
     ui.add_argument("--exe", type=Path, default=DEFAULT_EXE, help="lceda-pro 可执行文件路径")
     ui.add_argument("--no-open", action="store_true", help="不自动打开浏览器")
 
+    card = subs.add_parser("preorder-card", help="从已有体检/导出/复验 JSON 生成红/黄/绿下单前体检卡 PNG+JSON")
+    card.add_argument("--input", type=Path, required=True, help="输入报告 JSON 路径")
+    card.add_argument("--out-dir", type=Path, required=True, help="输出目录")
+    card.add_argument("--project-name", default="", help="工程名称（默认自动提取）")
+
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "preorder-card":
+        from .preorder_card import render_preorder_card
+        data = json.loads(Path(args.input).read_text(encoding="utf-8-sig"))
+        res = render_preorder_card(data, out_dir=args.out_dir, project_name=args.project_name, source_kind="cli")
+        print(_pretty({k: v for k, v in res.items() if k != "verdict"}))
+        return 0 if res.get("traffic_light") != "RED" else 2
+
     if args.command == "ui":
         from .ui_server import run_studio_server
         run_studio_server(

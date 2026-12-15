@@ -1,0 +1,35 @@
+{
+  "schema": "shell2eprj.preorder_check.v1",
+  "generated_at": "2026-12-15 15:59:00",
+  "project_name": "knee_brace_v11_healed",
+  "source_kind": "gate-check",
+  "traffic_light": "GREEN",
+  "verdict_cn": "通过 · 可下单打样",
+  "summary": "3D 覆盖率 100% 且板壳零干涉，满足下单前结构安全门禁",
+  "metrics": {
+    "coverage_ratio": 1.0,
+    "coverage_pct": 100.0,
+    "covered_parts": 63,
+    "total_parts": 63,
+    "total_collision_volume_mm3": 0.0,
+    "shell_collision_count": 0,
+    "substrate_collision_count": 0,
+    "high_risk_count": 0,
+    "missing_critical_count": 0,
+    "override_used": false,
+    "opening_or_action_count": 5
+  },
+  "high_risk_components": [],
+  "openings_and_actions": [
+    "外壳开孔 USBC3 Type-C 侧壁精准开窗（-X 侧壁）",
+    "外壳开孔 U19 拨动开关避让槽（-X 侧壁 + 顶盖）",
+    "外壳开孔 U22 ESP32-C3 蓝牙天线让位腔（+Y 端面）",
+    "63/63 器件全覆盖，1046 条原铜线零改动，干涉 30.508 → 0.000 mm³",
+    "可直接输出嘉立创打样与 3D 打印外壳总成"
+  ],
+  "warnings": [],
+  "files": {
+    "json": "C:\\Users\\LHS\\.gemini\\antigravity\\scratch\\shell2eprj\\demo_preorder_cards\\knee_brace_v11_healed_preorder_check.json",
+    "png": "C:\\Users\\LHS\\.gemini\\antigravity\\scratch\\shell2eprj\\demo_preorder_cards\\knee_brace_v11_healed_preorder_check.png"
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "schema": "shell2eprj.preorder_check.v1",
+  "generated_at": "2026-12-15 15:59:00",
+  "project_name": "rhodesepass_147parts",
+  "source_kind": "export-step",
+  "traffic_light": "RED",
+  "verdict_cn": "拦截 · 禁止下单",
+  "summary": "检出 4 处干涉（101.551 mm³）",
+  "metrics": {
+    "coverage_ratio": 0.245,
+    "coverage_pct": 24.5,
+    "covered_parts": 36,
+    "total_parts": 147,
+    "total_collision_volume_mm3": 101.551,
+    "shell_collision_count": 4,
+    "substrate_collision_count": 0,
+    "high_risk_count": 11,
+    "missing_critical_count": 11,
+    "override_used": false,
+    "opening_or_action_count": 3
+  },
+  "high_risk_components": [
+    {
+      "ref": "SW1",
+      "reason": "缺少 3D STEP 模型（禁止误判零干涉）",
+      "severity": "error"
+    },
+    {
+      "ref": "SW2",
+      "reason": "缺少 3D STEP 模型（禁止误判零干涉）",
+      "severity": "error"
+    },
+    {
+      "ref": "SW3",
+      "reason": "缺少 3D STEP 模型（禁止误判零干涉）",
+      "severity": "error"
+    },
+    {
+      "ref": "SW4",
+      "reason": "缺少 3D STEP 模型（禁止误判零干涉）",
+      "severity": "error"
+    },
+    {
+      "ref": "SW5",
+      "reason": "缺少 3D STEP 模型（禁止误判零干涉）",
+      "severity": "error"
+    },
+    {
+      "ref": "SW6",
+      "reason": "缺少 3D STEP 模型（禁止误判零干涉）",
+      "severity": "error"
+    },
+    {
+      "ref": "CARD1",
+      "reason": "缺少 3D STEP 模型（禁止误判零干涉）",
+      "severity": "error"
+    },
+    {
+      "ref": "USB1",
+      "reason": "缺少 3D STEP 模型（禁止误判零干涉）",
+      "severity": "error"
+    },
+    {
+      "ref": "J1",
+      "reason": "缺少 3D STEP 模型（禁止误判零干涉）",
+      "severity": "error"
+    },
+    {
+      "ref": "J2",
+      "reason": "缺少 3D STEP 模型（禁止误判零干涉）",
+      "severity": "error"
+    },
+    {
+      "ref": "J3",
+      "reason": "缺少 3D STEP 模型（禁止误判零干涉）",
+      "severity": "error"
+    }
+  ],
+  "openings_and_actions": [
+    "在嘉立创 EDA 为 SW1~SW6、CARD1、USB1、J1~J3 补绑真实 3D 模型",
+    "已强制隔离残缺文件为 .INCOMPLETE_DO_NOT_USE.step，防止结构误用",
+    "补齐模型覆盖率至 >=95% 后重跑下单前体检"
+  ],
+  "warnings": [],
+  "files": {
+    "json": "C:\\Users\\LHS\\.gemini\\antigravity\\scratch\\shell2eprj\\demo_preorder_cards\\rhodesepass_147parts_preorder_check.json",
+    "png": "C:\\Users\\LHS\\.gemini\\antigravity\\scratch\\shell2eprj\\demo_preorder_cards\\rhodesepass_147parts_preorder_check.png"
+  }
+}

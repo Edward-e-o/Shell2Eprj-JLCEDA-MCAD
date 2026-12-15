@@ -2058,6 +2058,20 @@ def gate_check_project(
     }
     gate_report["gate_exit_code"] = 0 if gate_report["gate_passed"] else 2
     gate_report["reports"] = _write_gate_reports(gate_report, out_dir)
+    try:
+        from .preorder_card import render_preorder_card
+        card_res = render_preorder_card(
+            gate_report,
+            out_dir=out_dir,
+            project_name=Path(eprj3_path).stem,
+            source_kind="gate-check",
+        )
+        gate_report["preorder_card"] = {k: v for k, v in card_res.items() if k != "verdict"}
+        gate_report["reports"]["preorder_json"] = card_res.get("json")
+        if card_res.get("png"):
+            gate_report["reports"]["preorder_png"] = card_res["png"]
+    except Exception:
+        pass
     gate_report["report_paths"] = gate_report["reports"]
     # 报告里已写入一次，这里再写一次以包含 reports / report_paths 路径字段
     _write_gate_reports(gate_report, out_dir)
@@ -2500,12 +2514,26 @@ def export_step_with_self_check(
         "export_exit_code": 0 if (decision["export_passed"] or released_with_override) else 2,
     }
 
-    # 写出 JSON / Markdown / HTML 三件套导出自检凭证
+    # 写出 JSON / Markdown / HTML 三件套导出自检凭证 + P0 红/黄/绿下单前体检卡
     stem = target_step.stem
     json_path = work_root / f"{stem}.export_self_check.json"
     md_path = work_root / f"{stem}.export_self_check.md"
     html_path = work_root / f"{stem}.export_self_check.html"
     report["reports"] = {"json": str(json_path), "markdown": str(md_path), "html": str(html_path)}
+    try:
+        from .preorder_card import render_preorder_card
+        card_res = render_preorder_card(
+            report,
+            out_dir=work_root,
+            project_name=stem,
+            source_kind="export-step",
+        )
+        report["preorder_card"] = {k: v for k, v in card_res.items() if k != "verdict"}
+        report["reports"]["preorder_json"] = card_res.get("json")
+        if card_res.get("png"):
+            report["reports"]["preorder_png"] = card_res["png"]
+    except Exception:
+        pass
     json_path.write_text(json.dumps(report, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
     md_path.write_text(render_export_self_check_md(report), encoding="utf-8")
     html_path.write_text(render_export_self_check_html(report), encoding="utf-8")

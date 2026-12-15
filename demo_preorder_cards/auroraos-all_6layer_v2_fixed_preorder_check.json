@@ -1,0 +1,40 @@
+{
+  "schema": "shell2eprj.preorder_check.v1",
+  "generated_at": "2026-12-15 15:59:00",
+  "project_name": "auroraos-all_6layer_v2_fixed",
+  "source_kind": "audit-3d",
+  "traffic_light": "YELLOW",
+  "verdict_cn": "警告 · 需人工复核",
+  "summary": "3D 干涉已归零，但存在保守高度补录 / 未跑客户端 DRC 等复核提醒",
+  "metrics": {
+    "coverage_ratio": 1.0,
+    "coverage_pct": 100.0,
+    "covered_parts": 259,
+    "total_parts": 259,
+    "total_collision_volume_mm3": 0.0,
+    "shell_collision_count": 0,
+    "substrate_collision_count": 0,
+    "high_risk_count": 0,
+    "missing_critical_count": 0,
+    "override_used": true,
+    "opening_or_action_count": 5
+  },
+  "high_risk_components": [],
+  "openings_and_actions": [
+    "顶盖取 20.0 mm 而非 12.0 mm：EC1 旋转编码器最高点 Z=18.78 mm，12 mm 无法清零。",
+    "SW1 使用保守碰撞盒（3.0×6.522×2.0 mm + 0.3 mm 余量），非真实 3D 模型。",
+    "外壳无螺柱/卡扣/加强筋/散热孔，为纯避让腔体。",
+    "epcb2 板框只解析到 3~4 点（96.7×121.1），器件实际跨度到 X=121.2；打样前须在客户端修板框。",
+    "客户端原生 DRC 未执行，结论为几何求交。"
+  ],
+  "warnings": [
+    "SW1 使用保守碰撞盒（3.0×6.522×2.0 mm + 0.3 mm 余量），非真实 3D 模型。",
+    "外壳无螺柱/卡扣/加强筋/散热孔，为纯避让腔体。",
+    "epcb2 板框只解析到 3~4 点（96.7×121.1），器件实际跨度到 X=121.2；打样前须在客户端修板框。",
+    "客户端原生 DRC 未执行，结论为几何求交。"
+  ],
+  "files": {
+    "json": "C:\\Users\\LHS\\.gemini\\antigravity\\scratch\\shell2eprj\\demo_preorder_cards\\auroraos-all_6layer_v2_fixed_preorder_check.json",
+    "png": "C:\\Users\\LHS\\.gemini\\antigravity\\scratch\\shell2eprj\\demo_preorder_cards\\auroraos-all_6layer_v2_fixed_preorder_check.png"
+  }
+}

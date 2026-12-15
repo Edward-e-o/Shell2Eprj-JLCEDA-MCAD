@@ -1,0 +1,109 @@
+{
+  "schema": "shell2eprj.preorder_check.v1",
+  "generated_at": "2026-12-15 15:59:00",
+  "project_name": "auroraos-all_6layer_before",
+  "source_kind": "export-step",
+  "traffic_light": "RED",
+  "verdict_cn": "拦截 · 禁止下单",
+  "summary": "检出 20 处干涉（425.926 mm³）",
+  "metrics": {
+    "coverage_ratio": 0.9961,
+    "coverage_pct": 99.6,
+    "covered_parts": 258,
+    "total_parts": 259,
+    "total_collision_volume_mm3": 425.926,
+    "shell_collision_count": 20,
+    "substrate_collision_count": 0,
+    "high_risk_count": 15,
+    "missing_critical_count": 1,
+    "override_used": true,
+    "opening_or_action_count": 3
+  },
+  "high_risk_components": [
+    {
+      "ref": "SW1",
+      "reason": "仍有 1 颗器件未纳入 3D 干涉判定，禁止宣称 0 干涉。",
+      "severity": "error"
+    },
+    {
+      "ref": "SW1",
+      "reason": "1 颗器件 未绑定 3D 模型。",
+      "severity": "error"
+    },
+    {
+      "ref": "T1",
+      "reason": "外壳干涉 20 处，干涉体积 425.926 mm3。",
+      "severity": "error"
+    },
+    {
+      "ref": "C71",
+      "reason": "外壳干涉 20 处，干涉体积 425.926 mm3。",
+      "severity": "error"
+    },
+    {
+      "ref": "J8",
+      "reason": "外壳干涉 20 处，干涉体积 425.926 mm3。",
+      "severity": "error"
+    },
+    {
+      "ref": "U11",
+      "reason": "外壳干涉 20 处，干涉体积 425.926 mm3。",
+      "severity": "error"
+    },
+    {
+      "ref": "Y5",
+      "reason": "外壳干涉 20 处，干涉体积 425.926 mm3。",
+      "severity": "error"
+    },
+    {
+      "ref": "U12",
+      "reason": "外壳干涉 20 处，干涉体积 425.926 mm3。",
+      "severity": "error"
+    },
+    {
+      "ref": "U2",
+      "reason": "外壳干涉 20 处，干涉体积 425.926 mm3。",
+      "severity": "error"
+    },
+    {
+      "ref": "R78",
+      "reason": "外壳干涉 20 处，干涉体积 425.926 mm3。",
+      "severity": "error"
+    },
+    {
+      "ref": "R79",
+      "reason": "外壳干涉 20 处，干涉体积 425.926 mm3。",
+      "severity": "error"
+    },
+    {
+      "ref": "J9",
+      "reason": "外壳干涉 20 处，干涉体积 425.926 mm3。",
+      "severity": "error"
+    },
+    {
+      "ref": "C16",
+      "reason": "外壳干涉 20 处，干涉体积 425.926 mm3。",
+      "severity": "error"
+    },
+    {
+      "ref": "C73",
+      "reason": "外壳干涉 20 处，干涉体积 425.926 mm3。",
+      "severity": "error"
+    },
+    {
+      "ref": "SW1",
+      "reason": "缺少 3D STEP 模型（禁止误判零干涉）",
+      "severity": "error"
+    }
+  ],
+  "openings_and_actions": [
+    "旧壳宽 104.8mm 导致 48 颗器件落壳外且 20 处撞壳 (425.926 mm³)",
+    "EC1 旋转编码器高达 Z=18.78mm，需将顶盖内腔加高至 >=20.0mm",
+    "SW1 缺 3D 模型被门禁拦截，需补绑模型或保守碰撞盒补录"
+  ],
+  "warnings": [],
+  "files": {
+    "json": "C:\\Users\\LHS\\.gemini\\antigravity\\scratch\\shell2eprj\\demo_preorder_cards\\auroraos-all_6layer_before_preorder_check.json",
+    "png": "C:\\Users\\LHS\\.gemini\\antigravity\\scratch\\shell2eprj\\demo_preorder_cards\\auroraos-all_6layer_before_preorder_check.png"
+  }
+}

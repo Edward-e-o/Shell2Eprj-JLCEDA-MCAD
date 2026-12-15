@@ -3,7 +3,7 @@
 	"uuid": "e2e5c1a4907d4f28b9a6c31f084d7e11",
 	"displayName": "Shell2Eprj 机电闭环插件",
 	"description": "面向嘉立创 .eprj3/.epro2 的带自检 3D STEP 导出拦截、无壳出厂门禁、MCAD 反向约束编译与双档外壳生成插件。",
-	"version": "1.1.1",
+	"version": "1.1.2",
 	"publisher": "LHS-Shell2Eprj",
 	"engines": {
 		"eda": "^4.1.0"
@@ -25,14 +25,14 @@
 				"title": "Shell2Eprj 机电闭环",
 				"menuItems": [
 					{
+						"id": "shell2eprj-sch-gate-check",
+						"title": "下单前体检（红/黄/绿 PNG+JSON 报告）",
+						"registerFn": "openGateCheck"
+					},
+					{
 						"id": "shell2eprj-sch-export-step",
 						"title": "带自检导出 3D STEP（防漏件/防撞壳拦截）",
 						"registerFn": "openExportStep"
-					},
-					{
-						"id": "shell2eprj-sch-gate-check",
-						"title": "无壳一键出厂门禁（单文件体检）",
-						"registerFn": "openGateCheck"
 					},
 					{
 						"id": "shell2eprj-sch-open-studio",
@@ -48,14 +48,14 @@
 				"title": "Shell2Eprj 机电闭环",
 				"menuItems": [
 					{
+						"id": "shell2eprj-gate-check",
+						"title": "下单前体检（红/黄/绿 PNG+JSON 报告）",
+						"registerFn": "openGateCheck"
+					},
+					{
 						"id": "shell2eprj-export-step",
 						"title": "带自检导出 3D STEP（防漏件/防撞壳拦截）",
 						"registerFn": "openExportStep"
-					},
-					{
-						"id": "shell2eprj-gate-check",
-						"title": "无壳一键出厂门禁（单文件体检）",
-						"registerFn": "openGateCheck"
 					},
 					{
 						"id": "shell2eprj-open-studio",

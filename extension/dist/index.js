@@ -46,7 +46,7 @@ var edaEsbuildExportName = (() => {
     await _openPanel("run", "export-step", "Shell2Eprj · 带自检导出 3D STEP（防漏件/防撞壳拦截）");
   }
   async function openGateCheck() {
-    await _openPanel("run", "gate-check", "Shell2Eprj · 无壳一键出厂门禁");
+    await _openPanel("run", "gate-check", "Shell2Eprj · 下单前体检（红/黄/绿 PNG+JSON 报告）");
   }
   async function openStudio() {
     await _openPanel("guide", "export-step", "Shell2Eprj · 机电闭环插件工作台");

@@ -8,6 +8,8 @@ MIT License · Python 3.11+ · 6 大案例 46/46 断言 · 12 家大模型实测
 
 ![10 秒看懂：红色撞壳拦截到零干涉归零](docs/screenshots/interference_to_zero.gif)
 
+![v0.3.2 下单前体检（红/黄/绿 PNG+JSON 诊断卡）四联实测](demo_preorder_cards/preorder_cards_preview_2x2.png)
+
 ![智能护膝 V11 改造前后 3D 对比](tests/cases/case05_smart_knee_brace/case05_knee_brace_showcase.png)
 
 ![Shell2Eprj 中文插件工作台与 Case 06 覆盖率红线告警](docs/screenshots/ui_after_deai.png)
