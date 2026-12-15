@@ -38,7 +38,47 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 UI_HTML_PATH = Path(__file__).resolve().parent / "ui_studio.html"
 CASES_DIR = REPO_ROOT / "tests" / "cases"
 _EEXT_CANDIDATES = sorted((REPO_ROOT / "extension" / "dist").glob("eext-shell2eprj-studio_v*.eext"))
-EXTENSION_EEXT = _EEXT_CANDIDATES[-1] if _EEXT_CANDIDATES else (REPO_ROOT / "extension" / "dist" / "eext-shell2eprj-studio_v1.1.0.eext")
+EXTENSION_EEXT = _EEXT_CANDIDATES[-1] if _EEXT_CANDIDATES else (REPO_ROOT / "extension" / "dist" / "eext-shell2eprj-studio_v1.1.1.eext")
+
+
+def _detect_active_jlceda_session(exe_path: Path = DEFAULT_EXE) -> dict:
+    """Detect the currently open non-headless JLCEDA Pro project (.eprj3) via `session list`."""
+    if not exe_path.exists():
+        return {"ok": False, "error": f"找不到嘉立创 EDA 程序：{exe_path}"}
+    try:
+        proc = subprocess.run(
+            [str(exe_path), "session", "list"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=6,
+        )
+        raw = proc.stdout.strip()
+        start = raw.find("{")
+        if start == -1:
+            return {"ok": False, "sessions": [], "active": None}
+        payload = json.loads(raw[start:])
+        sessions = payload.get("value") or []
+        gui_sessions = [
+            s for s in sessions
+            if isinstance(s, dict) and s.get("status") == "alive" and not s.get("headless") and s.get("path")
+        ]
+        chosen = gui_sessions[-1] if gui_sessions else None
+        if chosen:
+            chosen_path = str(Path(str(chosen["path"])))
+            return {
+                "ok": True,
+                "active": {
+                    "session_id": chosen.get("sessionId"),
+                    "path": chosen_path,
+                    "title": chosen.get("title") or "",
+                },
+                "sessions": gui_sessions,
+            }
+        return {"ok": True, "active": None, "sessions": []}
+    except Exception as exc:
+        return {"ok": False, "error": str(exc), "active": None}
 
 
 def _detect_cad_python_cmd() -> list[str]:
@@ -642,13 +682,16 @@ def make_handler(job_mgr: JobManager, exe_path: Path):
                 self._json({
                     "ok": True,
                     "service": "shell2eprj-studio",
-                    "version": "1.0.0",
+                    "version": "1.1.1",
                     "jlceda_exe": str(exe_path),
                     "jlceda_exists": exe_path.exists(),
                     "eext_exists": EXTENSION_EEXT.exists(),
                     "eext_path": str(EXTENSION_EEXT),
                     "repo_root": str(REPO_ROOT),
                 })
+                return
+            if p == "/api/active-session":
+                self._json(_detect_active_jlceda_session(exe_path))
                 return
             if p == "/api/presets":
                 self._json({"ok": True, "presets": _build_presets()})
@@ -694,9 +737,13 @@ def make_handler(job_mgr: JobManager, exe_path: Path):
             parsed = urllib.parse.urlparse(self.path)
             p = parsed.path
             length = int(self.headers.get("Content-Length") or 0)
-            raw = self.rfile.read(length) if length > 0 else b"{}"
+            raw = self.rfile.read(length) if length > 0 else b""
+            if not raw.strip():
+                qs = urllib.parse.parse_qs(parsed.query)
+                if qs.get("q"):
+                    raw = qs["q"][0].encode("utf-8")
             try:
-                body = json.loads(raw.decode("utf-8") or "{}")
+                body = json.loads((raw.decode("utf-8") if raw else "") or "{}")
             except Exception:
                 self._json({"ok": False, "error": "invalid JSON body"}, 400)
                 return

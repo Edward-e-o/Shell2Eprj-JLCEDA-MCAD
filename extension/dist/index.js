@@ -1,7 +1,9 @@
 "use strict";
 // Official JLCEDA Pro v4.1+ extension entry bundle (IIFE with globalName = edaEsbuildExportName)
 var edaEsbuildExportName = (() => {
-  const STUDIO_URL = "/dist/iframe/index.html";
+  const STUDIO_HTML = "/iframe/index.html";
+  const IFRAME_ID = "shell2eprj-studio";
+  const CTX_KEY = "shell2eprj_panel_ctx";
 
   async function _openPanel(tab, task, title) {
     let projName = "";
@@ -15,14 +17,25 @@ var edaEsbuildExportName = (() => {
       if (bInfo && bInfo.name) pcbName = String(bInfo.name);
     } catch (e) {}
 
-    const qs = new URLSearchParams();
-    if (tab) qs.set("tab", tab);
-    if (task) qs.set("task", task);
-    if (projName) qs.set("proj", projName);
-    if (pcbName) qs.set("pcb", pcbName);
+    const ctx = {
+      tab: tab || "run",
+      task: task || "export-step",
+      proj: projName,
+      pcb: pcbName,
+      ts: Date.now(),
+    };
+    try {
+      await eda.sys_Storage.setExtensionUserConfig(CTX_KEY, JSON.stringify(ctx));
+    } catch (e) {}
 
-    const url = STUDIO_URL + "?" + qs.toString();
-    await eda.sys_IFrame.openIFrame(url, 1080, 700, "shell2eprj-studio", {
+    try {
+      const exists = await eda.sys_IFrame.isIFrameAlreadyExist(IFRAME_ID);
+      if (exists) {
+        await eda.sys_IFrame.closeIFrame(IFRAME_ID);
+      }
+    } catch (e) {}
+
+    await eda.sys_IFrame.openIFrame(STUDIO_HTML, 1120, 720, IFRAME_ID, {
       title: title || "Shell2Eprj · 嘉立创机电闭环插件工作台",
       maximizeButton: true,
       minimizeButton: true,

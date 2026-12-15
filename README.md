@@ -49,7 +49,7 @@ python tests/run_full_verification.py --fast                        # 3 秒跑�
 
 1. **平实工程界面与双形态插件：独立中文工作台 + 嘉立创 EDA 原生 `.eext` 菜单插件（开箱即用，不敲命令）**
    - 双击根目录 **`启动_Shell2Eprj插件工作台.bat`**（或运行 `python -m shell2eprj.cli ui`）即可打开中文图形化工作台：浏览 `.eprj3` / `.epro2`（自动无损转换且**自动复制安全副本，绝不改动原工程**）、一键运行、查看 3D 交互碰撞图、定位输出目录或直接拉起嘉立创 EDA 专业版查看；
-   - 同步提供按官方规范打包的嘉立创 EDA 专业版原生插件 [eext-shell2eprj-studio_v1.1.0.eext](extension/dist/eext-shell2eprj-studio_v1.1.0.eext)，安装后在 PCB 顶部菜单新增 **「Shell2Eprj 机电闭环」**（顶部直达 **「带自检导出 3D STEP（防漏件/防撞壳拦截）」** 与 **「无壳一键出厂门禁」**），新机 10 分钟安装手册见 [docs/EEXT_INSTALL_10MIN.md](docs/EEXT_INSTALL_10MIN.md)，大白话操作指南见 [docs/USER_GUIDE_PLAIN_ZH.md](docs/USER_GUIDE_PLAIN_ZH.md)。
+   - 同步提供按官方规范打包并在真实嘉立创 EDA 专业版 V4.1.128 桌面端实机跑通的原生插件 [eext-shell2eprj-studio_v1.1.1.eext](extension/dist/eext-shell2eprj-studio_v1.1.1.eext)（原理图 + PCB 顶部菜单直达 **「Shell2Eprj 机电闭环」**，弹窗内置工作台免混合内容拦截，自动识别当前嘉立创打开的 `.eprj3` 工程），新机 10 分钟安装手册见 [docs/EEXT_INSTALL_10MIN.md](docs/EEXT_INSTALL_10MIN.md)，大白话操作指南见 [docs/USER_GUIDE_PLAIN_ZH.md](docs/USER_GUIDE_PLAIN_ZH.md)。
    - **社区听劝升级（`v0.3.0` · 导出自带四重自检拦截 `export-step`）**：针对硬件同行反馈「导出为什么没有自检」，新增导出即自检门禁——在释放 3D STEP 前自动校验 ① ISO-10303-21 实体物理健全性、② 3D 模型覆盖率红线（默认 95%）、③ **高危结构/接口器件（USB / Type-C / SW / KEY / J / CARD / ANT / ESP32 等）零漏导专项拦截**（即使整板覆盖率 ≥ 95%，漏掉任意关键开关/接口依然强制拦停）、④ 沉板基板与外壳 0 干涉；任一项不通过时拒绝产出干净 `.step`，自动隔离为 `.INCOMPLETE_DO_NOT_USE.step` 并生成自检凭证（也支持 `--board-step` 对手工已导出的 STEP 原地补做自检）。
 2. **真实产品板实战与缺 3D 模型覆盖率红线防护（Case 05 8/8 + Case 06 10/10 全绿）**
    - 直接从旧版 `.epro2`（15.8 MB）无损转成 `.eprj3` 并通过 Gzip+分片突破 8 MB IPC 限制，导出 **29.6 MB** 完整整板 STEP（63/63 器件全映射、0 基板误报）；
@@ -72,7 +72,7 @@ python tests/run_full_verification.py --fast                        # 3 秒跑�
 
 ### 0. 零命令行图形化插件启动（最推荐）
 - **独立中文工作台窗口**：直接双击仓库根目录的 **`启动_Shell2Eprj插件工作台.bat`**（或执行 `python -m shell2eprj.cli ui`），自动打开 `http://127.0.0.1:18765`。
-- **嘉立创 EDA 专业版原生插件（`.eext`）**：在嘉立创 EDA `扩展 → 扩展管理器 → 安装本地扩展` 选中 [eext-shell2eprj-studio_v1.0.0.eext](extension/dist/eext-shell2eprj-studio_v1.0.0.eext)，开启外部交互权限后即可在 PCB 顶部菜单 **「Shell2Eprj 机电闭环」** 一键弹出内嵌窗口。
+- **嘉立创 EDA 专业版原生插件（`.eext`）**：在嘉立创 EDA `高级 (A) → 扩展管理器 (E) → 导入` 选中 [eext-shell2eprj-studio_v1.1.1.eext](extension/dist/eext-shell2eprj-studio_v1.1.1.eext)，在插件「配置」中勾选「允许外部交互」与「显示在顶部菜单」，即可在原理图与 PCB 顶部菜单 **「Shell2Eprj 机电闭环」** 一键弹出内嵌窗口并自动关联当前打开工程。
 - 大白话图文操作指南：[docs/USER_GUIDE_PLAIN_ZH.md](docs/USER_GUIDE_PLAIN_ZH.md)。
 
 ### 1. 一键复现全部 6 个标准赛事与真实产品板案例（46 项真机断言 + 一页式总验收表）

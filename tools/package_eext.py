@@ -75,13 +75,20 @@ def package_eext() -> Path:
     logo_path = EXT_DIR / "images" / "logo.png"
     _write_png_logo(logo_path)
 
+    # Sync single-source-of-truth Studio HTML directly into extension/iframe/index.html
+    # (avoids HTTPS Mixed-Content blocking of nested http://127.0.0.1 iframes inside JLCEDA Pro)
+    studio_src = ROOT / "src" / "shell2eprj" / "ui_studio.html"
+    iframe_dst = EXT_DIR / "iframe" / "index.html"
+    iframe_dst.parent.mkdir(parents=True, exist_ok=True)
+    iframe_dst.write_text(studio_src.read_text(encoding="utf-8"), encoding="utf-8")
+
     out_path = EXT_DIR / "dist" / f"{name}_v{version}.eext"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     members = [
         "extension.json",
         "images/logo.png",
         "dist/index.js",
-        "dist/iframe/index.html",
+        "iframe/index.html",
     ]
     with zipfile.ZipFile(out_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
         for rel in members:

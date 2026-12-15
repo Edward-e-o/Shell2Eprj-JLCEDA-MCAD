@@ -295,7 +295,7 @@ def main() -> int:
             ROOT / "tests/cases/case06_coverage_openings/case06_report.json",
             ROOT / "tests/cases/case06_coverage_openings/case06_3d_report.html",
             ROOT / "tests/cases/case06_coverage_openings/openings.json",
-            ROOT / "extension/dist/eext-shell2eprj-studio_v1.1.0.eext",
+            ROOT / "extension/dist/eext-shell2eprj-studio_v1.1.1.eext",
             ROOT / "src/shell2eprj/ui_server.py",
             ROOT / "src/shell2eprj/ui_studio.html",
             ROOT / "docs/MULTI_MODEL_COMPATIBILITY.md",

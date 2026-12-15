@@ -379,9 +379,10 @@
         <label for="inEprj3">嘉立创工程文件（<code>.eprj3</code> 或 <code>.epro2</code>）</label>
         <div class="input-group">
           <input id="inEprj3" type="text" placeholder="选择 .eprj3 或旧版 .epro2 工程路径" />
+          <button class="btn" onclick="detectActiveProject(true)">读取当前工程</button>
           <button class="btn" onclick="browseFile('inEprj3', '选择嘉立创工程 (.eprj3 / .epro2)', 'JLCEDA Project (*.eprj3;*.epro2)|*.eprj3;*.epro2|All Files (*.*)|*.*')">浏览文件</button>
         </div>
-        <div class="hint">若选择旧版 <code>.epro2</code>，执行时会自动转换为 <code>.eprj3</code> 副本，原文件不会被修改。</div>
+        <div id="eprjAutoHint" class="hint">若选择旧版 <code>.epro2</code>，执行时会自动转换为 <code>.eprj3</code> 副本，原文件不会被修改。</div>
       </div>
 
       <div class="form-row" id="rowShellStep">
@@ -497,17 +498,17 @@
         <div class="step-item">
           <div class="step-idx">第一步</div>
           <h3>打开扩展管理器</h3>
-          <p>在嘉立创 EDA 专业版顶部依次点击「设置 / 扩展 → 扩展管理器 → 安装本地扩展」。</p>
+          <p>在嘉立创 EDA 专业版顶部依次点击「高级 (A) → 扩展管理器 (E) → 导入」。</p>
         </div>
         <div class="step-item">
           <div class="step-idx">第二步</div>
           <h3>安装并允许外部交互</h3>
-          <p>选中 <code>extension/dist/eext-shell2eprj-studio_v1.0.0.eext</code>，在扩展列表中勾选「外部交互权限」以连接本机 <code>127.0.0.1:18765</code> 服务。</p>
+          <p>选中 <code>extension/dist/eext-shell2eprj-studio_v1.1.1.eext</code>，在扩展列表中勾选「允许外部交互」以连接本机 <code>127.0.0.1:18765</code> 服务。</p>
         </div>
         <div class="step-item">
           <div class="step-idx">第三步</div>
-          <h3>从 PCB 菜单打开窗口</h3>
-          <p>打开任意 PCB 后，点击顶部「Shell2Eprj 机电闭环 → 打开机电闭环工作台」，即可在软件内直接运行体检与外壳导出。</p>
+          <h3>从菜单直接打开内嵌插件</h3>
+          <p>打开任意原理图或 PCB 后，点击顶部「高级 (A) → Shell2Eprj 机电闭环 → 带自检导出 3D STEP」，即可在软件内自动读取当前工程并体检拦截。</p>
         </div>
       </div>
     </div>
@@ -529,6 +530,59 @@
 </main>
 
 <script>
+const API_BASE = ((location.protocol === 'http:' || location.protocol === 'https:') && location.hostname === '127.0.0.1')
+  ? ''
+  : 'http://127.0.0.1:18765';
+function apiUrl(p) {
+  if (!p) return '';
+  if (/^https?:\/\//i.test(p)) return p;
+  return API_BASE + (p.startsWith('/') ? p : '/' + p);
+}
+async function apiGet(p) {
+  const r = await fetch(apiUrl(p), { mode: 'cors' });
+  return await r.json();
+}
+async function apiPost(p, payload) {
+  const jsonStr = JSON.stringify(payload || {});
+  const sep = p.includes('?') ? '&' : '?';
+  const url = apiUrl(p) + (API_BASE ? (sep + 'q=' + encodeURIComponent(jsonStr)) : '');
+  const r = await fetch(url, {
+    method: 'POST',
+    mode: 'cors',
+    headers: { 'Content-Type': API_BASE ? 'text/plain; charset=utf-8' : 'application/json' },
+    body: jsonStr
+  });
+  return await r.json();
+}
+async function loadHtmlIntoIframe(iframeEl, relUrl) {
+  if (!iframeEl || !relUrl) return;
+  if (!API_BASE) {
+    iframeEl.removeAttribute('srcdoc');
+    iframeEl.src = relUrl;
+    return;
+  }
+  try {
+    const resp = await fetch(apiUrl(relUrl), { mode: 'cors' });
+    const html = await resp.text();
+    iframeEl.removeAttribute('src');
+    iframeEl.srcdoc = html;
+  } catch (e) {
+    iframeEl.srcdoc = '<div style="font-family:sans-serif;padding:24px;color:#b91c1c;">3D 视图加载失败：' + escapeHtml(String(e)) + '</div>';
+  }
+}
+function readEdaPanelContext() {
+  try {
+    if (window.eda && eda.sys_Storage && typeof eda.sys_Storage.getExtensionUserConfig === 'function') {
+      const raw = eda.sys_Storage.getExtensionUserConfig('shell2eprj_panel_ctx');
+      if (raw) {
+        const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    }
+  } catch (e) {}
+  return null;
+}
+
 let currentTask = 'audit-3d';
 let presetsData = [];
 let galleryData = [];
@@ -577,33 +631,21 @@ function applyPreset(p) {
 }
 
 async function browseFile(inputId, title, filter) {
-  const res = await fetch('/api/browse', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ kind: 'file', title, filter })
-  }).then(r => r.json());
+  const res = await apiPost('/api/browse', { kind: 'file', title, filter });
   if (res.path) document.getElementById(inputId).value = res.path;
 }
 
 async function browseFolder(inputId) {
-  const res = await fetch('/api/browse', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ kind: 'folder', title: '选择输出文件夹' })
-  }).then(r => r.json());
+  const res = await apiPost('/api/browse', { kind: 'folder', title: '选择输出文件夹' });
   if (res.path) document.getElementById(inputId).value = res.path;
 }
 
 async function openExplorer(path) {
-  await fetch('/api/open-explorer', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ path })
-  });
+  await apiPost('/api/open-explorer', { path });
 }
 
 async function openJlceda(path) {
-  const r = await fetch('/api/open-jlceda', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ path })
-  }).then(x => x.json());
+  const r = await apiPost('/api/open-jlceda', { path });
   if (!r.ok) alert('打开失败：' + (r.error || '未知错误'));
 }
 
@@ -644,10 +686,7 @@ async function runTask() {
   document.getElementById('jobActions').innerHTML = '';
   document.getElementById('jobBanner').innerHTML = '<div class="notice">任务正在运行，下方日志实时更新。</div>';
 
-  const res = await fetch('/api/run', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify(payload)
-  }).then(r => r.json());
+  const res = await apiPost('/api/run', payload);
 
   if (!res.ok) {
     document.getElementById('btnRun').disabled = false;
@@ -662,7 +701,7 @@ async function runTask() {
 }
 
 async function pollJob(jid) {
-  const res = await fetch('/api/jobs/' + jid).then(r => r.json());
+  const res = await apiGet('/api/jobs/' + jid);
   if (!res.ok) return;
   const job = res.job;
   const logEl = document.getElementById('jobLogs');
@@ -701,11 +740,11 @@ async function pollJob(jid) {
       const acts = [];
       if (job.out_dir) acts.push(`<button class="btn btn-sm" onclick="openExplorer(${JSON.stringify(job.out_dir)})">${ICON_FOLDER}打开输出目录</button>`);
       if (job.eprj3_used) acts.push(`<button class="btn btn-sm" onclick="openJlceda(${JSON.stringify(job.eprj3_used)})">在嘉立创 EDA 打开</button>`);
-      if (job.report_html_url) acts.push(`<a class="btn btn-primary btn-sm" target="_blank" href="${job.report_html_url}">${ICON_EXT}全屏查看 3D 报告</a>`);
+      if (job.report_html_url) acts.push(`<a class="btn btn-primary btn-sm" target="_blank" href="${apiUrl(job.report_html_url)}">${ICON_EXT}全屏查看 3D 报告</a>`);
       document.getElementById('jobActions').innerHTML = acts.join('');
       if (job.report_html_url) {
         document.getElementById('jobViewerWrap').style.display = 'block';
-        document.getElementById('jobViewer').src = job.report_html_url;
+        loadHtmlIntoIframe(document.getElementById('jobViewer'), job.report_html_url);
       }
       loadGallery();
     } else {
@@ -730,19 +769,19 @@ function selectGalleryCase(idx) {
   const btns = [];
   if (c.dir) btns.push(`<button class="btn btn-sm" onclick="openExplorer(${JSON.stringify(c.dir)})">${ICON_FOLDER}打开目录</button>`);
   if (c.eprj3_path) btns.push(`<button class="btn btn-sm" onclick="openJlceda(${JSON.stringify(c.eprj3_path)})">在嘉立创 EDA 打开</button>`);
-  if (c.html_url) btns.push(`<a class="btn btn-primary btn-sm" target="_blank" href="${c.html_url}">${ICON_EXT}全屏查看 3D</a>`);
+  if (c.html_url) btns.push(`<a class="btn btn-primary btn-sm" target="_blank" href="${apiUrl(c.html_url)}">${ICON_EXT}全屏查看 3D</a>`);
   document.getElementById('galleryBtns').innerHTML = btns.join('');
   if (c.showcase_url) {
     document.getElementById('galleryShowcaseWrap').style.display = 'block';
-    document.getElementById('galleryShowcaseImg').src = c.showcase_url;
+    document.getElementById('galleryShowcaseImg').src = apiUrl(c.showcase_url);
   } else {
     document.getElementById('galleryShowcaseWrap').style.display = 'none';
   }
-  if (c.html_url) document.getElementById('galleryViewer').src = c.html_url;
+  if (c.html_url) loadHtmlIntoIframe(document.getElementById('galleryViewer'), c.html_url);
 }
 
 async function loadGallery() {
-  const res = await fetch('/api/gallery').then(r => r.json());
+  const res = await apiGet('/api/gallery');
   galleryData = res.cases || [];
   const box = document.getElementById('galleryList');
   if (!galleryData.length) { box.innerHTML = '<div style="padding:14px;" class="muted">暂无已生成报告</div>'; return; }
@@ -770,7 +809,19 @@ async function copyText(txt, btn) {
 }
 
 async function init() {
-  const h = await fetch('/api/health').then(r => r.json());
+  let h;
+  try {
+    h = await apiGet('/api/health');
+  } catch (e) {
+    document.querySelector('main').innerHTML = `
+      <div class="panel" style="max-width:680px;margin:28px auto;">
+        <h2 style="margin-bottom:8px;">未检测到本机 Shell2Eprj 引擎（127.0.0.1:18765）</h2>
+        <p class="lead" style="margin-bottom:12px;">请先在本机启动 Shell2Eprj 后台服务，并在嘉立创扩展管理器中勾选「允许外部交互」。</p>
+        <pre class="code" style="margin-bottom:14px;">python -m shell2eprj.cli ui --no-open</pre>
+        <button class="btn btn-primary" onclick="location.reload()">重新连接</button>
+      </div>`;
+    return;
+  }
   healthData = h;
   /* Exception-only top indicators: silent when ready */
   document.getElementById('exEda').style.display = h.jlceda_exists ? 'none' : 'inline-flex';
@@ -785,13 +836,13 @@ async function init() {
     eextEl.innerHTML = '尚未生成 <code>.eext</code> 插件包，请先运行 <code>python tools/package_eext.py</code>。';
   }
 
-  const pr = await fetch('/api/presets').then(r => r.json());
+  const pr = await apiGet('/api/presets');
   presetsData = pr.presets || [];
   document.getElementById('presetBar').innerHTML = presetsData.map(p =>
     `<button class="btn btn-sm" onclick='applyPreset(${JSON.stringify(p)})'>${escapeHtml(p.label)}</button>`
   ).join('');
 
-  const m = await fetch('/api/models').then(r => r.json());
+  const m = await apiGet('/api/models');
   const e2e = m.real_pcb_e2e;
   if (e2e && e2e.results) {
     const rows = e2e.results.map(r => {
@@ -832,9 +883,34 @@ async function init() {
   selectTask('audit-3d');
 
   const qs = new URLSearchParams(location.search);
-  if (qs.get('tab')) switchTab(qs.get('tab'));
-  if (qs.get('task')) selectTask(qs.get('task'));
-  if (qs.get('eprj3')) document.getElementById('inEprj3').value = qs.get('eprj3');
+  const edaCtx = readEdaPanelContext();
+  const targetTab = (edaCtx && edaCtx.tab) || qs.get('tab');
+  const targetTask = (edaCtx && edaCtx.task) || qs.get('task');
+  if (targetTab) switchTab(targetTab);
+  if (targetTask) selectTask(targetTask);
+  if (qs.get('eprj3')) {
+    document.getElementById('inEprj3').value = qs.get('eprj3');
+  } else if (edaCtx || qs.get('autodetect') === '1' || window.eda) {
+    await detectActiveProject(false);
+  }
+}
+
+async function detectActiveProject(manual) {
+  const hint = document.getElementById('eprjAutoHint');
+  try {
+    const r = await apiGet('/api/active-session');
+    if (r && r.ok && r.active && r.active.path) {
+      document.getElementById('inEprj3').value = r.active.path;
+      if (hint) {
+        hint.innerHTML = '已自动关联当前打开的嘉立创工程：<code>' + escapeHtml(r.active.path.split(/[\\/]/).pop() || r.active.path) + '</code>（只读体检，不改动原工程）。';
+      }
+      return true;
+    }
+    if (manual && hint) {
+      hint.textContent = '未检测到本地打开的嘉立创工程窗口，请点击「浏览文件」手动选择 .eprj3 / .epro2 工程。';
+    }
+  } catch (e) {}
+  return false;
 }
 init();
 </script>
