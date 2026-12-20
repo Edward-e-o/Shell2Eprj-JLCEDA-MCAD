@@ -45,6 +45,9 @@ var edaEsbuildExportName = (() => {
   async function openExportStep() {
     await _openPanel("run", "export-step", "Shell2Eprj · 带自检导出 3D STEP（防漏件/防撞壳拦截）");
   }
+  async function openAutopilot() {
+    await _openPanel("run", "autopilot", "Shell2Eprj · 一键 Autopilot（v1.0 全自动造壳与防碰撞）");
+  }
   async function openGateCheck() {
     await _openPanel("run", "gate-check", "Shell2Eprj · 下单前体检（红/黄/绿 PNG+JSON 报告）");
   }
@@ -66,6 +69,7 @@ var edaEsbuildExportName = (() => {
 
   return {
     openExportStep,
+    openAutopilot,
     openGateCheck,
     openStudio,
     openAudit,

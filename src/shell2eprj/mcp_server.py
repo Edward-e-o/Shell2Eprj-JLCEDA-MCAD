@@ -20,7 +20,7 @@ import traceback
 from shell2eprj.model_compat import normalize_tool_call
 
 SERVER_NAME = "shell2eprj"
-SERVER_VERSION = "1.0.0"
+SERVER_VERSION = "1.0.1"
 PROTOCOL_VERSION = "2024-11-05"
 
 # --------------------------------------------------------------------------- #

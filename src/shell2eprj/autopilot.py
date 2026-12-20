@@ -70,8 +70,10 @@ def _compact_receipt(
     }
     raw = json.dumps(receipt, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     if len(raw) > 2000:
-        # Trim longest path strings or blocker list to strictly satisfy <2KB contract
+        # Trim longest path strings, unresolved list, or blocker list to strictly satisfy <2KB contract
         receipt["blockers"] = blockers[:4]
+        if isinstance(receipt.get("metrics"), dict) and isinstance(receipt["metrics"].get("port_candidates_unresolved"), list):
+            receipt["metrics"]["port_candidates_unresolved"] = receipt["metrics"]["port_candidates_unresolved"][:3]
         for k in list(receipt["paths"].keys()):
             if len(json.dumps(receipt, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) <= 1980:
                 break
@@ -86,6 +88,7 @@ def run_autopilot(
     *,
     process: str = "fdm",
     board_step_path: str | Path | None = None,
+    full_colored_step: bool = False,
     strict_models: bool = False,
     conformal: bool = True,
     auto_ports: bool = True,
@@ -301,7 +304,8 @@ def run_autopilot(
         shell_res = generate_conformal_enclosure(
             spec,
             enc_dir,
-            board_step_path=step_p if attempt == 0 else step_p,
+            board_step_path=step_p,
+            full_colored_step=full_colored_step,
         )
         audit_res = check_3d_interferences(
             step_p,
@@ -396,15 +400,36 @@ def run_autopilot(
         blockers.append(f"CLASH:{col['designator']}({col['intersection_volume_mm3']}mm3)")
 
     zero_clash = (audit_res["shell_collision_count"] == 0 and audit_res["substrate_collision_count"] == 0)
+    lite_hint = (
+        "（大板彩色装配 STEP 已精简为板框厚板，如需全量器件实模请加 --full）"
+        if shell_res.get("colored_step_mode") == "lite_envelope"
+        else ""
+    )
     if zero_clash and not blockers:
         status = "PASS"
-        next_act = "零干涉且无高危缺模阻断，可直接将 3MF 拖入切片软件打印或将彩色装配 STEP 导入 SolidWorks 复核。"
+        next_act = f"零干涉且无高危缺模阻断，可直接将 3MF 拖入切片软件打印或将彩色装配 STEP 导入 SolidWorks 复核。{lite_hint}"
     elif zero_clash and blockers:
         status = "PASS_SHELL_WITH_HIGH_RISK_MODEL_BLOCKERS"
-        next_act = f"外壳 3D 干涉已归零，但存在 {len(blockers)} 颗高危缺模器件（{', '.join(blockers[:3])}），请补充 3D 模型或 height_override 后复跑。"
+        next_act = f"外壳 3D 干涉已归零，但存在 {len(blockers)} 颗高危缺模器件（{', '.join(blockers[:3])}），请补充 3D 模型或 height_override 后复跑。{lite_hint}"
     else:
         status = "BLOCKED_CLASH"
         next_act = "仍存在外壳干涉，请查看 HTML 剖面报告调整外壳净高或避让位置。"
+
+    # Compute explicit minimum vertical clearance of WP2 inferred SMD components to enclosure walls
+    z_b = shell_res["z_bounds_mm"]
+    inferred_clearances: list[float] = []
+    for ov in (sem_cov.get("synthetic_height_overrides") or {}).values():
+        h_mm = float(ov.get("height_mm") or 0.0)
+        if int(ov.get("layer_id") or 1) == 2:
+            inferred_clearances.append(abs(float(z_b["bottom_inner"])) - h_mm)
+        else:
+            inferred_clearances.append(float(z_b["top_inner"]) - (pcb_thickness + h_mm))
+    inferred_min_clr = round(min(inferred_clearances), 2) if inferred_clearances else None
+
+    unres_ports = [
+        f"{u['designator']}({u['reason']})"
+        for u in (ports_info.get("port_candidates_unresolved") or [])[:6]
+    ]
 
     elapsed = time.perf_counter() - t0
     full_detail = {
@@ -440,8 +465,11 @@ def run_autopilot(
             "eff_cov_pct": sem_cov["effective_coverage_pct"],
             "exact_none": sem_cov["exact_none_count"],
             "inferred": sem_cov["inferred_count"],
+            "inferred_min_clr_mm": inferred_min_clr,
             "ports_carved": len(shell_res["carved_side_ports"]),
             "top_holes": len(shell_res["carved_top_cutouts"]),
+            "port_candidates_unresolved": unres_ports,
+            "colored_step_mode": shell_res.get("colored_step_mode", "full_pcb"),
             "clashes": audit_res["shell_collision_count"],
             "vol_mm3": audit_res["total_interference_volume_mm3"],
             "manifold_3mf": bool(shell_res["print_pack_3mf"]["all_manifold"]),

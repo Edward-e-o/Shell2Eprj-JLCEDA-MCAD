@@ -51,11 +51,12 @@ class TestWP4Autopilot(unittest.TestCase):
     def test_02_cli_parser_autopilot(self) -> None:
         parser = cli.build_parser()
         args = parser.parse_args(
-            ["autopilot", "--eprj3", "board.eprj3", "--process", "cnc", "--strict-models"]
+            ["autopilot", "--eprj3", "board.eprj3", "--process", "cnc", "--strict-models", "--full"]
         )
         self.assertEqual(args.command, "autopilot")
         self.assertEqual(args.process, "cnc")
         self.assertTrue(args.strict_models)
+        self.assertTrue(args.full_colored_step)
 
     @unittest.skipUnless(STM32_PROJ_DIR.is_dir() and STM32_STEP.is_file(), "STM32 FC open-source board fixture required")
     def test_03_autopilot_e2e_stm32_fc_and_mcp_receipt(self) -> None:
@@ -91,6 +92,9 @@ class TestWP4Autopilot(unittest.TestCase):
             self.assertTrue(parsed["metrics"]["manifold_3mf"])
             self.assertTrue(parsed["metrics"]["native_saved"])
             self.assertEqual(parsed["metrics"]["shape"], "polygon_conformal_rounded")
+            self.assertGreaterEqual(parsed["metrics"]["ports_carved"], 3, parsed["metrics"])
+            self.assertIsNotNone(parsed["metrics"].get("inferred_min_clr_mm"))
+            self.assertEqual(parsed["metrics"].get("colored_step_mode"), "full_pcb")
 
             # Verify all deliverables exist on disk
             for k in ("assembly_step", "colored_sw_step", "print_pack_3mf", "fastener_bom_csv", "preorder_card_png", "html_3d"):

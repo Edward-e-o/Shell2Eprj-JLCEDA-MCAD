@@ -2,8 +2,8 @@
 	"name": "eext-shell2eprj-studio",
 	"uuid": "e2e5c1a4907d4f28b9a6c31f084d7e11",
 	"displayName": "Shell2Eprj 机电闭环插件",
-	"description": "面向嘉立创 .eprj3/.epro2 的带自检 3D STEP 导出拦截、无壳出厂门禁、MCAD 反向约束编译与双档外壳生成插件。",
-	"version": "1.1.2",
+	"description": "面向嘉立创 .eprj3/.epro2 的带自检 3D STEP 导出拦截、无壳出厂门禁、MCAD 反向约束编译与双档外壳生成插件。v1.0 一键 Autopilot（贴形/圆形外壳+自动开窗+3MF+BOM）。",
+	"version": "1.2.0",
 	"publisher": "LHS-Shell2Eprj",
 	"engines": {
 		"eda": "^4.1.0"
@@ -24,6 +24,11 @@
 				"id": "shell2eprj-sch-menu",
 				"title": "Shell2Eprj 机电闭环",
 				"menuItems": [
+					{
+						"id": "shell2eprj-sch-autopilot",
+						"title": "一键 Autopilot（圆形/圆角贴形造壳 + 自动开窗 + 3MF/BOM）",
+						"registerFn": "openAutopilot"
+					},
 					{
 						"id": "shell2eprj-sch-gate-check",
 						"title": "下单前体检（红/黄/绿 PNG+JSON 报告）",
@@ -47,6 +52,11 @@
 				"id": "shell2eprj-menu",
 				"title": "Shell2Eprj 机电闭环",
 				"menuItems": [
+					{
+						"id": "shell2eprj-autopilot",
+						"title": "一键 Autopilot（圆形/圆角贴形造壳 + 自动开窗 + 3MF/BOM）",
+						"registerFn": "openAutopilot"
+					},
 					{
 						"id": "shell2eprj-gate-check",
 						"title": "下单前体检（红/黄/绿 PNG+JSON 报告）",

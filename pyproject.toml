@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shell2eprj"
-version = "1.0.0"
+version = "1.0.1"
 description = "面向嘉立创 .eprj3 与 SolidWorks/STEP 的板壳双向编译与三维防废板核验引擎"
 readme = "README.md"
 requires-python = ">=3.11"

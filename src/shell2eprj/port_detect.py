@@ -23,7 +23,9 @@ _SIDE_PORT_FP_RE = re.compile(
     r"TERM(?:INAL)?|SCREW[-_ ]?TERM|XT30|XT60|XT90|DC[-_ ]?JACK|BARREL|"
     r"PH2\.?0|XH2\.?54|GH1\.?25|SH1\.?0|ZH1\.?5|JST|MOLEX|FPC|FFC|"
     r"SMA[-_ ]?(?:EDGE|CONN|JACK)|IPEX|U\.?FL|ANTENNA|"
-    r"SW[-_ ]?(?:SLIDE|TOGGLE|SIDE)|SLIDE[-_ ]?SWITCH|AUDIO[-_ ]?JACK|TRS"
+    r"SW[-_ ]?(?:SLIDE|TOGGLE|SIDE)|SLIDE[-_ ]?SWITCH|AUDIO[-_ ]?JACK|TRS|"
+    r"CONN[-_ ]?(?:SMD|TH)?|HDR|HEADER|PIN[-_ ]?HDR|2\.54|5\.08|SM\d+B|B\d+B-|S\d+B-|"
+    r"KEY[-_ ]?SMD|BUTTON|(?<![A-Z])(?:XH|PH|SH|GH)[-_ ]?\d"
     r")",
     re.IGNORECASE,
 )
@@ -184,18 +186,40 @@ def _bbox_nearest_boundary(
     return best_dist, best_anchor, best_norm, best_span
 
 
+_EDGE_PAD_RE = re.compile(
+    r"(?:SDPAD|SOLDEERPAD|SOLDER[-_ ]?PAD|TEST[-_ ]?POINT|WIRE[-_ ]?PAD|^(?:PVDD|VBAT|BAT|GND|VCC|5V|\+5V|3V3|\+3\.3V|PWM|DIO|CLK|SWD|TX|RX|OUT[A-C]|TH)$)",
+    re.IGNORECASE,
+)
+
+
+def _min_template_port_height_mm(blob: str) -> float:
+    """Realistic minimum side-wall port cutout height (mm) for standard connectors even when STEP is thin."""
+    u = blob.upper()
+    if "5.08" in u or "SCREW" in u or "TERM" in u or "XT60" in u or "XT30" in u:
+        return 8.5
+    if "2.54" in u or "PIN-HDR" in u or "PIN_HDR" in u or "HEADER" in u or "HDR" in u:
+        return 6.0
+    if "USB" in u or "TYPE-C" in u or "TYPE_C" in u:
+        return 3.4
+    if re.search(r"(?:JST|SM\d+B|B\d+B-|S\d+B-|CONN|PH2|XH2|GH1|SH1|ZH1|MOLEX|FPC)", u):
+        return 3.6
+    if re.search(r"(?:KEY|SW|BUTTON|SLIDE)", u):
+        return 2.6
+    return 2.2
+
+
 def detect_edge_ports_and_top_features(
     outline_points_mm: list[tuple[float, float]],
     grouped_components: dict[str, dict[str, Any]],
     components_meta: list[dict[str, Any]] | None = None,
     *,
     pcb_thickness_mm: float = 1.6,
-    edge_threshold_mm: float = 2.0,
+    edge_threshold_mm: float = 3.0,
     base_clearance_mm: float = 0.5,
     process_tolerance_mm: float = 0.25,
     include_top_features: bool = True,
 ) -> dict[str, Any]:
-    """Detect side-wall port cutouts and top-lid button/LED access holes from real 3D bboxes + metadata."""
+    """Detect side-wall port cutouts, top-lid button/LED holes, and unresolved edge wire/pad candidates."""
     pts = _clean_outline(outline_points_mm)
     circular, circ_center, circ_radius = is_circular_outline(pts)
     meta_map = {str(m.get("designator") or "").strip(): m for m in (components_meta or []) if m.get("designator")}
@@ -203,13 +227,14 @@ def detect_edge_ports_and_top_features(
     total_clr = float(base_clearance_mm) + float(process_tolerance_mm)
     side_ports: list[dict[str, Any]] = []
     top_cutouts: list[dict[str, Any]] = []
+    unresolved_edge: list[dict[str, Any]] = []
 
     for des, info in grouped_components.items():
         cb = info.get("bbox") or {}
         if not cb or "min_x" not in cb:
             continue
         meta = meta_map.get(des) or {}
-        fp = str(meta.get("footprint") or "").strip()
+        fp = str(meta.get("footprint_name") or meta.get("footprint") or "").strip()
         name = str(meta.get("name") or meta.get("value") or "").strip()
         blob = f"{des} {fp} {name}"
 
@@ -221,23 +246,25 @@ def detect_edge_ports_and_top_features(
 
         dist_edge, anchor, (nx, ny), t_span = _bbox_nearest_boundary(cb, pts, circular, circ_center, circ_radius)
 
-        # Side-wall port rule:
-        #   - Semantic connector/terminal/USB/switch within edge_threshold_mm (or overhanging), OR
-        #   - Any bulky tall component (>= 3.5 mm above PCB, footprint >= 4 mm) protruding beyond or flush within 0.8 mm of edge
+        # Geometry-first + template-backed side-wall port rule:
+        #   1) Semantic connector/header/terminal/USB/side-button within edge_threshold_mm (<=3.0mm) & protruding above PCB, OR
+        #   2) Any tall protruding edge body (dist_edge <= 3.0mm, above_pcb >= 2.2mm, footprint >= 3.5mm) regardless of designator!
         bw = float(cb["max_x"]) - float(cb["min_x"])
         bh = float(cb["max_y"]) - float(cb["min_y"])
-        is_bulky_overhang = (dist_edge <= 0.8) and (above_pcb >= 3.5) and (max(bw, bh) >= 4.0)
+        is_geom_edge_port = (dist_edge <= edge_threshold_mm) and (above_pcb >= 2.2) and (max(bw, bh) >= 3.5)
+        is_sem_edge_port = is_semantic_port and (dist_edge <= edge_threshold_mm) and (above_pcb > 0.35 or comp_h >= 0.6)
 
-        if (is_semantic_port and dist_edge <= edge_threshold_mm and comp_h >= 1.5) or is_bulky_overhang:
-            cut_w = round(t_span + 2.0 * total_clr, 3)
+        if is_sem_edge_port or is_geom_edge_port:
+            min_tpl_h = _min_template_port_height_mm(blob) if is_sem_edge_port else 2.2
+            cut_w = round(max(2.6, t_span + 2.0 * total_clr), 3)
             z0 = max(pcb_thickness_mm - 0.3, float(cb["min_z"]) - total_clr)
-            z1 = float(cb["max_z"]) + total_clr
-            cut_h = round(max(2.0, z1 - z0), 3)
+            z1_geom = float(cb["max_z"]) + total_clr
+            cut_h = round(max(min_tpl_h, z1_geom - z0), 3)
             side_ports.append(
                 {
                     "designator": des,
                     "footprint": fp,
-                    "kind": "semantic_port" if is_semantic_port else "overhanging_body",
+                    "kind": "semantic_port" if is_sem_edge_port else "geometry_edge_port",
                     "edge_distance_mm": round(dist_edge, 3),
                     "anchor_xy_mm": [round(anchor[0], 3), round(anchor[1], 3)],
                     "outward_normal": [round(nx, 4), round(ny, 4)],
@@ -251,6 +278,17 @@ def detect_edge_ports_and_top_features(
                 }
             )
             continue
+
+        # Record borderline semantic ports sitting slightly inward (3.0..6.0mm) so we never silently drop them
+        if is_semantic_port and edge_threshold_mm < dist_edge <= 6.0:
+            unresolved_edge.append(
+                {
+                    "designator": des,
+                    "footprint": fp,
+                    "edge_distance_mm": round(dist_edge, 2),
+                    "reason": "inward_connector_confirm_cutout",
+                }
+            )
 
         if include_top_features and above_pcb >= 0.4:
             cx = 0.5 * (float(cb["min_x"]) + float(cb["max_x"]))
@@ -280,6 +318,30 @@ def detect_edge_ports_and_top_features(
                     }
                 )
 
+    # Also scan .epcb2 metadata for edge wire/solder pads lacking 3D solids (e.g. BLDC ESC PVDD/GND/OUTA pads)
+    seen_unres = {u["designator"] for u in unresolved_edge}
+    for m in components_meta or []:
+        des = str(m.get("designator") or "").strip()
+        if not des or des in grouped_components or des in seen_unres:
+            continue
+        fp = str(m.get("footprint_name") or m.get("footprint") or "").strip()
+        if not (_EDGE_PAD_RE.search(des) or _EDGE_PAD_RE.search(fp) or _SIDE_PORT_FP_RE.search(f"{des} {fp}")):
+            continue
+        mx = float(m.get("x_mm") or 0.0)
+        my = float(m.get("y_mm") or 0.0)
+        pad_box = {"min_x": mx - 0.5, "max_x": mx + 0.5, "min_y": my - 0.5, "max_y": my + 0.5}
+        d_edge, _, _, _ = _bbox_nearest_boundary(pad_box, pts, circular, circ_center, circ_radius)
+        if d_edge <= 3.5:
+            seen_unres.add(des)
+            unresolved_edge.append(
+                {
+                    "designator": des,
+                    "footprint": fp,
+                    "edge_distance_mm": round(d_edge, 2),
+                    "reason": "edge_wire_or_solder_pad_no_3d",
+                }
+            )
+
     # Merge closely overlapping side ports on the same wall face so adjacent CN1+CN2 form 1 clean slot!
     merged_ports = _merge_adjacent_ports(side_ports)
     return {
@@ -291,6 +353,7 @@ def detect_edge_ports_and_top_features(
         "side_ports": merged_ports,
         "raw_side_ports": side_ports,
         "top_cutouts": top_cutouts,
+        "port_candidates_unresolved": unresolved_edge,
     }
 
 

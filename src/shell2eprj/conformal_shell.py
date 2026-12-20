@@ -265,6 +265,7 @@ def generate_conformal_enclosure(
     out_dir: Path,
     *,
     board_step_path: Path | None = None,
+    full_colored_step: bool = False,
 ) -> dict[str, Any]:
     """Generate a true conformal rounded industrial enclosure (circular for circular PCBs,
     rounded-conformal for rectangular/polygon PCBs) with real process tolerances, auto port cutouts,
@@ -512,19 +513,27 @@ def generate_conformal_enclosure(
     )
 
     colored_asm_step = out_dir / "enclosure_colored_assembly.step"
+    colored_step_mode = "lite_envelope"
+    colored_step_note = "已精简：大板仅含板框厚板以保 <2.5s，需含全部器件实模请加 --full"
     try:
         children_colored: list[Any] = []
+        use_full_pcb = False
         if board_step_path is not None and Path(board_step_path).is_file():
             bsp = Path(board_step_path)
-            if bsp.stat().st_size <= 15 * 1024 * 1024:
-                pcb_s = bd.import_step(str(bsp))
-                pcb_s.label = "PCB_Board"
-                children_colored.append(pcb_s)
-            else:
-                pcb_slab = _prism(pcb_sketch, 0.0, float(spec.pcb_thickness_mm))
-                pcb_slab.label = "PCB_Board_Envelope"
-                pcb_slab.color = bd.Color(0.08, 0.42, 0.22, 1.0)
-                children_colored.append(pcb_slab)
+            if full_colored_step or bsp.stat().st_size <= 15 * 1024 * 1024:
+                use_full_pcb = True
+        if use_full_pcb:
+            bsp = Path(board_step_path)
+            pcb_s = bd.import_step(str(bsp))
+            pcb_s.label = "PCB_Board"
+            children_colored.append(pcb_s)
+            colored_step_mode = "full_pcb"
+            colored_step_note = "完整 PCB + 彩色双壳装配体"
+        else:
+            pcb_slab = _prism(pcb_sketch, 0.0, float(spec.pcb_thickness_mm))
+            pcb_slab.label = "PCB_Board_Envelope"
+            pcb_slab.color = bd.Color(0.08, 0.42, 0.22, 1.0)
+            children_colored.append(pcb_slab)
         bot_c = bd.import_step(str(bot_step))
         bot_c.label = "Shell2Eprj_Bottom_Base"
         bot_c.color = bd.Color(0.24, 0.29, 0.36, 1.0)
@@ -558,6 +567,8 @@ def generate_conformal_enclosure(
         "top_step": str(top_step),
         "assembly_step": str(asm_step),
         "colored_assembly_step": str(colored_asm_step) if colored_asm_step else None,
+        "colored_step_mode": colored_step_mode,
+        "colored_step_note": colored_step_note,
         "bottom_stl": str(bot_stl),
         "top_stl": str(top_stl),
         "print_pack_3mf": three_mf_info,

@@ -170,6 +170,13 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--out-dir", type=Path, default=None, help="输出目录（默认工程旁 shell2eprj_autopilot_<process>）")
     ap.add_argument("--process", choices=("fdm", "sla", "cnc"), default="fdm", help="制造工艺公差预设（真实作用于几何：fdm/sla/cnc）")
     ap.add_argument("--board-step", type=Path, default=None, help="已有整板 STEP（命中磁盘缓存秒级执行）")
+    ap.add_argument(
+        "--full",
+        "--full-colored-step",
+        dest="full_colored_step",
+        action="store_true",
+        help="大板输出含全部器件实模的完整彩色装配 STEP（默认 >15 MB 大板仅内嵌绿色板框厚板）",
+    )
     ap.add_argument("--strict-models", action="store_true", help="关闭缺模语义推断，恢复旧版全量严格拦截")
     ap.add_argument("--no-conformal", action="store_true", help="禁用贴形圆角轮廓")
     ap.add_argument("--no-auto-ports", action="store_true", help="禁用板边接口与顶盖按键自动开窗")
@@ -190,6 +197,7 @@ def main(argv: list[str] | None = None) -> int:
             out_dir=args.out_dir,
             process=args.process,
             board_step_path=args.board_step,
+            full_colored_step=bool(args.full_colored_step),
             strict_models=args.strict_models,
             conformal=not args.no_conformal,
             auto_ports=not args.no_auto_ports,

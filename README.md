@@ -32,22 +32,26 @@ python tests/run_full_verification.py --fast                                  # 
 
 1. **WP1 · 跨进程二进制盘缓存 + 外壳三角网保守空间哈希预筛（[geom_cache.py](src/shell2eprj/geom_cache.py) & [mcad_step.py](src/shell2eprj/mcad_step.py)）**：
    - 将复杂整板 STEP 拆分为 `bbox_index.json` + 按器件懒加载 `.brep`（坏缓存自动重建、LRU 自动清理、`S2E_DISK_CACHE=0` 可关闭）；
-   - 结合外壳表面三角网扩张空间哈希与外提 `SolidClassifier`，对 79.8 MB 6 层 259 器件板（Aurora）热复验从 **`123.89s → 0.102s`（1,214× 提速）**，39.41 MB 442★ 圆形机器人板（YHorizon-JM）从 **`46.96s → 0.076s`（618× 提速）**；对 20 处撞壳板保持 **`20 clashes / 425.926 mm³` 逐比特一致**。
+   - 结合外壳表面三角网扩张空间哈希与外提 `SolidClassifier`，WP1 速度数据诚实拆分（杜绝以热复验冒充冷启动）：
+     - **冷启动全量解析**：YHorizon 46.96s / Aurora 123.89s（首次无盘缓存时的完整整板 STEP 解析耗时）；
+     - **盘缓存零干涉热复验**：`0.076s = 618×`（YHorizon）/ `0.102s = 1,214×`（Aurora），磁盘缓存命中、零撞壳工况；
+     - **盘缓存 20 处真实撞壳热复验**：`20.56s = 6.03×`，逐比特一致 `20 clashes / 425.926 mm³`（含撞壳工况的热复验，耗时更高但结果逐比特一致）。
 2. **WP2 · 缺 3D 模型三级语义分类与 IPC-7351 保守高度推断（[footprint_infer.py](src/shell2eprj/footprint_infer.py) & [pkg_height_table.json](src/shell2eprj/pkg_height_table.json)）**：
    - 自动区分「纯焊盘/测试点/Mark 点（`exact-none` 免误拦）」「标准贴片封装（`inferred` 按 IPC-7351 上限 +0.2 mm 合成碰撞盒）」与「高危结构/接口件（USB/开关 `SW1`/接插件/天线/电解电容 `high-risk-blocked` 绝不自动放行）」，保留 `--strict-models` 兼容旧版严格门禁。
 3. **WP3 · 圆形/贴形圆角双壳 + 板边接口自动开窗 + 真实工艺公差 + 紧固件 BOM + 流形 3MF（[conformal_shell.py](src/shell2eprj/conformal_shell.py) / [port_detect.py](src/shell2eprj/port_detect.py) / [fastener_bom.py](src/shell2eprj/fastener_bom.py)）**：
    - 完整解析嘉立创 `.epcb2` 圆角矩形 `R`、圆弧 `ARC` 板框与 `PAD/HOLE` 安装孔；圆形板自动产出真圆形贴形双壳，非圆形板输出 `Kind.ARC` 圆角贴形双壳；
    - `fdm` / `sla` / `cnc` 预设真实改变 XY 装配间隙、卡扣止口、螺丝柱孔径与侧壁开窗余量；同步输出闭流形 `enclosure_print_pack.3mf`（`open_edges == 0`）、SolidWorks 彩色装配 STEP（深灰底壳 + 半透明蓝顶盖 + PCB）及可直接采购的 `fastener_bom.csv`（FDM 配热熔铜螺母、CNC 配机加工内螺纹攻丝）。
+   - **大板彩色 STEP 默认精简 + `--full` 全量**：`--board-step` 所指整板 STEP 文件大小 ≤ 15 MB 时，彩色装配 STEP 内嵌完整 PCB 实模并记录 `colored_step_mode="full_pcb"`；大于 15 MB 时默认仅内嵌绿色板框厚板（`colored_step_mode="lite_envelope"`，保 <2.5s），若需含全部器件实模的完整彩色装配 STEP，请在 `autopilot` 子命令显式加上 `--full`（或 `--full-colored-step`），将 `colored_step_mode` 升为 `full_pcb`。
 4. **WP4 · 一键 `autopilot` / MCP `design_enclosure`（≤4 参数、`<2KB` 极简回执）+ 离线三轴剖面 3D HTML（[autopilot.py](src/shell2eprj/autopilot.py) & [report_3d_html.py](src/shell2eprj/report_3d_html.py)）**：
    - 专为国产与免费模型优化：MCP `design_enclosure(eprj3_path, out_dir?, process?, board_step_path?)` 仅暴露 ≤4 参数并输出严格 `<2KB` 的 `receipt.json`（含 `status / metrics / blockers / next_action / paths`），免费模型 `our-free/kilo-auto/free` 实测在 442★ 圆形机器人板 `YHorizon-JM` 上 **1 次工具调用直接 `PASS`**；离线 3D HTML 新增 X/Y/Z 三轴实时剖切滑块与点击复制位号坐标。
 
-| 真实 GitHub 复杂开源板 | 器件 / STEP 体积 | 工艺 | Autopilot 引擎耗时 | 外壳形态与自动开窗 | 语义覆盖率 (`raw → eff`) | 3D 干涉 | 流形 3MF / 彩色 STEP / 原生壳 | 回执体积 | 结论 |
+| 真实 GitHub 复杂开源板 | 器件 / STEP 体积 | 工艺 | Autopilot 引擎耗时 | 外壳形态与自动开窗 | 语义覆盖率 (`raw → eff`) | 3D 干涉 | 彩色 STEP 模式 / 3MF / 原生壳 | 回执体积 | 结论 |
 |---|---:|---|---:|---|---|---:|---|---:|---|
-| [STM32 飞控](https://github.com/PrashantHalai-212/STM32-FLIGHT-CONTROLLER) (`36×36mm`, 4×M3) | 86 件 / 0.46 MB | FDM | **2.51 s** | 贴形圆角双壳 | `84.88% → 100.0%` | `0 / 0.0 mm³` | 全通过 | 1,576 B | `PASS` |
-| [BLDC 电机电调](https://github.com/Prateek-elec/single-channel-bldc-esc) | 131 件 / 1.26 MB | SLA | **2.64 s** | 贴形圆角双壳 | `84.73% → 100.0%` | `0 / 0.0 mm³` | 全通过 | 1,433 B | `PASS` |
-| [YHorizon-JM](https://github.com/YHorizon-Robot/YHorizon-JM)（442★ 圆形机器人） | 126 件 / 39.41 MB | FDM | **1.47 s** | **真圆形贴形双壳 + 2 径向开窗** | `90.48% → 100.0%` | `0 / 0.0 mm³` | 全通过 | 1,477 B | `PASS` |
-| Aurora 6 层高密主板（未补 `SW1`） | 259 件 / 79.80 MB | FDM | **2.36 s** | 贴形圆角双壳 + 1 侧壁开窗 | `99.61% → 99.61%` | `0 / 0.0 mm³` | 全通过 | 1,635 B | 精准拦截高危 `SW1` |
-| Aurora 6 层高密主板（补 `SW1`） | 259 件 / 79.80 MB | CNC | **2.39 s** | 贴形圆角双壳 + 1 开窗 + M2.5 CNC 攻丝 BOM | `100.0% → 100.0%` | `0 / 0.0 mm³` | 全通过 | 1,558 B | `PASS` |
+| [STM32 飞控](https://github.com/PrashantHalai-212/STM32-FLIGHT-CONTROLLER) (`36×36mm`, 4×M3) | 86 件 / 0.46 MB | FDM | **3.17 s** | **贴形圆角双壳 + 4 侧壁开窗（USB1/SW1/VTX/ESC）+ 显式上报边沿焊盘** | `84.88% → 100.0%`（推断最小余量 `4.6mm`） | `0 / 0.0 mm³` | `full_pcb` / 全通过 | 1,888 B | `PASS` |
+| [BLDC 电机电调](https://github.com/Prateek-elec/single-channel-bldc-esc) | 131 件 / 1.26 MB | SLA | **2.64 s** | 贴形圆角双壳（无 3D 接插件，显式上报 `PVDD/GND/DIO/CLK` 等边沿飞线焊盘） | `84.73% → 100.0%` | `0 / 0.0 mm³` | `full_pcb` / 全通过 | 1,753 B | `PASS` |
+| [YHorizon-JM](https://github.com/YHorizon-Robot/YHorizon-JM)（442★ 圆形机器人） | 126 件 / 39.41 MB | FDM | **1.45 s** | **真圆形贴形双壳 + 2 径向开窗** | `90.48% → 100.0%`（推断最小余量 `10.19mm`） | `0 / 0.0 mm³` | `lite_envelope`（可 `--full`） / 全通过 | 1,895 B | `PASS` |
+| Aurora 6 层高密主板（未补 `SW1`） | 259 件 / 79.80 MB | FDM | **2.36 s** | 贴形圆角双壳 + 侧壁开窗 | `99.61% → 99.61%` | `0 / 0.0 mm³` | `lite_envelope` / 全通过 | 1,635 B | 精准拦截高危 `SW1` |
+| Aurora 6 层高密主板（补 `SW1`） | 259 件 / 79.80 MB | CNC | **2.91 s** | **贴形圆角双壳 + 3 侧壁开窗 + M2.5 CNC 攻丝 BOM + 内缩接口提示** | `100.0% → 100.0%` | `0 / 0.0 mm³` | `lite_envelope`（可 `--full`） / 全通过 | 1,948 B | `PASS` |
 
 ## 第三方开源真板无壳出厂门禁实测（5 块 GitHub 公开板 · 共 554 颗真实器件）
 
@@ -75,7 +79,7 @@ python tests/run_full_verification.py --fast                                  # 
 
 1. **平实工程界面与双形态插件：独立中文工作台 + 嘉立创 EDA 原生 `.eext` 菜单插件（开箱即用，不敲命令）**
    - 双击根目录 **`启动_Shell2Eprj插件工作台.bat`**（或运行 `python -m shell2eprj.cli ui`）即可打开中文图形化工作台：浏览 `.eprj3` / `.epro2`（自动无损转换且**自动复制安全副本，绝不改动原工程**）、一键运行、查看 3D 交互碰撞图、定位输出目录或直接拉起嘉立创 EDA 专业版查看；
-   - 同步提供按官方规范打包并在真实嘉立创 EDA 专业版 V4.1.128 桌面端实机跑通的原生插件 [eext-shell2eprj-studio_v1.1.1.eext](extension/dist/eext-shell2eprj-studio_v1.1.1.eext)（原理图 + PCB 顶部菜单直达 **「Shell2Eprj 机电闭环」**，弹窗内置工作台免混合内容拦截，自动识别当前嘉立创打开的 `.eprj3` 工程），新机 10 分钟安装手册见 [docs/EEXT_INSTALL_10MIN.md](docs/EEXT_INSTALL_10MIN.md)，大白话操作指南见 [docs/USER_GUIDE_PLAIN_ZH.md](docs/USER_GUIDE_PLAIN_ZH.md)。
+   - 同步提供按官方规范打包并在真实嘉立创 EDA 专业版 V4.1.128 桌面端实机跑通的原生插件 [eext-shell2eprj-studio_v1.2.0.eext](extension/dist/eext-shell2eprj-studio_v1.2.0.eext)（原理图 + PCB 顶部菜单直达 **「Shell2Eprj 机电闭环」**，顶部菜单 **第 1 项直达 Autopilot**，弹窗内置工作台免混合内容拦截，自动识别当前嘉立创打开的 `.eprj3` 工程），新机 10 分钟安装手册见 [docs/EEXT_INSTALL_10MIN.md](docs/EEXT_INSTALL_10MIN.md)，大白话操作指南见 [docs/USER_GUIDE_PLAIN_ZH.md](docs/USER_GUIDE_PLAIN_ZH.md)。
    - **社区听劝升级（`v0.3.0` · 导出自带四重自检拦截 `export-step`）**：针对硬件同行反馈「导出为什么没有自检」，新增导出即自检门禁——在释放 3D STEP 前自动校验 ① ISO-10303-21 实体物理健全性、② 3D 模型覆盖率红线（默认 95%）、③ **高危结构/接口器件（USB / Type-C / SW / KEY / J / CARD / ANT / ESP32 等）零漏导专项拦截**（即使整板覆盖率 ≥ 95%，漏掉任意关键开关/接口依然强制拦停）、④ 沉板基板与外壳 0 干涉；任一项不通过时拒绝产出干净 `.step`，自动隔离为 `.INCOMPLETE_DO_NOT_USE.step` 并生成自检凭证（也支持 `--board-step` 对手工已导出的 STEP 原地补做自检）。
 2. **真实产品板实战与缺 3D 模型覆盖率红线防护（Case 05 8/8 + Case 06 10/10 全绿）**
    - 直接从旧版 `.epro2`（15.8 MB）无损转成 `.eprj3` 并通过 Gzip+分片突破 8 MB IPC 限制，导出 **29.6 MB** 完整整板 STEP（63/63 器件全映射、0 基板误报）；

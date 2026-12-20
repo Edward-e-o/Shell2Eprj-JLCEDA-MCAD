@@ -123,6 +123,44 @@ class TestWP3ConformalPortsAndBOM(unittest.TestCase):
             self.assertIn("M3", txt)
             self.assertIn("热熔铜螺母", txt)
 
+    def test_06_geometry_first_and_template_heights_via_footprint_name(self) -> None:
+        outline = [(0.0, 0.0), (50.0, 0.0), (50.0, 40.0), (0.0, 40.0)]
+        # Simulate thin placeholder STEP heights (0.76mm) using EpcbDocument's real `footprint_name` key
+        grouped = {
+            "USB1": {"bbox": {"min_x": 42.0, "max_x": 51.0, "min_y": 15.0, "max_y": 24.0, "min_z": 1.6, "max_z": 2.35}},
+            "VTX": {"bbox": {"min_x": 18.0, "max_x": 26.0, "min_y": 34.5, "max_y": 39.4, "min_z": 1.6, "max_z": 2.35}},
+            "H1": {"bbox": {"min_x": 1.0, "max_x": 3.5, "min_y": 10.0, "max_y": 22.0, "min_z": 1.6, "max_z": 2.4}},
+            "TB1": {"bbox": {"min_x": 15.0, "max_x": 25.0, "min_y": 0.5, "max_y": 5.5, "min_z": 1.6, "max_z": 2.4}},
+        }
+        meta = [
+            {"designator": "USB1", "footprint_name": "USB-C-SMD_TYPE-C-16PIN"},
+            {"designator": "VTX", "footprint_name": "CONN-SMD_SM06B-SRSS-TB-LF-SN"},
+            {"designator": "H1", "footprint_name": "HDR-TH_4P-P2.54-V"},
+            {"designator": "TB1", "footprint_name": "TERM-TH_2P-P5.08"},
+        ]
+        res = detect_edge_ports_and_top_features(outline, grouped, meta, process_tolerance_mm=0.25)
+        by_des = {p["designator"]: p for p in res["raw_side_ports"]}
+        self.assertEqual(set(by_des.keys()), {"USB1", "VTX", "H1", "TB1"})
+        self.assertGreaterEqual(by_des["USB1"]["height_mm"], 3.4)
+        self.assertGreaterEqual(by_des["VTX"]["height_mm"], 3.6)
+        self.assertGreaterEqual(by_des["H1"]["height_mm"], 6.0)
+        self.assertGreaterEqual(by_des["TB1"]["height_mm"], 8.5)
+
+    def test_07_edge_wire_pads_reported_as_unresolved_never_silent(self) -> None:
+        outline = [(0.0, 0.0), (50.0, 0.0), (50.0, 30.0), (0.0, 30.0)]
+        grouped = {}
+        meta = [
+            {"designator": "PVDD", "footprint_name": "SDPAD", "x_mm": 48.5, "y_mm": 10.0},
+            {"designator": "GND", "footprint_name": "Test-Point-0.5mm", "x_mm": 48.5, "y_mm": 20.0},
+            {"designator": "R1", "footprint_name": "R0603", "x_mm": 25.0, "y_mm": 15.0},
+        ]
+        res = detect_edge_ports_and_top_features(outline, grouped, meta)
+        self.assertEqual(res["merged_port_count"], 0)
+        unres = {u["designator"] for u in res["port_candidates_unresolved"]}
+        self.assertIn("PVDD", unres)
+        self.assertIn("GND", unres)
+        self.assertNotIn("R1", unres)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
