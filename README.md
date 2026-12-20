@@ -4,7 +4,9 @@
 
 #嘉立创EDA AI生态热身赛
 
-MIT License · Python 3.11+ · **`v1.0.0` 一键 Autopilot（1,214× 盘缓存提速 + 圆形/贴形自动开窗外壳 + 闭流形 3MF + 紧固件 BOM + 三轴剖面 3D 报告）** · 6 大案例 46/46 断言 · 12 家大模型实测
+MIT License · Python 3.11+ · **`v1.0.1` 一键 Autopilot（盘缓存 618×–1,214× 热复验 + 圆形/贴形自动开窗外壳 + 闭流形 3MF + 紧固件 BOM + 三轴剖面 3D 报告）** · 6 大案例 46/46 断言 · 12 家大模型实测
+
+![v1.0.1 一键 Autopilot · 6 块 GitHub 公开开源板贴形/圆形外壳与自动开窗实测总览](docs/screenshots/v101_6boards_shell_showcase.png)
 
 ![10 秒看懂：红色撞壳拦截到零干涉归零](docs/screenshots/interference_to_zero.gif)
 
