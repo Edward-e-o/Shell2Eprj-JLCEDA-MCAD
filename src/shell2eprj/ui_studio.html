@@ -370,6 +370,12 @@
             <p>导出即自检：校验 STEP 健全性、95% 覆盖率与高危开关/接口零漏导，不达标自动隔离拦截。</p>
           </div>
         </div>
+        <div class="mode-tile" data-task="autopilot" onclick="selectTask('autopilot')">
+          <div>
+            <h4>7. 一键 Autopilot（v1.0）</h4>
+            <p>圆形/圆角贴形外壳 + 自动开窗 + 工艺公差 + 3MF/彩色STEP/紧固件BOM + 三轴剖面报告。</p>
+          </div>
+        </div>
       </div>
 
       <hr class="divider" />
@@ -410,6 +416,14 @@
         <div class="form-row" id="rowWall" style="display:none;">
           <label for="inWall">外壳壁厚（mm）</label>
           <input id="inWall" type="number" step="0.2" value="2.0" />
+        </div>
+        <div class="form-row" id="rowProcess" style="display:none;">
+          <label for="inProcess">制造工艺与公差预设</label>
+          <select id="inProcess">
+            <option value="fdm">FDM 3D 打印（±0.25mm 公差 + 热熔铜螺母 BOM）</option>
+            <option value="sla">SLA 光固化（±0.15mm 公差 + 热熔铜螺母 BOM）</option>
+            <option value="cnc">CNC 铝壳机加工（±0.10mm 公差 + 内螺纹攻丝 BOM）</option>
+          </select>
         </div>
         <div class="form-row" id="rowTopH" style="display:none;">
           <label for="inTopH">目标顶面限高（mm）</label>
@@ -601,12 +615,13 @@ function selectTask(task) {
   currentTask = task;
   document.querySelectorAll('#modeGrid .mode-tile').forEach(c => c.classList.toggle('selected', c.dataset.task === task));
   document.getElementById('rowClearance').style.display = task === 'import-shell' ? 'block' : 'none';
-  document.getElementById('rowWall').style.display = task === 'build-enclosure' ? 'block' : 'none';
+  document.getElementById('rowWall').style.display = (task === 'build-enclosure' || task === 'autopilot') ? 'block' : 'none';
+  document.getElementById('rowProcess').style.display = task === 'autopilot' ? 'block' : 'none';
   document.getElementById('rowTopH').style.display = task === 'resolve-conflict' ? 'block' : 'none';
   document.getElementById('rowStrategy').style.display = task === 'resolve-conflict' ? 'block' : 'none';
-  document.getElementById('rowShellStep').style.display = (task === 'build-enclosure') ? 'none' : 'block';
-  // gate-check 与 export-step 均支持高度补充表与可选外壳
-  document.getElementById('rowOverride').style.display = (task === 'audit-3d' || task === 'build-enclosure' || task === 'gate-check' || task === 'export-step') ? 'block' : 'none';
+  document.getElementById('rowShellStep').style.display = (task === 'build-enclosure' || task === 'autopilot') ? 'none' : 'block';
+  // gate-check / export-step / autopilot 均支持高度补充表
+  document.getElementById('rowOverride').style.display = (task === 'audit-3d' || task === 'build-enclosure' || task === 'gate-check' || task === 'export-step' || task === 'autopilot') ? 'block' : 'none';
   document.getElementById('lblShellStep').innerHTML = task === 'import-shell'
     ? '外部外壳模型（<code>.step</code> / <code>.stp</code>，<strong>必填</strong>）'
     : '外部外壳模型（<code>.step</code> / <code>.stp</code>，可选）';
@@ -672,6 +687,7 @@ async function runTask() {
     wall_thickness_mm: parseFloat(document.getElementById('inWall').value || '2.0'),
     target_max_top_mm: parseFloat(document.getElementById('inTopH').value || '6.0'),
     strategy: document.getElementById('inStrategy').value,
+    process: document.getElementById('inProcess') ? document.getElementById('inProcess').value : 'fdm',
     auto_notch_sunken: true,
     safe_copy: true,
   };

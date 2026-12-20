@@ -20,7 +20,7 @@ import traceback
 from shell2eprj.model_compat import normalize_tool_call
 
 SERVER_NAME = "shell2eprj"
-SERVER_VERSION = "0.3.0"
+SERVER_VERSION = "1.0.0"
 PROTOCOL_VERSION = "2024-11-05"
 
 # --------------------------------------------------------------------------- #
@@ -100,6 +100,10 @@ TOOLS = [
                 "enable_snap_fit": {"type": "boolean", "description": "Add snap-fit features."},
                 "enable_hex_vents": {"type": "boolean", "description": "Add hex ventilation holes."},
                 "wall_thickness_mm": {"type": "number", "description": "Wall thickness in mm."},
+                "board_step_path": {"type": "string", "description": "Optional cached board STEP path to skip slow re-export."},
+                "skip_client_export": {"type": "boolean", "description": "Skip extra JLCEDA client export for fast 1-call mode."},
+                "auto_fit_components": {"type": "boolean", "description": "Auto-expand XY/Z envelope for overhanging components to hit 0.000 mm3 in 1 call."},
+                "height_override_path": {"type": "string", "description": "Optional height overrides JSON path."},
             },
             "required": ["eprj3_path", "out_dir"],
             "additionalProperties": False,
@@ -222,6 +226,31 @@ TOOLS = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "design_enclosure",
+        "description": (
+            "v1.0 一键总闭环（专为国产大模型优化，仅需 ≤4 参数，返回 <2KB 极简回执）：自动完成盘缓存体检、缺模三级语义推断、"
+            "板边接口/USB/端子自动开窗、圆形/异形贴形圆角双壳（真实应用 FDM/SLA/CNC 工艺公差）、嘉立创原生外壳写入、"
+            "SolidWorks 彩色装配 STEP、流形 3MF 打印包、M2/M3 紧固件 BOM CSV 以及三轴剖面 3D HTML 报告。"
+            "One-call total enclosure autopilot returning a compact <2KB JSON receipt (status/metrics/blockers/next_action/paths)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "eprj3_path": {"type": "string", "description": "Path to the .eprj3 project file."},
+                "out_dir": {"type": "string", "description": "Optional output directory."},
+                "process": {
+                    "type": "string",
+                    "enum": ["fdm", "sla", "cnc"],
+                    "description": "Manufacturing process tolerance preset applied to geometry (fdm/sla/cnc).",
+                    "default": "fdm",
+                },
+                "board_step_path": {"type": "string", "description": "Optional pre-exported board STEP path (uses disk cache)."},
+            },
+            "required": ["eprj3_path"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 # MCP tool name -> shell2eprj.workflow function name
@@ -233,6 +262,7 @@ TOOL_FUNCTIONS = {
     "shell2eprj_inspect_eprj3": "inspect_eprj3_project",
     "shell2eprj_gate_check": "gate_check_project",
     "shell2eprj_export_step": "export_step_with_self_check",
+    "design_enclosure": "design_enclosure",
 }
 
 _SCHEMA_BY_TOOL = {tool["name"]: tool["inputSchema"] for tool in TOOLS}

@@ -1,0 +1,40 @@
+{
+  "_meta": {
+    "schema": "shell2eprj.pkg_height_table.v1",
+    "note": "Conservative IPC-7351 / LCSC upper-bound package heights + 0.2 mm safety margin for missing SMD/semi 3D models. High-risk connectors/switches/antennas/electrolytic caps are NEVER inferred here."
+  },
+  "rules": [
+    {"id": "CHIP_0201", "patterns": ["(?<![A-Z0-9])[RCLD]?[-_]?0201(?![A-Z0-9])", "0603Metric"], "max_height_mm": 0.35, "margin_mm": 0.2, "inferred_height_mm": 0.55, "category": "chip_passive", "source": "IPC-7351 0201 upper bound + 0.2mm"},
+    {"id": "CHIP_0402", "patterns": ["(?<![A-Z0-9])[RCLD]?[-_]?0402(?![A-Z0-9])", "1005Metric", "L1\\.0[-_]W0\\.5", "F1005"], "max_height_mm": 0.60, "margin_mm": 0.2, "inferred_height_mm": 0.80, "category": "chip_passive", "source": "IPC-7351 0402/1005Metric upper bound + 0.2mm"},
+    {"id": "CHIP_0603", "patterns": ["(?<![A-Z0-9])[RCLD]?[-_]?0603(?![A-Z0-9])", "1608Metric", "L1\\.6[-_]W0\\.8"], "max_height_mm": 0.95, "margin_mm": 0.2, "inferred_height_mm": 1.15, "category": "chip_passive", "source": "IPC-7351 0603/1608Metric upper bound + 0.2mm"},
+    {"id": "CHIP_0805", "patterns": ["(?<![A-Z0-9])[RCLD]?[-_]?0805(?![A-Z0-9])", "2012Metric", "L2\\.0[-_]W1\\.2"], "max_height_mm": 1.45, "margin_mm": 0.2, "inferred_height_mm": 1.65, "category": "chip_passive", "source": "IPC-7351 0805/2012Metric upper bound + 0.2mm"},
+    {"id": "CHIP_1206", "patterns": ["(?<![A-Z0-9])[RCLD]?[-_]?1206(?![A-Z0-9])", "3216Metric", "L3\\.2[-_]W1\\.6"], "max_height_mm": 1.80, "margin_mm": 0.2, "inferred_height_mm": 2.00, "category": "chip_passive", "source": "IPC-7351 1206/3216Metric upper bound + 0.2mm"},
+    {"id": "CHIP_1210", "patterns": ["(?<![A-Z0-9])[RCLD]?[-_]?1210(?![A-Z0-9])", "3225Metric"], "max_height_mm": 2.70, "margin_mm": 0.2, "inferred_height_mm": 2.90, "category": "chip_passive", "source": "IPC-7351 1210/3225Metric upper bound + 0.2mm"},
+    {"id": "CHIP_1812_2512", "patterns": ["(?<![A-Z0-9])[RCLD]?[-_]?(?:1812|2010|2512)(?![A-Z0-9])"], "max_height_mm": 2.80, "margin_mm": 0.2, "inferred_height_mm": 3.00, "category": "chip_passive", "source": "IPC-7351 1812-2512 upper bound + 0.2mm"},
+
+    {"id": "LED_SMD_MINI", "patterns": ["LED[-_]?SMD.*L1\\.0", "LED[-_]?0402", "LED[-_]?0603"], "max_height_mm": 0.80, "margin_mm": 0.2, "inferred_height_mm": 1.00, "category": "smd_led", "source": "SMD 0402/0603 LED upper bound + 0.2mm"},
+    {"id": "LED_SMD_STD", "patterns": ["LED[-_]?SMD", "LED[-_]?0805", "LED[-_]?1206", "LED[-_]?3528", "LED[-_]?5050"], "max_height_mm": 1.80, "margin_mm": 0.2, "inferred_height_mm": 2.00, "category": "smd_led", "source": "SMD 0805-5050 LED upper bound + 0.2mm"},
+
+    {"id": "IND_SMD_MOLDED_0412", "patterns": ["IND[-_]?SMD.*0412", "0412", "L4\\.[0-5][-_]W4\\.[0-5]"], "max_height_mm": 1.40, "margin_mm": 0.2, "inferred_height_mm": 1.60, "category": "smd_inductor", "source": "0412 4x4mm molded power inductor upper bound + 0.2mm"},
+    {"id": "IND_SMD_MOLDED_0420", "patterns": ["IND[-_]?SMD.*0420", "CD32", "CD43"], "max_height_mm": 2.20, "margin_mm": 0.2, "inferred_height_mm": 2.40, "category": "smd_inductor", "source": "0420/CD43 SMD inductor upper bound + 0.2mm"},
+    {"id": "IND_SMD_MOLDED_0630", "patterns": ["IND[-_]?SMD.*0630", "0630", "CD54", "CD75"], "max_height_mm": 3.20, "margin_mm": 0.2, "inferred_height_mm": 3.40, "category": "smd_inductor", "source": "0630/CD54 SMD inductor upper bound + 0.2mm"},
+    {"id": "IND_SMD_GENERIC", "patterns": ["IND[-_]?SMD", "L[-_]?SMD"], "max_height_mm": 3.50, "margin_mm": 0.2, "inferred_height_mm": 3.70, "category": "smd_inductor", "source": "Conservative generic SMD inductor upper bound + 0.2mm"},
+
+    {"id": "SOD_MINI", "patterns": ["SOD[-_]?323", "SOD[-_]?523", "SOD[-_]?923"], "max_height_mm": 1.25, "margin_mm": 0.2, "inferred_height_mm": 1.45, "category": "smd_diode", "source": "JEDEC SOD-323/523 upper bound + 0.2mm"},
+    {"id": "SOD_123", "patterns": ["SOD[-_]?123"], "max_height_mm": 1.35, "margin_mm": 0.2, "inferred_height_mm": 1.55, "category": "smd_diode", "source": "JEDEC SOD-123 upper bound + 0.2mm"},
+    {"id": "SMA_SMB_SMC", "patterns": ["\\bSM[ABC]\\b", "DO[-_]?214"], "max_height_mm": 2.65, "margin_mm": 0.2, "inferred_height_mm": 2.85, "category": "smd_diode", "source": "JEDEC DO-214 SMA/SMB/SMC upper bound + 0.2mm"},
+
+    {"id": "SOT_23_SC70", "patterns": ["SOT[-_]?23", "SOT[-_]?323", "SOT[-_]?363", "SC[-_]?70", "SC[-_]?88"], "max_height_mm": 1.45, "margin_mm": 0.2, "inferred_height_mm": 1.65, "category": "smd_semi", "source": "JEDEC SOT-23/SC-70 upper bound + 0.2mm"},
+    {"id": "SOT_89_223", "patterns": ["SOT[-_]?89", "SOT[-_]?223"], "max_height_mm": 1.80, "margin_mm": 0.2, "inferred_height_mm": 2.00, "category": "smd_semi", "source": "JEDEC SOT-89/223 upper bound + 0.2mm"},
+
+    {"id": "QFN_DFN_LGA_BGA", "patterns": ["\\b[WUVT]?QFN[-_]?\\d*", "\\b[WUVT]?DFN[-_]?\\d*", "\\bLGA[-_]?\\d*", "\\b[TFW]?BGA[-_]?\\d*", "SON[-_]?\\d+"], "max_height_mm": 1.20, "margin_mm": 0.2, "inferred_height_mm": 1.40, "category": "smd_ic", "source": "JEDEC QFN/DFN/LGA/BGA upper bound + 0.2mm"},
+    {"id": "TSSOP_MSOP_SSOP", "patterns": ["TSSOP", "MSOP", "VSSOP", "QSOP", "SSOP"], "max_height_mm": 1.50, "margin_mm": 0.2, "inferred_height_mm": 1.70, "category": "smd_ic", "source": "JEDEC TSSOP/MSOP/SSOP upper bound + 0.2mm"},
+    {"id": "SOIC_SOP", "patterns": ["SOIC", "\\bSOP[-_]?\\d+", "ESOP"], "max_height_mm": 1.80, "margin_mm": 0.2, "inferred_height_mm": 2.00, "category": "smd_ic", "source": "JEDEC SOIC/SOP upper bound + 0.2mm"},
+    {"id": "LQFP_TQFP", "patterns": ["LQFP", "TQFP", "QFP[-_]?\\d+"], "max_height_mm": 1.65, "margin_mm": 0.2, "inferred_height_mm": 1.85, "category": "smd_ic", "source": "JEDEC LQFP/TQFP upper bound + 0.2mm"},
+    {"id": "TO_252_DPAK", "patterns": ["TO[-_]?252", "DPAK"], "max_height_mm": 2.40, "margin_mm": 0.2, "inferred_height_mm": 2.60, "category": "smd_power", "source": "JEDEC TO-252 DPAK upper bound + 0.2mm"},
+    {"id": "TO_263_D2PAK", "patterns": ["TO[-_]?263", "D2PAK"], "max_height_mm": 4.70, "margin_mm": 0.2, "inferred_height_mm": 4.90, "category": "smd_power", "source": "JEDEC TO-263 D2PAK upper bound + 0.2mm"},
+    {"id": "TO_220_FLAT", "patterns": ["TO[-_]?220"], "max_height_mm": 10.50, "margin_mm": 0.2, "inferred_height_mm": 10.70, "category": "power_semi", "source": "Conservative TO-220 upper bound + 0.2mm"},
+    {"id": "CRYSTAL_SMD", "patterns": ["OSC[-_]?SMD", "XTAL[-_]?SMD", "HC[-_]?49S", "3225.*XTAL", "5032.*XTAL", "2016.*OSC"], "max_height_mm": 1.40, "margin_mm": 0.2, "inferred_height_mm": 1.60, "category": "smd_crystal", "source": "SMD crystal upper bound + 0.2mm"},
+    {"id": "TANTALUM_CASE", "patterns": ["CASE[-_]?[ABCD]", "TAN[-_]?[ABCD]"], "max_height_mm": 3.10, "margin_mm": 0.2, "inferred_height_mm": 3.30, "category": "smd_tantalum", "source": "EIA tantalum CASE A-D upper bound + 0.2mm"}
+  ]
+}

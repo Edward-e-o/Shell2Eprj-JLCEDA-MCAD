@@ -90,6 +90,9 @@ def build_parser() -> argparse.ArgumentParser:
     build.add_argument("--no-hex-vents", action="store_true", help="工业档关闭六角散热孔")
     build.add_argument("--wall-thickness", "--wall-thickness-mm", dest="wall_thickness", type=float, default=2.0, help="壁厚（mm）")
     build.add_argument("--bottom-clearance", type=float, default=3.0, help="板底净空（mm）")
+    build.add_argument("--board-step", type=Path, default=None, help="复用已有整板 STEP（极速模式，跳过重复导出）")
+    build.add_argument("--skip-client-export", action="store_true", help="跳过嘉立创客户端重复导出，直接生成双档外壳并复验")
+    build.add_argument("--no-auto-fit", action="store_true", help="关闭外伸器件 XY/Z 自动包络扩展")
     build.add_argument("--height-override", type=Path, default=None,
                        help="缺失 3D 模型器件高度补充表 JSON（可选）")
     _add_common(build)
@@ -159,11 +162,45 @@ def build_parser() -> argparse.ArgumentParser:
     card.add_argument("--out-dir", type=Path, required=True, help="输出目录")
     card.add_argument("--project-name", default="", help="工程名称（默认自动提取）")
 
+    ap = subs.add_parser(
+        "autopilot",
+        help="v1.0 一键总闭环：盘缓存体检 → 缺模三级推断 → 自动开窗贴形圆角双壳 → 原生写入 + 3MF + 紧固件BOM + 剖面3D HTML + <2KB国模回执",
+    )
+    ap.add_argument("--eprj3", "--project", dest="eprj3", type=Path, required=True, help=".eprj3 工程路径")
+    ap.add_argument("--out-dir", type=Path, default=None, help="输出目录（默认工程旁 shell2eprj_autopilot_<process>）")
+    ap.add_argument("--process", choices=("fdm", "sla", "cnc"), default="fdm", help="制造工艺公差预设（真实作用于几何：fdm/sla/cnc）")
+    ap.add_argument("--board-step", type=Path, default=None, help="已有整板 STEP（命中磁盘缓存秒级执行）")
+    ap.add_argument("--strict-models", action="store_true", help="关闭缺模语义推断，恢复旧版全量严格拦截")
+    ap.add_argument("--no-conformal", action="store_true", help="禁用贴形圆角轮廓")
+    ap.add_argument("--no-auto-ports", action="store_true", help="禁用板边接口与顶盖按键自动开窗")
+    ap.add_argument("--wall-thickness", type=float, default=2.0, help="外壳壁厚 mm（默认 2.0）")
+    ap.add_argument("--bottom-clearance", type=float, default=3.0, help="底面器件净空 mm（默认 3.0）")
+    ap.add_argument("--height-override", type=Path, default=None, help="人工高度覆盖 JSON（可选）")
+    ap.add_argument("--exe", type=Path, default=DEFAULT_EXE, help="lceda-pro 可执行文件路径")
+
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "autopilot":
+        from .autopilot import run_autopilot
+        res = run_autopilot(
+            eprj3_path=args.eprj3,
+            out_dir=args.out_dir,
+            process=args.process,
+            board_step_path=args.board_step,
+            strict_models=args.strict_models,
+            conformal=not args.no_conformal,
+            auto_ports=not args.no_auto_ports,
+            wall_thickness_mm=args.wall_thickness,
+            bottom_clearance_mm=args.bottom_clearance,
+            height_override_path=args.height_override,
+            exe_path=Path(args.exe),
+        )
+        print(_pretty(res))
+        return 0 if str(res.get("status", "")).startswith("PASS") else 2
+
     if args.command == "preorder-card":
         from .preorder_card import render_preorder_card
         data = json.loads(Path(args.input).read_text(encoding="utf-8-sig"))
@@ -250,6 +287,9 @@ def main(argv: list[str] | None = None) -> int:
             bottom_clearance_mm=args.bottom_clearance,
             exe_path=exe_path,
             height_override_path=args.height_override,
+            board_step_path=args.board_step,
+            skip_client_export=args.skip_client_export,
+            auto_fit_components=not args.no_auto_fit,
         )
     else:  # resolve-conflict
         report = resolve_eco_conflict(

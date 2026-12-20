@@ -276,6 +276,7 @@ def main() -> int:
     results.append(("model_compat & MCP unit tests", _run([sys.executable, "tests/test_model_compat.py"], "Unit Tests")))
     results.append(("gate-check unit tests", _run([sys.executable, "tests/test_gate_check.py"], "Gate Check Tests")))
     results.append(("export-step self-check unit tests", _run([sys.executable, "tests/test_export_self_check.py"], "Export Self-Check Tests")))
+    results.append(("WP2 semantic footprint inference tests", _run([sys.executable, "tests/test_footprint_infer.py"], "Footprint Inference Tests")))
 
     if not args.fast:
         results.append(("Cases 01-03 end-to-end JLCEDA+build123d", _run([sys.executable, "tests/run_all_cases.py"], "Cases 01-03")))

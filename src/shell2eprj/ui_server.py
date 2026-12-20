@@ -455,7 +455,7 @@ class JobManager:
                     raise RuntimeError(f".epro2 转换失败：{conv}")
                 proj_path = Path(conv["eprj3_path"])
                 self._append_log(job_id, f"转换成功：{proj_path}（选中 PCB：{conv.get('chosen_pcb')}）")
-            elif task in ("import-shell", "build-enclosure", "resolve-conflict") and payload.get("safe_copy", True):
+            elif task in ("import-shell", "build-enclosure", "resolve-conflict", "autopilot") and payload.get("safe_copy", True):
                 # Clone so user's original project is NEVER modified in-place
                 from .eprj3_io import clone_eprj3_project
                 work_proj_dir = out_dir / "work_project_copy"
@@ -537,6 +537,22 @@ class JobManager:
                     cli_args.append("--no-strict-critical")
                 if payload.get("allow_incomplete") is True:
                     cli_args.append("--allow-incomplete")
+            elif task == "autopilot":
+                auto_out = out_dir / "autopilot_out"
+                report_json = auto_out / "receipt.json"
+                cli_args += [
+                    "--eprj3", str(proj_path),
+                    "--out-dir", str(auto_out),
+                    "--process", str(payload.get("process") or "fdm"),
+                    "--wall-thickness", str(payload.get("wall_thickness_mm", 2.0)),
+                    "--exe", str(self.exe_path),
+                ]
+                if payload.get("board_step_path"):
+                    cli_args += ["--board-step", str(payload["board_step_path"])]
+                if payload.get("height_overrides_path") or payload.get("height_override_path"):
+                    cli_args += ["--height-override", str(payload.get("height_overrides_path") or payload.get("height_override_path"))]
+                if payload.get("strict_models") is True:
+                    cli_args.append("--strict-models")
             else:
                 raise ValueError(f"不支持的任务类型：{task}")
 

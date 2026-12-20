@@ -4,7 +4,7 @@
 
 #嘉立创EDA AI生态热身赛
 
-MIT License · Python 3.11+ · 6 大案例 46/46 断言 · 12 家大模型实测 · AI 画板机电出厂门禁
+MIT License · Python 3.11+ · **`v1.0.0` 一键 Autopilot（1,214× 盘缓存提速 + 圆形/贴形自动开窗外壳 + 闭流形 3MF + 紧固件 BOM + 三轴剖面 3D 报告）** · 6 大案例 46/46 断言 · 12 家大模型实测
 
 ![10 秒看懂：红色撞壳拦截到零干涉归零](docs/screenshots/interference_to_zero.gif)
 
@@ -14,16 +14,40 @@ MIT License · Python 3.11+ · 6 大案例 46/46 断言 · 12 家大模型实测
 
 ![Shell2Eprj 中文插件工作台与 Case 06 覆盖率红线告警](docs/screenshots/ui_after_deai.png)
 
-## 30 秒极速启动（带自检导出 STEP / 无壳出厂门禁）
+## 30 秒极速启动（`v1.0.0` 一键 Autopilot / 带自检导出 / 无壳门禁）
 
 ```powershell
-python -m shell2eprj.cli export-step --project <your_board.eprj3>  # 带四重自检导出 STEP：不达标或漏导 USB/开关直接拦截隔离
-python -m shell2eprj.cli gate-check --project <your_board.eprj3>   # 仅需 1 个板子文件，无外部外壳 STEP 也能出厂体检
-启动_Shell2Eprj插件工作台.bat                                       # 双击运行，打开中文工作台（含导出自检与无壳门禁入口）
-python tests/run_full_verification.py --fast                        # 3 秒跑完单测、导出自检、门禁判定与 6 大案例复核
+python -m shell2eprj.cli autopilot --eprj3 <your_board.eprj3> --process fdm  # v1.0 一键闭环：贴形/圆形外壳+自动开窗+流形3MF+彩色STEP+紧固件BOM+三轴剖面HTML+<2KB回执
+python -m shell2eprj.cli export-step --project <your_board.eprj3>            # 带四重自检导出 STEP：不达标或漏导 USB/开关直接拦截隔离
+python -m shell2eprj.cli gate-check --project <your_board.eprj3>             # 仅需 1 个板子文件，无外部外壳 STEP 也能出厂体检
+启动_Shell2Eprj插件工作台.bat                                                 # 双击运行，打开中文工作台（含 Autopilot / 导出自检 / 无壳门禁入口）
+python tests/run_full_verification.py --fast                                  # 3 秒跑完单测、语义缺模推断、导出自检、门禁判定与 6 大案例复核
 ```
 
 > 3 行命令 5 分钟复现与社区回执指引见 [docs/QUICKSTART_5MIN.md](docs/QUICKSTART_5MIN.md)；硬件仓库 PR 自动拦截模板见 [.github/workflows/shell2eprj-gate-template.yml](.github/workflows/shell2eprj-gate-template.yml)。
+
+## `v1.0.0` 架构级飞跃与 4 块复杂开源板压测（WP1–WP4 全部落地）
+
+`v1.0.0` 围绕复杂多板实战与国产/免费大模型直连落地四大底层升级：
+
+1. **WP1 · 跨进程二进制盘缓存 + 外壳三角网保守空间哈希预筛（[geom_cache.py](src/shell2eprj/geom_cache.py) & [mcad_step.py](src/shell2eprj/mcad_step.py)）**：
+   - 将复杂整板 STEP 拆分为 `bbox_index.json` + 按器件懒加载 `.brep`（坏缓存自动重建、LRU 自动清理、`S2E_DISK_CACHE=0` 可关闭）；
+   - 结合外壳表面三角网扩张空间哈希与外提 `SolidClassifier`，对 79.8 MB 6 层 259 器件板（Aurora）热复验从 **`123.89s → 0.102s`（1,214× 提速）**，39.41 MB 442★ 圆形机器人板（YHorizon-JM）从 **`46.96s → 0.076s`（618× 提速）**；对 20 处撞壳板保持 **`20 clashes / 425.926 mm³` 逐比特一致**。
+2. **WP2 · 缺 3D 模型三级语义分类与 IPC-7351 保守高度推断（[footprint_infer.py](src/shell2eprj/footprint_infer.py) & [pkg_height_table.json](src/shell2eprj/pkg_height_table.json)）**：
+   - 自动区分「纯焊盘/测试点/Mark 点（`exact-none` 免误拦）」「标准贴片封装（`inferred` 按 IPC-7351 上限 +0.2 mm 合成碰撞盒）」与「高危结构/接口件（USB/开关 `SW1`/接插件/天线/电解电容 `high-risk-blocked` 绝不自动放行）」，保留 `--strict-models` 兼容旧版严格门禁。
+3. **WP3 · 圆形/贴形圆角双壳 + 板边接口自动开窗 + 真实工艺公差 + 紧固件 BOM + 流形 3MF（[conformal_shell.py](src/shell2eprj/conformal_shell.py) / [port_detect.py](src/shell2eprj/port_detect.py) / [fastener_bom.py](src/shell2eprj/fastener_bom.py)）**：
+   - 完整解析嘉立创 `.epcb2` 圆角矩形 `R`、圆弧 `ARC` 板框与 `PAD/HOLE` 安装孔；圆形板自动产出真圆形贴形双壳，非圆形板输出 `Kind.ARC` 圆角贴形双壳；
+   - `fdm` / `sla` / `cnc` 预设真实改变 XY 装配间隙、卡扣止口、螺丝柱孔径与侧壁开窗余量；同步输出闭流形 `enclosure_print_pack.3mf`（`open_edges == 0`）、SolidWorks 彩色装配 STEP（深灰底壳 + 半透明蓝顶盖 + PCB）及可直接采购的 `fastener_bom.csv`（FDM 配热熔铜螺母、CNC 配机加工内螺纹攻丝）。
+4. **WP4 · 一键 `autopilot` / MCP `design_enclosure`（≤4 参数、`<2KB` 极简回执）+ 离线三轴剖面 3D HTML（[autopilot.py](src/shell2eprj/autopilot.py) & [report_3d_html.py](src/shell2eprj/report_3d_html.py)）**：
+   - 专为国产与免费模型优化：MCP `design_enclosure(eprj3_path, out_dir?, process?, board_step_path?)` 仅暴露 ≤4 参数并输出严格 `<2KB` 的 `receipt.json`（含 `status / metrics / blockers / next_action / paths`），免费模型 `our-free/kilo-auto/free` 实测在 442★ 圆形机器人板 `YHorizon-JM` 上 **1 次工具调用直接 `PASS`**；离线 3D HTML 新增 X/Y/Z 三轴实时剖切滑块与点击复制位号坐标。
+
+| 真实 GitHub 复杂开源板 | 器件 / STEP 体积 | 工艺 | Autopilot 引擎耗时 | 外壳形态与自动开窗 | 语义覆盖率 (`raw → eff`) | 3D 干涉 | 流形 3MF / 彩色 STEP / 原生壳 | 回执体积 | 结论 |
+|---|---:|---|---:|---|---|---:|---|---:|---|
+| [STM32 飞控](https://github.com/PrashantHalai-212/STM32-FLIGHT-CONTROLLER) (`36×36mm`, 4×M3) | 86 件 / 0.46 MB | FDM | **2.51 s** | 贴形圆角双壳 | `84.88% → 100.0%` | `0 / 0.0 mm³` | 全通过 | 1,576 B | `PASS` |
+| [BLDC 电机电调](https://github.com/Prateek-elec/single-channel-bldc-esc) | 131 件 / 1.26 MB | SLA | **2.64 s** | 贴形圆角双壳 | `84.73% → 100.0%` | `0 / 0.0 mm³` | 全通过 | 1,433 B | `PASS` |
+| [YHorizon-JM](https://github.com/YHorizon-Robot/YHorizon-JM)（442★ 圆形机器人） | 126 件 / 39.41 MB | FDM | **1.47 s** | **真圆形贴形双壳 + 2 径向开窗** | `90.48% → 100.0%` | `0 / 0.0 mm³` | 全通过 | 1,477 B | `PASS` |
+| Aurora 6 层高密主板（未补 `SW1`） | 259 件 / 79.80 MB | FDM | **2.36 s** | 贴形圆角双壳 + 1 侧壁开窗 | `99.61% → 99.61%` | `0 / 0.0 mm³` | 全通过 | 1,635 B | 精准拦截高危 `SW1` |
+| Aurora 6 层高密主板（补 `SW1`） | 259 件 / 79.80 MB | CNC | **2.39 s** | 贴形圆角双壳 + 1 开窗 + M2.5 CNC 攻丝 BOM | `100.0% → 100.0%` | `0 / 0.0 mm³` | 全通过 | 1,558 B | `PASS` |
 
 ## 第三方开源真板无壳出厂门禁实测（5 块 GitHub 公开板 · 共 554 颗真实器件）
 
@@ -177,20 +201,29 @@ shell2eprj/
 │   ├── render_case05_showcase.py      # 智能护膝 V11 改造前后 3D 对比渲染器
 │   └── sw2025_export_case04_shell.vbs # SolidWorks 2025 参数化轮廓/安装孔导出脚本（cscript）
 ├── src/shell2eprj/
-│   ├── eprj3_io.py                    # .eprj3/.epcb2 记录流读写（LF 规范、墓碑记录无损、沉板槽、原生 SHELL 与多区 HEIGHT）
+│   ├── autopilot.py                   # v1.0 一键总闭环（CLI autopilot / MCP design_enclosure）与 <2KB 极简回执
+│   ├── geom_cache.py                  # WP1 跨进程二进制盘缓存（按器件懒加载 .brep + bbox_index + LRU + 坏档自愈）
+│   ├── footprint_infer.py & pkg_height_table.json # WP2 缺模三级语义分类与 IPC-7351 保守高度推断
+│   ├── conformal_shell.py             # WP3 圆形/贴形圆角双壳、FDM/SLA/CNC 真实公差、彩色 SW 装配 STEP 与流形 3MF
+│   ├── port_detect.py & fastener_bom.py # WP3 板边接口/按键自动开窗投影与 M2/M2.5/M3 紧固件 BOM CSV 生成器
+│   ├── eprj3_io.py                    # .eprj3/.epcb2 记录流读写（含 R/ARC 板框、安装孔提取、沉板槽、原生 SHELL 与多区 HEIGHT）
 │   ├── cli_bridge.py                  # JLCEDA Pro v4.1.126+ 安全无头桥接（.epro2→.eprj3 转换、Gzip+分片突破 8MB 限制）
-│   ├── mcad_step.py                   # 外部外壳 STEP 逆向约束提取、三维 B-Rep 干涉求解与缺模型覆盖率红线审计
+│   ├── mcad_step.py                   # 外部外壳 STEP 逆向约束提取、三角网空间哈希加速三维 B-Rep 干涉求解与覆盖率审计
 │   ├── shell_openings.py              # 壳体侧壁贯穿开窗识别、板边接口偏差校验与文档层标注回写
-│   ├── enclosure_gen.py               # 工业增强档 build123d 外壳生成器（卡扣/蜂窝/反倒角/CCW 校正）
-│   ├── report_3d_html.py              # 零 CDN 单文件离线 3D 交互碰撞体检报告生成器
-│   ├── model_compat.py                # 跨模型工具调用提取、别名/单位自愈与中英双语纠偏护栏
-│   ├── ui_server.py & ui_studio.html  # 零依赖本地中文插件工作台窗口与 .eext 伴侣 HTTP 服务
+│   ├── enclosure_gen.py               # 传统工业增强档 build123d 外壳生成器（卡扣/蜂窝/反倒角/CCW 校正）
+│   ├── report_3d_html.py              # 零 CDN 单文件离线 3D 交互碰撞体检报告生成器（含 X/Y/Z 三轴实时剖切与点击复制坐标）
+│   ├── model_compat.py                # 跨模型工具调用提取、中英别名/工艺/单位自愈与纠偏护栏
+│   ├── ui_server.py & ui_studio.html  # 零依赖本地中文插件工作台窗口与 .eext 伴侣 HTTP 服务（含 v1.0 Autopilot 入口）
 │   ├── workflow.py                    # 端到端业务编排与 JSON/Markdown/3D HTML 三联报告器
-│   ├── cli.py                         # 统一命令行接口（含 ui / convert-epro2）
-│   └── mcp_server.py                  # 零依赖标准 stdio JSON-RPC 2.0 MCP Server（5 大工具）
+│   ├── cli.py                         # 统一命令行接口（含 autopilot / gate-check / export-step / ui / convert-epro2）
+│   └── mcp_server.py                  # 零依赖标准 stdio JSON-RPC 2.0 MCP Server（8 大工具，含 design_enclosure）
 ├── probes/                            # v4.1.126 底层可行性探针脚本与实测 JSON 证据
 └── tests/
     ├── fixtures/                      # 内置轻量纯文本 .eprj3 测试模板（含 8 器件工业控制板）
+    ├── test_geom_cache.py             # WP1 盘缓存一致性、坏档自愈与禁用开关单元测试
+    ├── test_footprint_infer.py        # WP2 缺模三级语义分类与 IPC-7351 高度推断单元测试（纯标准库）
+    ├── test_wp3_conformal.py          # WP3 圆形贴形壳、接口合并开窗、工艺公差、流形 3MF 与紧固件 BOM 单元测试
+    ├── test_autopilot_wp4.py          # WP4 一键 Autopilot、MCP design_enclosure、<2KB 回执与三轴剖面 HTML 端到端测试
     ├── test_model_compat.py           # 跨模型容错护栏与 MCP 握手单元测试
     ├── run_all_cases.py               # Case 01-03 真机验收脚本（19/19 通过）
     ├── run_case04.py                  # Case 04 8 顶点双阶梯工业控制盒真机验收脚本（9/9 通过）

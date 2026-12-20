@@ -146,12 +146,111 @@ class EpcbDocument:
         return []
 
     @staticmethod
-    def _path_to_points_mm(path: list) -> list[tuple[float, float]]:
+    def _sample_arc_mm(
+        p0: tuple[float, float], p1: tuple[float, float], sweep_deg: float
+    ) -> list[tuple[float, float]]:
+        """Sample intermediate points along a JLCEDA ARC segment from p0 to p1 with sweep angle (deg)."""
+        if abs(sweep_deg) < 1e-3 or abs(sweep_deg) >= 359.9:
+            return [p1]
+        x0, y0 = p0
+        x1, y1 = p1
+        dx, dy = x1 - x0, y1 - y0
+        chord = math.hypot(dx, dy)
+        if chord < 1e-6:
+            return [p1]
+        rad = math.radians(sweep_deg)
+        half = 0.5 * abs(rad)
+        sin_h = math.sin(half)
+        if abs(sin_h) < 1e-6:
+            return [p1]
+        r = chord / (2.0 * sin_h)
+        h_dist = r * math.cos(half)
+        mx, my = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
+        # Unit normal to chord pointing left of p0->p1
+        nx, ny = -dy / chord, dx / chord
+        # Positive sweep (CCW) puts center to the left when sweep < 180, right when sweep > 180
+        sign = 1.0 if sweep_deg > 0 else -1.0
+        if abs(sweep_deg) > 180.0:
+            sign = -sign
+        cx = mx + sign * h_dist * nx
+        cy = my + sign * h_dist * ny
+        a0 = math.atan2(y0 - cy, x0 - cx)
+        steps = max(2, int(math.ceil(abs(sweep_deg) / 12.0)))
+        pts: list[tuple[float, float]] = []
+        for k in range(1, steps):
+            ang = a0 + rad * (k / steps)
+            pts.append((round(cx + r * math.cos(ang), 4), round(cy + r * math.sin(ang), 4)))
+        pts.append(p1)
+        return pts
+
+    @classmethod
+    def _path_to_points_mm(cls, path: list) -> list[tuple[float, float]]:
+        """Parse JLCEDA Pro POLY path (`R`, `CIRCLE`, `L`, `ARC`) into ordered 2D mm vertices."""
+        if not path:
+            return []
+        # 1. Rectangle / Rounded-Rectangle primitive: ["R", x, y, w, h, angle_deg, corner_r]
+        if isinstance(path[0], str) and path[0].upper() == "R" and len(path) >= 5:
+            x = mil_to_mm(float(path[1]))
+            y = mil_to_mm(float(path[2]))
+            w = mil_to_mm(float(path[3]))
+            h = mil_to_mm(float(path[4]))
+            ang = float(path[5]) if len(path) >= 6 and isinstance(path[5], (int, float)) else 0.0
+            r = mil_to_mm(float(path[6])) if len(path) >= 7 and isinstance(path[6], (int, float)) else 0.0
+            r = max(0.0, min(r, 0.49 * min(abs(w), abs(h))))
+            # JLCEDA R: top-left (x, y), width +w right, height -h down
+            x0, x1 = min(x, x + w), max(x, x + w)
+            y0, y1 = min(y, y - h), max(y, y - h)
+            if r > 0.05:
+                raw_pts: list[tuple[float, float]] = []
+                corners = [
+                    (x1 - r, y0 + r, -math.pi / 2, 0.0),
+                    (x1 - r, y1 - r, 0.0, math.pi / 2),
+                    (x0 + r, y1 - r, math.pi / 2, math.pi),
+                    (x0 + r, y0 + r, math.pi, 1.5 * math.pi),
+                ]
+                for cx, cy, a0, a1 in corners:
+                    for k in range(5):
+                        a = a0 + (a1 - a0) * (k / 4.0)
+                        raw_pts.append((round(cx + r * math.cos(a), 4), round(cy + r * math.sin(a), 4)))
+            else:
+                raw_pts = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+            if abs(ang) > 1e-4:
+                rad = math.radians(ang)
+                ca, sa = math.cos(rad), math.sin(rad)
+                rot_pts = []
+                for px, py in raw_pts:
+                    rx = x + (px - x) * ca - (py - y) * sa
+                    ry = y + (px - x) * sa + (py - y) * ca
+                    rot_pts.append((round(rx, 4), round(ry, 4)))
+                raw_pts = rot_pts
+            return raw_pts
+
+        # 2. Circle primitive: ["CIRCLE", cx, cy, r]
+        if isinstance(path[0], str) and path[0].upper() == "CIRCLE" and len(path) >= 4:
+            cx, cy, cr = mil_to_mm(float(path[1])), mil_to_mm(float(path[2])), mil_to_mm(float(path[3]))
+            return [
+                (round(cx + cr * math.cos(2.0 * math.pi * k / 64), 4), round(cy + cr * math.sin(2.0 * math.pi * k / 64), 4))
+                for k in range(64)
+            ]
+
+        # 3. General L / ARC path: [x0, y0, "L", x1, y1, ..., "ARC", sweep_deg, x2, y2, ...]
         pts: list[tuple[float, float]] = []
         i = 0
         while i < len(path):
             tok = path[i]
             if isinstance(tok, str):
+                cmd = tok.upper()
+                if cmd == "ARC" and i + 3 < len(path) and all(
+                    isinstance(path[i + k], (int, float)) for k in (1, 2, 3)
+                ):
+                    sweep_deg = float(path[i + 1])
+                    p1 = (mil_to_mm(path[i + 2]), mil_to_mm(path[i + 3]))
+                    if pts:
+                        pts.extend(cls._sample_arc_mm(pts[-1], p1, sweep_deg))
+                    else:
+                        pts.append(p1)
+                    i += 4
+                    continue
                 i += 1
                 continue
             if i + 1 < len(path) and isinstance(tok, (int, float)) and isinstance(path[i + 1], (int, float)):
@@ -160,6 +259,41 @@ class EpcbDocument:
             else:
                 i += 1
         return pts
+
+    def list_mounting_holes_mm(self, min_diameter_mm: float = 1.8, max_diameter_mm: float = 6.5) -> list[dict]:
+        """Extract mechanical mounting holes (PAD/HOLE records with hole diameter >= 1.8mm) in mm."""
+        holes: list[dict] = []
+        seen: list[tuple[float, float]] = []
+        for _i, h, b in self._recs(self.pcb_start_idx):
+            t = h.get("type")
+            if t not in ("PAD", "HOLE") or not isinstance(b, dict):
+                continue
+            cx_raw = b.get("centerX") if b.get("centerX") is not None else b.get("x")
+            cy_raw = b.get("centerY") if b.get("centerY") is not None else b.get("y")
+            if cx_raw is None or cy_raw is None:
+                continue
+            hd_mil = 0.0
+            hole_obj = b.get("hole")
+            if isinstance(hole_obj, dict):
+                hd_mil = max(float(hole_obj.get("width") or 0.0), float(hole_obj.get("height") or 0.0))
+            elif isinstance(hole_obj, list) and len(hole_obj) >= 2 and isinstance(hole_obj[1], (int, float)):
+                hd_mil = float(hole_obj[1])
+            elif b.get("holeDiameter") or b.get("diameter"):
+                hd_mil = float(b.get("holeDiameter") or b.get("diameter") or 0.0)
+            dia_mm = mil_to_mm(hd_mil)
+            if not (min_diameter_mm <= dia_mm <= max_diameter_mm):
+                continue
+            x_mm, y_mm = mil_to_mm(float(cx_raw)), mil_to_mm(float(cy_raw))
+            if any(math.hypot(x_mm - sx, y_mm - sy) < 0.5 for sx, sy in seen):
+                continue
+            seen.append((x_mm, y_mm))
+            holes.append({
+                "x_mm": x_mm,
+                "y_mm": y_mm,
+                "diameter_mm": round(dia_mm, 3),
+                "name": str(b.get("num") or h.get("id") or f"MH{len(holes) + 1}"),
+            })
+        return holes
 
     @staticmethod
     def _points_to_path_mil(points_mm: list[tuple[float, float]]) -> list:

@@ -30,5 +30,7 @@ jobs:
         run: python tests/test_gate_check.py
       - name: Run export self-check tests
         run: python tests/test_export_self_check.py
+      - name: Run WP2 semantic footprint inference tests
+        run: python tests/test_footprint_infer.py
       - name: Run fast full verification
         run: python tests/run_full_verification.py --fast

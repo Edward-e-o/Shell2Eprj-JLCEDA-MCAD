@@ -576,7 +576,13 @@ canvas:active{cursor:grabbing}
         <button data-toggle="shell" class="on">外壳线框：显示</button>
         <button data-toggle="regions" class="on">限高区：显示</button>
       </div>
-      <div class="info" id="info"><div class="hint">拖动旋转 · 滚轮缩放 · 悬停器件或碰撞项查看尺寸</div></div>
+      <div class="clip-panel" id="clipPanel" style="position:absolute;left:14px;bottom:14px;background:rgba(15,23,42,.88);border:1px solid #334155;border-radius:10px;padding:8px 11px;font-size:11px;color:#cbd5e1;display:flex;flex-direction:column;gap:5px;z-index:5;min-width:190px;">
+        <div style="font-weight:700;color:#7dd3fc;display:flex;justify-content:space-between;"><span>三轴剖面透视</span><button id="clipReset" style="background:none;border:0;color:#94a3b8;cursor:pointer;font-size:11px;padding:0;">重置</button></div>
+        <label style="display:flex;align-items:center;gap:6px;">X <input id="clipX" type="range" min="10" max="100" value="100" style="flex:1;accent-color:#38bdf8;"><span id="clipXv" style="width:32px;text-align:right;">100%</span></label>
+        <label style="display:flex;align-items:center;gap:6px;">Y <input id="clipY" type="range" min="10" max="100" value="100" style="flex:1;accent-color:#38bdf8;"><span id="clipYv" style="width:32px;text-align:right;">100%</span></label>
+        <label style="display:flex;align-items:center;gap:6px;">Z <input id="clipZ" type="range" min="10" max="100" value="100" style="flex:1;accent-color:#38bdf8;"><span id="clipZv" style="width:32px;text-align:right;">100%</span></label>
+      </div>
+      <div class="info" id="info"><div class="hint">拖动旋转 · 滚轮缩放 · 点击器件自动复制位号与坐标</div></div>
     </section>
     <aside class="side">
       __COV_ALERT__
@@ -605,7 +611,7 @@ var canvas = document.getElementById('scene');
 var wrap = canvas.parentElement;
 var ctx = canvas.getContext('2d');
 var W = 0, H = 0, scale = 1, cam = 1, bnd = null;
-var state = { key: DATA.scenes.before ? 'before' : (DATA.scenes.after ? 'after' : 'single'), yaw: -0.85, pitch: 0.95, zoom: 1, showShell: true, showRegions: true, hover: null, selected: null, t: 0 };
+var state = { key: DATA.scenes.before ? 'before' : (DATA.scenes.after ? 'after' : 'single'), yaw: -0.85, pitch: 0.95, zoom: 1, showShell: true, showRegions: true, hover: null, selected: null, t: 0, clipX: 1.0, clipY: 1.0, clipZ: 1.0, copyMsg: '' };
 var VIEWS = { iso: [-0.85, 0.95], top: [0, 0.001], front: [0, 1.54], side: [1.5708, 1.54] };
 
 function scene(){ return DATA.scenes[state.key]; }
@@ -696,8 +702,13 @@ function draw(){
     });
   }
 
+  var limX = bnd.mn[0] + (bnd.mx[0] - bnd.mn[0]) * state.clipX + 0.05;
+  var limY = bnd.mn[1] + (bnd.mx[1] - bnd.mn[1]) * state.clipY + 0.05;
+  var limZ = bnd.mn[2] + (bnd.mx[2] - bnd.mn[2]) * state.clipZ + 0.05;
   var pulse = 0.5 + 0.5 * Math.sin(state.t * 4.2);
   (s.components || []).forEach(function(c){
+    if (c.min_x > limX || c.min_y > limY || c.min_z > limZ) return;
+    var cx1 = Math.min(c.max_x, limX), cy1 = Math.min(c.max_y, limY), cz1 = Math.min(c.max_z, limZ);
     var fill, stroke, lw, st = c.status;
     if (st === 'collision_substrate'){ fill = 'rgba(239,68,68,' + (0.30 + 0.30 * pulse).toFixed(3) + ')'; stroke = '#ef4444'; lw = 3; }
     else if (st === 'collision_shell'){ fill = 'rgba(255,59,48,' + (0.28 + 0.32 * pulse).toFixed(3) + ')'; stroke = '#ff3b30'; lw = 3; }
@@ -707,7 +718,7 @@ function draw(){
       stroke = hi ? '#a7f3d0' : '#38bdf8'; lw = hi ? 2.4 : 1.2;
     }
     var sel = c.designator === state.selected;
-    boxFaces([c.min_x, c.min_y, c.min_z], [c.max_x, c.max_y, c.max_z]).forEach(function(pts){
+    boxFaces([c.min_x, c.min_y, c.min_z], [cx1, cy1, cz1]).forEach(function(pts){
       addFace(F, pts, { fill: fill, stroke: sel ? '#f8fafc' : stroke, lw: sel ? 3.2 : lw });
     });
   });
@@ -725,7 +736,10 @@ function draw(){
   });
 
   if (state.showShell && s.shell_bbox_mm){
-    var b = s.shell_bbox_mm, x0 = b.min[0], y0 = b.min[1], z0 = b.min[2], x1 = b.max[0], y1 = b.max[1], z1 = b.max[2];
+    var b = s.shell_bbox_mm, x0 = b.min[0], y0 = b.min[1], z0 = b.min[2];
+    var x1 = Math.max(x0 + 0.5, Math.min(b.max[0], limX));
+    var y1 = Math.max(y0 + 0.5, Math.min(b.max[1], limY));
+    var z1 = Math.max(z0 + 0.5, Math.min(b.max[2], limZ));
     var edges = [
       [[x0,y0,z0],[x1,y0,z0]], [[x1,y0,z0],[x1,y1,z0]], [[x1,y1,z0],[x0,y1,z0]], [[x0,y1,z0],[x0,y0,z0]],
       [[x0,y0,z1],[x1,y0,z1]], [[x1,y0,z1],[x1,y1,z1]], [[x1,y1,z1],[x0,y1,z1]], [[x0,y1,z1],[x0,y0,z1]],
@@ -784,10 +798,20 @@ function pick(mx, my){
   return best;
 }
 
+function copyCompCoords(c){
+  if (!c) return;
+  var cx = ((c.min_x + c.max_x) / 2).toFixed(2), cy = ((c.min_y + c.max_y) / 2).toFixed(2);
+  var txt = c.designator + ' (' + cx + ', ' + cy + ') mm';
+  state.copyMsg = '已复制：' + txt;
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).catch(function(){});
+  }
+}
+
 function showInfo(designator){
   var el = document.getElementById('info');
   var c = designator ? (scene().components || []).filter(function(x){ return x.designator === designator; })[0] : null;
-  if (!c){ el.innerHTML = '<div class="hint">拖动旋转 · 滚轮缩放 · 悬停器件或碰撞卡片查看毫米级包围盒</div>'; return; }
+  if (!c){ el.innerHTML = '<div class="hint">拖动旋转 · 滚轮缩放 · 点击器件自动复制位号与坐标</div>'; return; }
   var col = (scene().collisions || []).filter(function(x){ return x.designator === designator; })[0];
   var cls = c.status === 'collision_substrate' ? 'red' : (c.status === 'collision_shell' ? 'rose' : 'blue');
   el.innerHTML =
@@ -798,7 +822,8 @@ function showInfo(designator){
     '<div class="kv"><span>尺寸</span><b>' + (c.max_x - c.min_x).toFixed(2) + ' × ' + (c.max_y - c.min_y).toFixed(2) + ' × ' + (c.max_z - c.min_z).toFixed(2) + ' mm</b></div>' +
     (col ? '<div class="kv"><span>干涉体积</span><b class="danger">' + col.volume_mm3.toFixed(3) + ' mm³</b></div>' : '') +
     (col ? '<div class="kv"><span>Z 侵入</span><b class="danger">' + col.z_intrusion_mm.toFixed(2) + ' mm</b></div>' : '') +
-    (col ? '<div class="fix">建议处理：' + col.recommended_text + '</div>' : '');
+    (col ? '<div class="fix">建议处理：' + col.recommended_text + '</div>' : '') +
+    (state.copyMsg ? '<div class="kv" style="margin-top:4px;color:#4ade80;"><span>剪贴板</span><b>' + state.copyMsg + '</b></div>' : '');
 }
 
 function renderMetrics(){
@@ -831,7 +856,12 @@ function renderSide(){
     var d = node.getAttribute('data-desig');
     node.addEventListener('mouseenter', function(){ state.hover = d; showInfo(d); });
     node.addEventListener('mouseleave', function(){ state.hover = null; showInfo(state.selected); });
-    node.addEventListener('click', function(){ state.selected = state.selected === d ? null : d; showInfo(state.selected || d); });
+    node.addEventListener('click', function(){
+      state.selected = state.selected === d ? null : d;
+      var compObj = (scene().components || []).filter(function(x){ return x.designator === d; })[0];
+      copyCompCoords(compObj);
+      showInfo(state.selected || d);
+    });
   });
 }
 
@@ -899,10 +929,31 @@ canvas.addEventListener('pointerup', function(e){
     var r = canvas.getBoundingClientRect();
     var c = pick(e.clientX - r.left, e.clientY - r.top);
     state.selected = c ? c.designator : null;
+    if (c) copyCompCoords(c);
     showInfo(state.selected);
   }
   drag = null;
 });
+['X','Y','Z'].forEach(function(ax){
+  var inp = document.getElementById('clip' + ax), lbl = document.getElementById('clip' + ax + 'v');
+  if (inp){
+    inp.addEventListener('input', function(){
+      state['clip' + ax] = Number(inp.value) / 100.0;
+      if (lbl) lbl.textContent = inp.value + '%';
+    });
+  }
+});
+var clipReset = document.getElementById('clipReset');
+if (clipReset){
+  clipReset.addEventListener('click', function(){
+    ['X','Y','Z'].forEach(function(ax){
+      state['clip' + ax] = 1.0;
+      var inp = document.getElementById('clip' + ax), lbl = document.getElementById('clip' + ax + 'v');
+      if (inp) inp.value = 100;
+      if (lbl) lbl.textContent = '100%';
+    });
+  });
+}
 canvas.addEventListener('wheel', function(e){
   e.preventDefault();
   state.zoom = Math.max(0.35, Math.min(3.5, state.zoom * (e.deltaY < 0 ? 1.1 : 0.9)));

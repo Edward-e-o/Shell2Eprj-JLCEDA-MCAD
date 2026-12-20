@@ -57,6 +57,12 @@ TOOL_ALIASES = {
     "导出自检": "shell2eprj_export_step",
     "带自检导出": "shell2eprj_export_step",
     "安全导出": "shell2eprj_export_step",
+    "autopilot": "design_enclosure",
+    "shell2eprj_autopilot": "design_enclosure",
+    "shell2eprj_design_enclosure": "design_enclosure",
+    "design-enclosure": "design_enclosure",
+    "一键外壳": "design_enclosure",
+    "自动生成外壳": "design_enclosure",
 }
 
 ARG_ALIASES = {
@@ -131,6 +137,16 @@ ENUM_ALIASES = {
     "movecomponent": "move-component",
     "挪件": "move-component",
     "移动器件": "move-component",
+    "3d打印": "fdm",
+    "3d_print": "fdm",
+    "pla": "fdm",
+    "petg": "fdm",
+    "光固化": "sla",
+    "树脂": "sla",
+    "resin": "sla",
+    "铝壳": "cnc",
+    "机加工": "cnc",
+    "aluminum": "cnc",
 }
 
 _TRUTHY = {"true", "yes", "y", "1", "on", "是", "对"}

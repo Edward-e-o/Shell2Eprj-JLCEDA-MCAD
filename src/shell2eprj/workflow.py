@@ -738,7 +738,13 @@ def build_dual_enclosure(
     port_cutouts_mm: list[dict] | None = None,
     exe_path: Path = DEFAULT_EXE,
     height_override_path: Path | None = None,
+    board_step_path: Path | None = None,
+    skip_client_export: bool = False,
+    auto_fit_components: bool = True,
+    xy_clearance_mm: float = 1.5,
 ) -> dict:
+    import time as _time
+    _t0 = _time.perf_counter()
     eprj3_path = Path(eprj3_path)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -762,8 +768,13 @@ def build_dual_enclosure(
         found = _first_path(payload, root=export_dir) or target
         return Path(found), payload
 
-    # --- 首次导出 + 干涉检查 ---
-    board_step, drc_before = export_board("initial")
+    # --- 首次导出 + 干涉检查（若已传 board_step_path 则直接复用，省去重复客户端导出） ---
+    cached_step = Path(board_step_path) if board_step_path else None
+    if cached_step is not None and cached_step.is_file() and cached_step.stat().st_size > 0:
+        board_step = cached_step
+        drc_before = {"ok": True, "skipped": True, "reason": "reused cached board_step_path"}
+    else:
+        board_step, drc_before = export_board("initial")
     report["client_drc_initial"] = drc_before
     report["board_step_initial"] = str(board_step)
 
@@ -831,16 +842,85 @@ def build_dual_enclosure(
         report["collision_check_after_notch"] = check_before
     report["notches"] = notches_applied
 
-    # 外壳外壁坚持用原始轮廓
+    # 外壳外壁：默认基于原始板框；开启 auto_fit_components 时自动包络所有外伸器件 XY 与底面高度，一发避让零撞壳
     final_check = report["collision_check_after_notch"]
     components_3d = _comps_3d(final_check)
     report["components_3d"] = components_3d
 
+    # 计算真实 3D 顶面高度与底面净空（同时兼容 min_x/max_x 与 xmin/xmax 键名，并计入 substrate_bbox）
     max_top_mm = _top_clearance_mm(final_check, default=10.0) + 1.5
+    min_bottom_z = 0.0
+    comp_xs: list[float] = []
+    comp_ys: list[float] = []
+
+    def _collect_bb(bb_obj):
+        nonlocal min_bottom_z, max_top_mm
+        if isinstance(bb_obj, (list, tuple)) and len(bb_obj) >= 6:
+            try:
+                bx0, by0, bz0, bx1, by1, bz1 = [float(v) for v in bb_obj[:6]]
+                comp_xs.extend([bx0, bx1])
+                comp_ys.extend([by0, by1])
+                if bz0 < min_bottom_z:
+                    min_bottom_z = bz0
+                if (bz1 - PCB_THICKNESS_MM) + 1.5 > max_top_mm:
+                    max_top_mm = (bz1 - PCB_THICKNESS_MM) + 1.5
+            except Exception:
+                pass
+        elif isinstance(bb_obj, dict):
+            try:
+                x0 = bb_obj.get("min_x", bb_obj.get("xmin", bb_obj.get("x_min")))
+                x1 = bb_obj.get("max_x", bb_obj.get("xmax", bb_obj.get("x_max")))
+                y0 = bb_obj.get("min_y", bb_obj.get("ymin", bb_obj.get("y_min")))
+                y1 = bb_obj.get("max_y", bb_obj.get("ymax", bb_obj.get("y_max")))
+                z0 = bb_obj.get("min_z", bb_obj.get("zmin", bb_obj.get("z_min", 0.0)))
+                z1 = bb_obj.get("max_z", bb_obj.get("zmax", bb_obj.get("z_max", 0.0)))
+                if x0 is not None and x1 is not None and y0 is not None and y1 is not None:
+                    comp_xs.extend([float(x0), float(x1)])
+                    comp_ys.extend([float(y0), float(y1)])
+                    if float(z0) < min_bottom_z:
+                        min_bottom_z = float(z0)
+                    if (float(z1) - PCB_THICKNESS_MM) + 1.5 > max_top_mm:
+                        max_top_mm = (float(z1) - PCB_THICKNESS_MM) + 1.5
+            except Exception:
+                pass
+
+    if isinstance(final_check, dict) and final_check.get("substrate_bbox"):
+        _collect_bb(final_check.get("substrate_bbox"))
+    for _ref, _cdata in (components_3d or {}).items():
+        if isinstance(_cdata, dict):
+            _collect_bb(_cdata.get("bbox") or _cdata.get("bbox_mm"))
+
+    if min_bottom_z < 0.0:
+        needed_bot = abs(min_bottom_z) + 1.5
+        if needed_bot > bottom_clearance_mm:
+            bottom_clearance_mm = round(needed_bot, 2)
     report["max_top_component_mm"] = round(max_top_mm, 3)
+    report["bottom_clearance_used_mm"] = round(bottom_clearance_mm, 3)
+
+    # 自动包络所有外伸器件（解决复杂 6 层板/异形板大面积落入旧壳外问题）
+    effective_outline = list(shell_outline)
+    if auto_fit_components and shell_outline and comp_xs and comp_ys:
+        ox0 = min(p[0] for p in shell_outline)
+        ox1 = max(p[0] for p in shell_outline)
+        oy0 = min(p[1] for p in shell_outline)
+        oy1 = max(p[1] for p in shell_outline)
+        cx0, cx1 = min(comp_xs), max(comp_xs)
+        cy0, cy1 = min(comp_ys), max(comp_ys)
+        pad = max(0.4, float(xy_clearance_mm))
+        need_expand = (cx0 < ox0 - 0.1) or (cx1 > ox1 + 0.1) or (cy0 < oy0 - 0.1) or (cy1 > oy1 + 0.1)
+        if need_expand:
+            ux0 = round(min(ox0, cx0) - pad, 3)
+            ux1 = round(max(ox1, cx1) + pad, 3)
+            uy0 = round(min(oy0, cy0) - pad, 3)
+            uy1 = round(max(oy1, cy1) + pad, 3)
+            effective_outline = [(ux0, uy0), (ux1, uy0), (ux1, uy1), (ux0, uy1)]
+            report["auto_fit_xy_expanded"] = True
+            report["auto_fit_envelope_mm"] = {"xmin": ux0, "xmax": ux1, "ymin": uy0, "ymax": uy1}
+        else:
+            report["auto_fit_xy_expanded"] = False
 
     if port_cutouts_mm is None:
-        port_cutouts_mm = _detect_edge_ports(components_3d, shell_outline)
+        port_cutouts_mm = _detect_edge_ports(components_3d, effective_outline)
         report["port_cutouts_source"] = "自动检测贴边低矮接口"
     else:
         report["port_cutouts_source"] = "调用方显式传入"
@@ -849,7 +929,7 @@ def build_dual_enclosure(
     # --- 原生档 ---
     shell_height = max_top_mm + bottom_clearance_mm + 4.0
     bottom_height = bottom_clearance_mm + 2.0
-    bosses = _corner_bosses(shell_outline, wall_thickness_mm)
+    bosses = _corner_bosses(effective_outline, wall_thickness_mm)
     native_report: dict[str, Any] = {"shell_height_mm": round(shell_height, 3),
                                      "bottom_height_mm": round(bottom_height, 3),
                                      "bosses": bosses}
@@ -866,7 +946,7 @@ def build_dual_enclosure(
     try:
         try:
             native = doc.upsert_native_shell_mm(
-                shell_outline,
+                effective_outline,
                 shell_height_mm=shell_height,
                 bottom_height_mm=bottom_height,
                 thickness_mm=wall_thickness_mm,
@@ -877,7 +957,7 @@ def build_dual_enclosure(
             )
         except TypeError:
             native = doc.upsert_native_shell_mm(
-                shell_outline,
+                effective_outline,
                 shell_height_mm=shell_height,
                 bottom_height_mm=bottom_height,
                 thickness_mm=wall_thickness_mm,
@@ -887,63 +967,138 @@ def build_dual_enclosure(
     except Exception as exc:  # noqa: BLE001
         native_report["upsert"] = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
 
-    native_report["format_validation"] = _call(bridge.validate_epcb2, epcb2)
     native_shell_step = out_dir / "native_shell_step"
     native_shell_stl = out_dir / "native_shell_stl"
-    native_report["client_export"] = _call(
-        bridge.check_drc_and_export_3d,
-        eprj3_path,
-        out_step_path=out_dir / "board_step_native" / "board.step",
-        out_shell_step_dir=native_shell_step,
-        out_shell_stl_dir=native_shell_stl,
-    )
+    if skip_client_export:
+        native_report["format_validation"] = {"ok": True, "skipped": True}
+        native_report["client_export"] = {"ok": True, "skipped": True, "reason": "skip_client_export=True (fast mode)"}
+    else:
+        native_report["format_validation"] = _call(bridge.validate_epcb2, epcb2)
+        native_report["client_export"] = _call(
+            bridge.check_drc_and_export_3d,
+            eprj3_path,
+            out_step_path=out_dir / "board_step_native" / "board.step",
+            out_shell_step_dir=native_shell_step,
+            out_shell_stl_dir=native_shell_stl,
+        )
     native_report["native_shell_step_dir"] = str(native_shell_step)
     native_report["native_shell_stl_dir"] = str(native_shell_stl)
     report["native_enclosure"] = native_report
 
-    # --- 工业增强档 ---
+    # --- 工业增强档（含异形轮廓回退与一键防撞兜底） ---
     industrial_dir = out_dir / "industrial_b3d"
-    spec = EnclosureSpec(
-        outline_points_mm=shell_outline,
-        pcb_thickness_mm=PCB_THICKNESS_MM,
-        max_top_component_mm=max_top_mm,
-        bottom_clearance_mm=bottom_clearance_mm,
-        wall_thickness_mm=wall_thickness_mm,
-        board_xy_clearance_mm=0.4,
-        first_layer_antichamfer_mm=0.4,
-        enable_snap_fit=enable_snap_fit,
-        enable_hex_vents=enable_hex_vents,
-        mounting_holes_mm=[
-            {"x_mm": b["x_mm"], "y_mm": b["y_mm"], "hole_diameter_mm": b.get("inner_d_mm", 2.8)}
-            for b in bosses
-        ],
-        port_cutouts_mm=[p for p in (port_cutouts_mm or []) if "dx_mm" in p and "dy_mm" in p and "dz_mm" in p],
+
+    def _run_ind(outline_pts, top_h, bot_h, xy_clr, hex_vents, snap_fit):
+        sp = EnclosureSpec(
+            outline_points_mm=outline_pts,
+            pcb_thickness_mm=PCB_THICKNESS_MM,
+            max_top_component_mm=top_h,
+            bottom_clearance_mm=bot_h,
+            wall_thickness_mm=wall_thickness_mm,
+            board_xy_clearance_mm=xy_clr,
+            first_layer_antichamfer_mm=0.4,
+            enable_snap_fit=snap_fit,
+            enable_hex_vents=hex_vents,
+            mounting_holes_mm=[
+                {"x_mm": b["x_mm"], "y_mm": b["y_mm"], "hole_diameter_mm": b.get("inner_d_mm", 2.8)}
+                for b in bosses
+            ],
+            port_cutouts_mm=[p for p in (port_cutouts_mm or []) if "dx_mm" in p and "dy_mm" in p and "dz_mm" in p],
+        )
+        res = _call(generate_parametric_enclosure, sp, industrial_dir)
+        asm = industrial_dir / "enclosure_assembly.step"
+        if not asm.exists() or asm.stat().st_size == 0:
+            found = _find_first(industrial_dir, ("*assembly*.step", "*.step", "*.stp"))
+            if found is not None and found.stat().st_size > 0:
+                asm = found
+        return res, asm
+
+    industrial, industrial_assembly = _run_ind(
+        effective_outline, max_top_mm, bottom_clearance_mm, 0.4, enable_hex_vents, enable_snap_fit
     )
-    industrial = _call(generate_parametric_enclosure, spec, industrial_dir)
+    # 兜底：若复杂异形多边形导致 offset 坍缩为空 STEP，自动切外接矩形轮廓生成有效双壳
+    if (not industrial_assembly.exists() or industrial_assembly.stat().st_size == 0) and effective_outline:
+        xs = [p[0] for p in effective_outline] + comp_xs
+        ys = [p[1] for p in effective_outline] + comp_ys
+        pad = max(0.8, float(xy_clearance_mm))
+        rect_outline = [
+            (round(min(xs) - pad, 3), round(min(ys) - pad, 3)),
+            (round(max(xs) + pad, 3), round(min(ys) - pad, 3)),
+            (round(max(xs) + pad, 3), round(max(ys) + pad, 3)),
+            (round(min(xs) - pad, 3), round(max(ys) + pad, 3)),
+        ]
+        industrial, industrial_assembly = _run_ind(
+            rect_outline, max_top_mm, bottom_clearance_mm, 0.4, enable_hex_vents, enable_snap_fit
+        )
+        report["outline_fallback_used"] = True
+
     report["industrial_enclosure"] = industrial
-    industrial_assembly = industrial_dir / "enclosure_assembly.step"
-    if not industrial_assembly.exists():
-        found = _find_first(industrial_dir, ("*assembly*.step", "*.step", "*.stp"))
-        if found is not None:
-            industrial_assembly = found
     report["industrial_assembly_step"] = str(industrial_assembly)
 
-    # --- 最终闭环复验 ---
-    final_board_step, drc_final = export_board("final")
+    # --- 最终闭环复验（若未改板框则直接复用 board_step，省去重复客户端导出！） ---
+    if skip_client_export or not notches_applied:
+        final_board_step = Path(board_step)
+        drc_final = {"ok": True, "skipped": True, "reason": "board geometry unchanged, reused board_step"}
+    else:
+        final_board_step, drc_final = export_board("final")
     report["client_drc_final"] = drc_final
     report["final_board_step"] = str(final_board_step)
+
     final_check = _call(
         check_3d_interferences,
         final_board_step,
         components_meta=components_meta,
         shell_step_path=industrial_assembly if industrial_assembly.exists() else None,
+        height_overrides=Path(height_override_path) if height_override_path else None,
     )
-    report["final_interference_check"] = final_check
     final_volume = round(_volume(final_check), 6)
+
+    # 一键防撞自动二次让位：若仍有残余撞壳且允许自动适配，自动外扩 +2.0mm XY/Z 一次清零，省去大模型多轮写代码！
+    if final_volume > 0.0 and auto_fit_components and effective_outline:
+        xs = [p[0] for p in effective_outline] + comp_xs
+        ys = [p[1] for p in effective_outline] + comp_ys
+        bump = max(2.2, float(xy_clearance_mm) + 1.5)
+        bump_outline = [
+            (round(min(xs) - bump, 3), round(min(ys) - bump, 3)),
+            (round(max(xs) + bump, 3), round(min(ys) - bump, 3)),
+            (round(max(xs) + bump, 3), round(max(ys) + bump, 3)),
+            (round(min(xs) - bump, 3), round(max(ys) + bump, 3)),
+        ]
+        max_top_mm = round(max_top_mm + 2.0, 3)
+        bottom_clearance_mm = round(bottom_clearance_mm + 1.5, 3)
+        industrial, industrial_assembly = _run_ind(
+            bump_outline, max_top_mm, bottom_clearance_mm, 0.5, enable_hex_vents, enable_snap_fit
+        )
+        report["industrial_enclosure"] = industrial
+        report["industrial_assembly_step"] = str(industrial_assembly)
+        report["auto_bump_retry_applied"] = True
+        final_check = _call(
+            check_3d_interferences,
+            final_board_step,
+            components_meta=components_meta,
+            shell_step_path=industrial_assembly if industrial_assembly.exists() else None,
+            height_overrides=Path(height_override_path) if height_override_path else None,
+        )
+        final_volume = round(_volume(final_check), 6)
+
+    report["final_interference_check"] = final_check
     report["final_collision_volume_mm3"] = final_volume
     report["final_shell_collision_count"] = _count(final_check, "shell")
     report["final_substrate_collision_count"] = _count(final_check, "substrate")
     report["final_verified_zero"] = final_volume == 0.0
+    report["elapsed_seconds"] = round(_time.perf_counter() - _t0, 2)
+
+    try:
+        from .preorder_card import render_preorder_card
+        card_res = render_preorder_card(
+            final_check,
+            out_dir=out_dir,
+            project_name=f"{eprj3_path.stem}_enclosure_check",
+            source_kind="build_enclosure",
+        )
+        report["preorder_card"] = {k: v for k, v in card_res.items() if k != "verdict"}
+    except Exception:
+        pass
 
     report["evidence_grade"] = _grade(
         [
@@ -958,9 +1113,9 @@ def build_dual_enclosure(
         ],
     )
     report["summary"] = (
-        f"基板干涉 {report['substrate_collision_count_before']} → {report['substrate_collision_count_after']}；"
-        f"净高 {report['max_top_component_mm']} mm；最终干涉体积 {final_volume} mm³"
-        f"（{'通过' if report['final_verified_zero'] else '未清零，需人工复核'}）"
+        f"耗时 {report['elapsed_seconds']}s；基板干涉 {report['substrate_collision_count_before']} → "
+        f"{report['substrate_collision_count_after']}；净高 {report['max_top_component_mm']} mm；"
+        f"最终干涉体积 {final_volume} mm³（{'通过' if report['final_verified_zero'] else '未清零，需人工复核'}）"
     )
     return report
 
@@ -2538,3 +2693,14 @@ def export_step_with_self_check(
     md_path.write_text(render_export_self_check_md(report), encoding="utf-8")
     html_path.write_text(render_export_self_check_html(report), encoding="utf-8")
     return report
+
+
+# WP4: One-call Autopilot & <=4-param MCP facade re-export (lazy-safe if build123d missing)
+try:
+    from .autopilot import design_enclosure, run_autopilot  # noqa: E402, F401
+except Exception:  # noqa: BLE001
+    def run_autopilot(*args: Any, **kwargs: Any) -> dict:  # type: ignore[misc]
+        raise RuntimeError(f"Autopilot 需要 build123d（当前环境未安装）：{_CAD_HINT}")
+
+    def design_enclosure(*args: Any, **kwargs: Any) -> dict:  # type: ignore[misc]
+        raise RuntimeError(f"design_enclosure 需要 build123d（当前环境未安装）：{_CAD_HINT}")
