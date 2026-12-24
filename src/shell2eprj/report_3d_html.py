@@ -289,6 +289,34 @@ def _build_scene(interference, root, phase, format_ok, format_text, drc_ok, drc_
         substrate_count = sum(1 for c in collisions if c["type"] == "collision_substrate")
         shell_count = sum(1 for c in collisions if c["type"] == "collision_shell")
 
+    mating_raw = root.get("mating_envelopes") if isinstance(root.get("mating_envelopes"), dict) else {}
+    mating_overlays = []
+    for ov in (mating_raw.get("html_overlay_items") or []):
+        if not isinstance(ov, dict):
+            continue
+        bb = _bbox_norm(ov.get("bbox_mm") or ov)
+        if bb:
+            mating_overlays.append({
+                "label": str(ov.get("label") or ov.get("designator") or "ENV"),
+                "kind": str(ov.get("kind") or "plug_envelope"),
+                "clash": bool(ov.get("clash", False)),
+                "min": bb["min"],
+                "max": bb["max"],
+            })
+
+    # Include WP7 mating collisions in sidebar collision list if present!
+    for mc in (mating_raw.get("mating_collisions") or []):
+        if not isinstance(mc, dict):
+            continue
+        collisions.append({
+            "type": "collision_shell",
+            "label": "插拔包络撞壳",
+            "designator": str(mc.get("designator", "?")),
+            "volume_mm3": round(_f(mc.get("volume_mm3")), 3),
+            "z_intrusion_mm": round(_f(mc.get("collision_depth_mm")), 2),
+            "recommended_text": str(mc.get("message_zh") or "建议扩大侧壁开窗以满足插头与手指包络"),
+        })
+
     return {
         "board_outline_mm": outline,
         "pcb_thickness_mm": thickness,
@@ -296,11 +324,13 @@ def _build_scene(interference, root, phase, format_ok, format_text, drc_ok, drc_
         "height_regions": regions,
         "collisions": collisions,
         "shell_bbox_mm": shell_bbox,
+        "mating_overlays": mating_overlays,
         "metrics": {
             "component_count": len(components),
             "collision_count": len(collisions),
             "substrate_count": substrate_count,
             "shell_count": shell_count,
+            "mating_clash_count": int(mating_raw.get("collision_count", 0) or 0),
             "total_volume_mm3": round(_f(total_volume), 3),
             "format_ok": bool(format_ok),
             "format_text": format_text,
@@ -445,11 +475,35 @@ def generate_3d_html_report(
     else:
         cov_alert_html = ""
 
+    dfam_raw = report.get("dfam_quote") if isinstance(report.get("dfam_quote"), dict) else None
+    dfam_html = ""
+    if dfam_raw:
+        q = dfam_raw.get("quote") if isinstance(dfam_raw.get("quote"), dict) else dfam_raw
+        dm = dfam_raw.get("dfam") if isinstance(dfam_raw.get("dfam"), dict) else dfam_raw
+        risk = str(q.get("dfam_risk", dm.get("dfam_risk", "LOW")))
+        risk_cls = "ok" if risk == "LOW" else ("warn" if risk == "MEDIUM" else "bad")
+        price = _f(q.get("unit_price_cny", q.get("total_price_cny")), 0.0)
+        delta = dfam_raw.get("eco_cost_delta_cny")
+        delta_txt = (f" ({delta:+.2f}¥)" if isinstance(delta, (int, float)) else "")
+        min_w = _f(dm.get("min_wall_mm"), 0.0)
+        ov_area = _f(dm.get("overhang_area_mm2"), 0.0)
+        proc_lbl = str(q.get("process", "")).upper() or "FDM"
+        dfam_html = (
+            '<h2>DfAM 与立创实时报价</h2>'
+            '<div class="cards">'
+            f'<div class="card"><div class="k">立创估算 ({_escape(proc_lbl)})</div><div class="v">¥{price:.1f}<small>{_escape(delta_txt)}</small></div></div>'
+            f'<div class="card {risk_cls}"><div class="k">打印风险</div><div class="v" style="font-size:14px">{_escape(risk)}</div></div>'
+            f'<div class="card"><div class="k">最小壁厚</div><div class="v">{min_w:.2f}<small>mm</small></div></div>'
+            f'<div class="card"><div class="k">悬垂面积(&gt;45°)</div><div class="v">{ov_area:.0f}<small>mm²</small></div></div>'
+            '</div>'
+        )
+
     html = _HTML_TEMPLATE
     html = html.replace("__TITLE__", _escape(title))
     html = html.replace("__SUMMARY__", _escape(summary) if summary else "未提供摘要")
     html = html.replace("__DATE__", payload["generated_at"])
     html = html.replace("__COV_ALERT__", cov_alert_html)
+    html = html.replace("__DFAM_QUOTE__", dfam_html)
     html = html.replace("__EVIDENCE__", evidence_html)
     html = html.replace("__SCENE_JSON__", scene_json)
 
@@ -570,11 +624,13 @@ canvas:active{cursor:grabbing}
         <div><i style="background:#ef4444"></i>撞基板 / 残片</div>
         <div><i style="background:#ff3b30"></i>撞壳 / 超高</div>
         <div><i style="background:#f59e0b"></i>限高区</div>
+        <div><i style="background:#06b6d4"></i>插拔/线束包络</div>
         <div><i style="background:#94a3b8"></i>外壳线框</div>
       </div>
       <div class="toggles">
         <button data-toggle="shell" class="on">外壳线框：显示</button>
         <button data-toggle="regions" class="on">限高区：显示</button>
+        <button data-toggle="mating" class="on">插拔包络：显示</button>
       </div>
       <div class="clip-panel" id="clipPanel" style="position:absolute;left:14px;bottom:14px;background:rgba(15,23,42,.88);border:1px solid #334155;border-radius:10px;padding:8px 11px;font-size:11px;color:#cbd5e1;display:flex;flex-direction:column;gap:5px;z-index:5;min-width:190px;">
         <div style="font-weight:700;color:#7dd3fc;display:flex;justify-content:space-between;"><span>三轴剖面透视</span><button id="clipReset" style="background:none;border:0;color:#94a3b8;cursor:pointer;font-size:11px;padding:0;">重置</button></div>
@@ -596,6 +652,7 @@ canvas:active{cursor:grabbing}
       </div>
       <h2>碰撞明细</h2>
       <div id="collisionList"></div>
+      __DFAM_QUOTE__
       <h2>证据分级</h2>
       __EVIDENCE__
       <div class="foot">几何尺寸与干涉体积均来自本次工程检查报告，点击器件可查看毫米级包围盒。</div>
@@ -611,7 +668,7 @@ var canvas = document.getElementById('scene');
 var wrap = canvas.parentElement;
 var ctx = canvas.getContext('2d');
 var W = 0, H = 0, scale = 1, cam = 1, bnd = null;
-var state = { key: DATA.scenes.before ? 'before' : (DATA.scenes.after ? 'after' : 'single'), yaw: -0.85, pitch: 0.95, zoom: 1, showShell: true, showRegions: true, hover: null, selected: null, t: 0, clipX: 1.0, clipY: 1.0, clipZ: 1.0, copyMsg: '' };
+var state = { key: DATA.scenes.before ? 'before' : (DATA.scenes.after ? 'after' : 'single'), yaw: -0.85, pitch: 0.95, zoom: 1, showShell: true, showRegions: true, showMating: true, hover: null, selected: null, t: 0, clipX: 1.0, clipY: 1.0, clipZ: 1.0, copyMsg: '' };
 var VIEWS = { iso: [-0.85, 0.95], top: [0, 0.001], front: [0, 1.54], side: [1.5708, 1.54] };
 
 function scene(){ return DATA.scenes[state.key]; }
@@ -698,6 +755,17 @@ function draw(){
       var mn = [r.x_mm, r.y_mm, 0], mx = [r.x_mm + r.w_mm, r.y_mm + r.h_mm, r.ceiling_z_mm];
       boxFaces(mn, mx).forEach(function(pts, k){
         addFace(F, pts, { fill: k === 1 ? 'rgba(245,158,11,0.15)' : 'rgba(245,158,11,0.05)', stroke: '#f59e0b', lw: 1, dash: [4,4] });
+      });
+    });
+  }
+
+  if (state.showMating){
+    (s.mating_overlays || []).forEach(function(ov){
+      var isClash = !!ov.clash;
+      var fill = isClash ? 'rgba(249,115,22,0.22)' : 'rgba(6,182,212,0.12)';
+      var stroke = isClash ? '#f97316' : '#06b6d4';
+      boxFaces(ov.min, ov.max).forEach(function(pts){
+        addFace(F, pts, { fill: fill, stroke: stroke, lw: isClash ? 2.0 : 1.0, dash: [3,3] });
       });
     });
   }
@@ -900,6 +968,7 @@ document.querySelectorAll('[data-toggle]').forEach(function(btn){
   btn.addEventListener('click', function(){
     var which = btn.getAttribute('data-toggle');
     if (which === 'shell'){ state.showShell = !state.showShell; btn.textContent = '外壳线框：' + (state.showShell ? '显示' : '隐藏'); }
+    else if (which === 'mating'){ state.showMating = !state.showMating; btn.textContent = '插拔包络：' + (state.showMating ? '显示' : '隐藏'); }
     else { state.showRegions = !state.showRegions; btn.textContent = '限高区：' + (state.showRegions ? '显示' : '隐藏'); }
     btn.classList.toggle('on');
   });

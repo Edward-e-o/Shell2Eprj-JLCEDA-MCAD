@@ -1,16 +1,16 @@
 {
 	"name": "eext-shell2eprj-studio",
 	"uuid": "e2e5c1a4907d4f28b9a6c31f084d7e11",
-	"displayName": "Shell2Eprj 机电闭环插件",
-	"description": "面向嘉立创 .eprj3/.epro2 的带自检 3D STEP 导出拦截、无壳出厂门禁、MCAD 反向约束编译与双档外壳生成插件。v1.0 一键 Autopilot（贴形/圆形外壳+自动开窗+3MF+BOM）。",
-	"version": "1.2.0",
+	"displayName": "Shell2Eprj 板壳协同编译器",
+	"description": "面向嘉立创 .eprj3/.epro2 的板壳防废板与 ECAD-MCAD 协同编译插件：一键贴形造壳、增量改版差分与 MCAD 锁、ECIP 自动自愈、9 类接插件插拔包络、DfAM 与 2026 立创报价估算。",
+	"version": "2.0.0",
 	"publisher": "LHS-Shell2Eprj",
 	"engines": {
 		"eda": "^4.1.0"
 	},
 	"license": "MIT",
 	"categories": "PCB",
-	"keywords": ["PCB", "MCAD", "STEP", "DRC", "3D", "外壳", "防废板", "eprj3"],
+	"keywords": ["PCB", "MCAD", "STEP", "DRC", "3D", "外壳", "防废板", "eprj3", "ECO", "DfAM"],
 	"images": {
 		"logo": "./images/logo.png"
 	},
@@ -22,17 +22,22 @@
 		"sch": [
 			{
 				"id": "shell2eprj-sch-menu",
-				"title": "Shell2Eprj 机电闭环",
+				"title": "Shell2Eprj 板壳协同",
 				"menuItems": [
 					{
 						"id": "shell2eprj-sch-autopilot",
-						"title": "一键 Autopilot（圆形/圆角贴形造壳 + 自动开窗 + 3MF/BOM）",
+						"title": "一键造壳与全量体检（贴形外壳 + 插拔包络 + 报价）",
 						"registerFn": "openAutopilot"
 					},
 					{
-						"id": "shell2eprj-sch-gate-check",
-						"title": "下单前体检（红/黄/绿 PNG+JSON 报告）",
-						"registerFn": "openGateCheck"
+						"id": "shell2eprj-sch-eco",
+						"title": "增量改版编译（ECO 差分与特征锁仲裁）",
+						"registerFn": "openEcoUpdate"
+					},
+					{
+						"id": "shell2eprj-sch-heal",
+						"title": "撞壳自动自愈（ECIP 三轮归零）",
+						"registerFn": "openHeal"
 					},
 					{
 						"id": "shell2eprj-sch-export-step",
@@ -41,7 +46,7 @@
 					},
 					{
 						"id": "shell2eprj-sch-open-studio",
-						"title": "打开机电闭环插件工作台…",
+						"title": "打开插件工作台…",
 						"registerFn": "openStudio"
 					}
 				]
@@ -50,17 +55,22 @@
 		"pcb": [
 			{
 				"id": "shell2eprj-menu",
-				"title": "Shell2Eprj 机电闭环",
+				"title": "Shell2Eprj 板壳协同",
 				"menuItems": [
 					{
 						"id": "shell2eprj-autopilot",
-						"title": "一键 Autopilot（圆形/圆角贴形造壳 + 自动开窗 + 3MF/BOM）",
+						"title": "一键造壳与全量体检（贴形外壳 + 插拔包络 + 报价）",
 						"registerFn": "openAutopilot"
 					},
 					{
-						"id": "shell2eprj-gate-check",
-						"title": "下单前体检（红/黄/绿 PNG+JSON 报告）",
-						"registerFn": "openGateCheck"
+						"id": "shell2eprj-eco",
+						"title": "增量改版编译（ECO 差分与特征锁仲裁）",
+						"registerFn": "openEcoUpdate"
+					},
+					{
+						"id": "shell2eprj-heal",
+						"title": "撞壳自动自愈（ECIP 三轮归零）",
+						"registerFn": "openHeal"
 					},
 					{
 						"id": "shell2eprj-export-step",
@@ -68,29 +78,19 @@
 						"registerFn": "openExportStep"
 					},
 					{
-						"id": "shell2eprj-open-studio",
-						"title": "打开机电闭环插件工作台…",
-						"registerFn": "openStudio"
-					},
-					{
-						"id": "shell2eprj-audit-3d",
-						"title": "① 沉板防废板 3D 体检",
-						"registerFn": "openAudit"
+						"id": "shell2eprj-gate-check",
+						"title": "下单前无壳体检（红/黄/绿诊断卡）",
+						"registerFn": "openGateCheck"
 					},
 					{
 						"id": "shell2eprj-import-shell",
-						"title": "② 外部外壳 STEP 反推板框与限高 DRC",
+						"title": "外部外壳 STEP 反推板框与限高 DRC",
 						"registerFn": "openImportShell"
 					},
 					{
-						"id": "shell2eprj-build-enclosure",
-						"title": "③ 一键双档造壳（原生外壳 + 3D 打印）",
-						"registerFn": "openBuildEnclosure"
-					},
-					{
-						"id": "shell2eprj-resolve-conflict",
-						"title": "④ 改版撞壳急救（开窗 / 挪件）",
-						"registerFn": "openResolveConflict"
+						"id": "shell2eprj-open-studio",
+						"title": "打开插件工作台…",
+						"registerFn": "openStudio"
 					}
 				]
 			}

@@ -185,11 +185,75 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--height-override", type=Path, default=None, help="人工高度覆盖 JSON（可选）")
     ap.add_argument("--exe", type=Path, default=DEFAULT_EXE, help="lceda-pro 可执行文件路径")
 
+    eco_u = subs.add_parser(
+        "eco",
+        help="v2.0 WP5 增量 ECO 双向差分与 MCAD 归属锁仲裁（复用 .brep 缓存加速重建）",
+    )
+    eco_u.add_argument("--eprj3", "--project", dest="eprj3", type=Path, required=True, help=".eprj3 工程路径")
+    eco_u.add_argument("--out-dir", type=Path, required=True, help="含 shell.lock.json 的输出目录")
+    eco_u.add_argument("--process", choices=("fdm", "sla", "cnc"), default="fdm", help="制造工艺预设")
+    eco_u.add_argument("--board-step", type=Path, default=None, help="可选已有整板 STEP")
+    eco_u.add_argument("--lock-feature", action="append", default=[], help="锁定指定特征归属为 MCAD（可多次指定，如 port:USB1）")
+    eco_u.add_argument("--unlock-feature", action="append", default=[], help="解锁指定特征回归 ECAD")
+    eco_u.add_argument("--accept", action="append", default=[], help="审批接受指定锁定特征变更")
+    eco_u.add_argument("--reject", action="append", default=[], help="审批拒绝指定锁定特征变更（保留原 MCAD 参数）")
+    eco_u.add_argument("--full-export", action="store_true", help="强制同时重导完整彩色 STEP")
+    eco_u.add_argument("--exe", type=Path, default=DEFAULT_EXE, help="lceda-pro 可执行文件路径")
+
+    heal_p = subs.add_parser(
+        "heal",
+        help="v2.0 WP6 ECIP 三元组确定性自愈闭环（<=3 轮修复至 0 干涉，产出 <2KB 回执与 heal_trace.json）",
+    )
+    heal_p.add_argument("--eprj3", "--project", dest="eprj3", type=Path, required=True, help=".eprj3 工程路径")
+    heal_p.add_argument("--out-dir", type=Path, default=None, help="输出目录")
+    heal_p.add_argument("--process", choices=("fdm", "sla", "cnc"), default="fdm", help="制造工艺预设")
+    heal_p.add_argument("--board-step", type=Path, default=None, help="已有整板 STEP")
+    heal_p.add_argument("--patch-id", action="append", default=None, help="显式指定要应用的 ECIP 补丁 ID")
+    heal_p.add_argument("--allow-pcb-move", action="store_true", help="允许产出 PCB 挪件建议")
+    heal_p.add_argument("--max-iters", type=int, default=3, help="最大自愈迭代轮数（默认 3）")
+    heal_p.add_argument("--exe", type=Path, default=DEFAULT_EXE, help="lceda-pro 可执行文件路径")
+
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "eco":
+        from .autopilot import run_eco_update
+        decisions = {}
+        for fid in args.accept or []:
+            decisions[fid] = "accept"
+        for fid in args.reject or []:
+            decisions[fid] = "reject"
+        res = run_eco_update(
+            eprj3_path=args.eprj3,
+            out_dir=args.out_dir,
+            process=args.process,
+            board_step_path=args.board_step,
+            decisions=decisions or None,
+            lock_features=args.lock_feature or None,
+            unlock_features=args.unlock_feature or None,
+            full_export=bool(args.full_export),
+            exe_path=Path(args.exe),
+        )
+        print(_pretty(res))
+        return 0 if res.get("status") in ("ECO_APPLIED", "INITIALIZED_LOCK") else 2
+
+    if args.command == "heal":
+        from .autopilot import heal_enclosure
+        res = heal_enclosure(
+            eprj3_path=args.eprj3,
+            out_dir=args.out_dir,
+            process=args.process,
+            board_step_path=args.board_step,
+            selected_patch_ids=args.patch_id,
+            allow_pcb_move=bool(args.allow_pcb_move),
+            max_iters=int(args.max_iters),
+            exe_path=Path(args.exe),
+        )
+        print(_pretty(res))
+        return 0 if res.get("healed") else 2
+
     if args.command == "autopilot":
         from .autopilot import run_autopilot
         res = run_autopilot(

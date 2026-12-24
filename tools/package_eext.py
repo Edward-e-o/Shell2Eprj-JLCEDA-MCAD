@@ -18,23 +18,20 @@ EXT_DIR = ROOT / "extension"
 
 
 def _write_png_logo(path: Path, size: int = 128) -> None:
-    """Generate a clean 128x128 RGBA PNG logo (blue-teal PCB+enclosure icon) with stdlib only."""
+    """Generate a flat industrial 128x128 RGBA PNG logo (#1d4ed8 solid square + shell frame + PCB, no gradient)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     rows = []
     for y in range(size):
         row = bytearray([0])  # filter type 0
         for x in range(size):
-            # Rounded square gradient background
-            dx = max(0, 18 - x, x - (size - 19))
-            dy = max(0, 18 - y, y - (size - 19))
-            in_bg = (dx * dx + dy * dy) <= 18 * 18
+            # Flat rounded square (#1d4ed8, radius 14px, aligned with desktop-tool-tokens.md)
+            dx = max(0, 14 - x, x - (size - 15))
+            dy = max(0, 14 - y, y - (size - 15))
+            in_bg = (dx * dx + dy * dy) <= 14 * 14
             if not in_bg:
                 row.extend((0, 0, 0, 0))
                 continue
-            t = (x + y) / (2.0 * size)
-            r = int(20 + 18 * (1 - t))
-            g = int(95 + 80 * t)
-            b = int(225 - 95 * t)
+            r, g, b = 29, 78, 216  # solid #1d4ed8
             # Outer white enclosure frame
             on_frame = (
                 (24 <= x <= 103 and (24 <= y <= 31 or 96 <= y <= 103))
@@ -53,7 +50,7 @@ def _write_png_logo(path: Path, size: int = 128) -> None:
             elif in_pad:
                 row.extend((250, 204, 21, 255))
             elif in_pcb:
-                row.extend((16, 163, 98, 255))
+                row.extend((21, 128, 61, 255))
             else:
                 row.extend((r, g, b, 255))
         rows.append(bytes(row))

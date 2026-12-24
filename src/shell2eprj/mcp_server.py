@@ -20,7 +20,7 @@ import traceback
 from shell2eprj.model_compat import normalize_tool_call
 
 SERVER_NAME = "shell2eprj"
-SERVER_VERSION = "1.0.1"
+SERVER_VERSION = "2.0.0-rc"
 PROTOCOL_VERSION = "2024-11-05"
 
 # --------------------------------------------------------------------------- #
@@ -251,6 +251,84 @@ TOOLS = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "heal",
+        "description": (
+            "v2.0 WP6 ECIP 三元组自愈接口：自动将 3D 干涉、侧壁开窗过窄/偏位、插拔包络撞壳翻译为 "
+            "(ErrCau, ErrLoc, CorrAct) 安全确定性补丁，最多迭代 3 轮直至 0 干涉，输出可回放 heal_trace.json "
+            "与 <2KB 极简回执。免费大模型仅需挑选 selected_patch_ids 或直接留空自动选最低成本补丁。"
+            "ECIP triplet self-healing loop (<=3 rounds, deterministic CAD repair, <2KB receipt)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "eprj3_path": {"type": "string", "description": "Path to the .eprj3 project file."},
+                "out_dir": {"type": "string", "description": "Optional output directory for healed STEP and heal_trace.json."},
+                "process": {
+                    "type": "string",
+                    "enum": ["fdm", "sla", "cnc"],
+                    "description": "Manufacturing process preset (fdm/sla/cnc).",
+                    "default": "fdm",
+                },
+                "board_step_path": {"type": "string", "description": "Optional pre-exported board STEP path."},
+                "selected_patch_ids": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Optional ECIP patch IDs selected by LLM/engineer.",
+                },
+                "allow_pcb_move": {
+                    "type": "boolean",
+                    "description": "Allow proposing PCB component moves if shell edits cannot resolve clash.",
+                    "default": False,
+                },
+                "max_iters": {
+                    "type": "integer",
+                    "description": "Maximum self-healing rounds (1-5, default 3).",
+                    "default": 3,
+                },
+            },
+            "required": ["eprj3_path"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "eco_update",
+        "description": (
+            "v2.0 WP5 增量 ECO 双向差分与 MCAD 归属仲裁：对比 .eprj3 与 shell.lock.json，输出 Add/Move/Delete/Rotate/Height "
+            "五类差分，保护 MCAD 锁定特征（支持 accept/reject 审批），复用二进制 .brep 缓存增量重建受影响开窗并输出立创报价差值。"
+            "Incremental ECAD-MCAD ECO compiler with shell.lock.json ownership lock and .brep cache reuse."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "eprj3_path": {"type": "string", "description": "Path to the updated .eprj3 project file."},
+                "out_dir": {"type": "string", "description": "Directory containing shell.lock.json and enclosure artifacts."},
+                "process": {
+                    "type": "string",
+                    "enum": ["fdm", "sla", "cnc"],
+                    "description": "Manufacturing process preset (fdm/sla/cnc).",
+                    "default": "fdm",
+                },
+                "board_step_path": {"type": "string", "description": "Optional pre-exported board STEP path."},
+                "decisions": {
+                    "type": "object",
+                    "description": "Optional MCAD approval map: {feature_id: 'accept' | 'reject'}.",
+                },
+                "lock_features": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Feature IDs to lock as MCAD-owned (e.g. ['port:USB1']).",
+                },
+                "unlock_features": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Feature IDs to unlock back to ECAD-owned.",
+                },
+            },
+            "required": ["eprj3_path", "out_dir"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 # MCP tool name -> shell2eprj.workflow function name
@@ -263,6 +341,8 @@ TOOL_FUNCTIONS = {
     "shell2eprj_gate_check": "gate_check_project",
     "shell2eprj_export_step": "export_step_with_self_check",
     "design_enclosure": "design_enclosure",
+    "heal": "heal_enclosure",
+    "eco_update": "run_eco_update",
 }
 
 _SCHEMA_BY_TOOL = {tool["name"]: tool["inputSchema"] for tool in TOOLS}

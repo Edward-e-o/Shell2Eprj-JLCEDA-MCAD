@@ -34,7 +34,7 @@
     "客户端原生 DRC 未执行，结论为几何求交。"
   ],
   "files": {
-    "json": "C:\\Users\\LHS\\.gemini\\antigravity\\scratch\\shell2eprj\\demo_preorder_cards\\auroraos-all_6layer_v2_fixed_preorder_check.json",
-    "png": "C:\\Users\\LHS\\.gemini\\antigravity\\scratch\\shell2eprj\\demo_preorder_cards\\auroraos-all_6layer_v2_fixed_preorder_check.png"
+    "json": "demo_preorder_cards\\auroraos-all_6layer_v2_fixed_preorder_check.json",
+    "png": "demo_preorder_cards\\auroraos-all_6layer_v2_fixed_preorder_check.png"
   }
 }

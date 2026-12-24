@@ -553,6 +553,37 @@ class JobManager:
                     cli_args += ["--height-override", str(payload.get("height_overrides_path") or payload.get("height_override_path"))]
                 if payload.get("strict_models") is True:
                     cli_args.append("--strict-models")
+            elif task == "eco":
+                eco_out = Path(out_dir_str) if out_dir_str else (out_dir / "eco_out")
+                report_json = eco_out / "eco_diff.json"
+                cli_args += [
+                    "--eprj3", str(proj_path),
+                    "--out-dir", str(eco_out),
+                    "--process", str(payload.get("process") or "fdm"),
+                    "--exe", str(self.exe_path),
+                ]
+                if payload.get("board_step_path"):
+                    cli_args += ["--board-step", str(payload["board_step_path"])]
+                for fid in [x.strip() for x in str(payload.get("lock_features") or "").split(",") if x.strip()]:
+                    cli_args += ["--lock-feature", fid]
+                for fid in [x.strip() for x in str(payload.get("accept_features") or "").split(",") if x.strip()]:
+                    cli_args += ["--accept", fid]
+                for fid in [x.strip() for x in str(payload.get("reject_features") or "").split(",") if x.strip()]:
+                    cli_args += ["--reject", fid]
+            elif task == "heal":
+                heal_out = out_dir / "heal_out"
+                report_json = heal_out / "heal_trace.json"
+                cli_args += [
+                    "--eprj3", str(proj_path),
+                    "--out-dir", str(heal_out),
+                    "--process", str(payload.get("process") or "fdm"),
+                    "--max-iters", str(int(payload.get("max_iters") or 3)),
+                    "--exe", str(self.exe_path),
+                ]
+                if payload.get("board_step_path"):
+                    cli_args += ["--board-step", str(payload["board_step_path"])]
+                if payload.get("allow_pcb_move") is True:
+                    cli_args.append("--allow-pcb-move")
             else:
                 raise ValueError(f"不支持的任务类型：{task}")
 
@@ -583,7 +614,7 @@ class JobManager:
 
             html_path = report_json.with_name(report_json.stem.replace("_report", "") + "_3d_report.html")
             if not html_path.exists():
-                for pat in ("*.export_self_check.html", "gate_report.html", "*_3d_report.html"):
+                for pat in ("*_autopilot_3d.html", "*.export_self_check.html", "gate_report.html", "*_3d_report.html", "*_3d.html"):
                     hits = sorted(out_dir.rglob(pat))
                     if hits:
                         html_path = hits[0]
@@ -604,20 +635,41 @@ class JobManager:
                 except Exception:
                     pass
 
-            if rc == 0 or (rc == 2 and task in ("gate-check", "export-step") and parsed_result):
+            if rc == 0 or (rc == 2 and task in ("gate-check", "export-step", "autopilot", "eco", "heal") and parsed_result):
                 blocked = rc == 2
+                # Attach real evidence-backed v2.0 metrics when present on disk (never invented!)
+                v2_metrics: dict[str, Any] = {}
+                if isinstance(parsed_result, dict):
+                    if isinstance(parsed_result.get("metrics"), dict):
+                        v2_metrics.update(parsed_result["metrics"])
+                    elif task == "heal":
+                        v2_metrics["before_clashes"] = parsed_result.get("before_clashes")
+                        v2_metrics["after_clashes"] = parsed_result.get("after_clashes")
+                        v2_metrics["healed"] = parsed_result.get("healed")
+                for dq_hit in sorted(out_dir.rglob("dfam_quote.json")):
+                    try:
+                        dq = json.loads(dq_hit.read_text(encoding="utf-8"))
+                        v2_metrics["dfam_risk"] = (dq.get("quote") or {}).get("dfam_risk")
+                        v2_metrics["quote_cny"] = (dq.get("quote") or {}).get("unit_price_cny")
+                        v2_metrics["main_wall_mm"] = (dq.get("dfam") or {}).get("main_wall_mm")
+                        v2_metrics["local_feature_wall_mm"] = (dq.get("dfam") or {}).get("local_feature_wall_mm")
+                        v2_metrics["eco_cost_delta_cny"] = dq.get("eco_cost_delta_cny")
+                        break
+                    except Exception:
+                        pass
                 self._append_log(
                     job_id,
-                    f"[{time.strftime('%H:%M:%S')}] {'门禁/导出自检已拦截（请查明细）' if blocked else '执行完成'}！输出目录：{out_dir}",
+                    f"[{time.strftime('%H:%M:%S')}] {'门禁/自检需处理（请查明细）' if blocked else '执行完成'}！输出目录：{out_dir}",
                 )
                 self._update(
                     job_id,
                     status="done",
                     finished_at=time.strftime("%H:%M:%S"),
                     result={
-                        "summary": (parsed_result or {}).get("summary") or ("自检拦截" if blocked else "执行完成"),
+                        "summary": (parsed_result or {}).get("summary") or (parsed_result or {}).get("next_action") or ("需人工确认/拦截" if blocked else "执行完成"),
                         "blocked": blocked,
                         "status_code": (parsed_result or {}).get("status"),
+                        "v2_metrics": v2_metrics,
                         "coverage": (parsed_result or {}).get("coverage"),
                         "audit_status": (parsed_result or {}).get("audit_status"),
                         "delivered_step_path": (parsed_result or {}).get("delivered_step_path"),

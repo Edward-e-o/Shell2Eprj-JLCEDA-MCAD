@@ -2695,12 +2695,18 @@ def export_step_with_self_check(
     return report
 
 
-# WP4: One-call Autopilot & <=4-param MCP facade re-export (lazy-safe if build123d missing)
+# WP4 + v2.0 (WP5-WP8): One-call Autopilot, Incremental ECO, & ECIP Self-Healing re-exports (lazy-safe if build123d missing)
 try:
-    from .autopilot import design_enclosure, run_autopilot  # noqa: E402, F401
+    from .autopilot import design_enclosure, heal_enclosure, run_autopilot, run_eco_update  # noqa: E402, F401
 except Exception:  # noqa: BLE001
     def run_autopilot(*args: Any, **kwargs: Any) -> dict:  # type: ignore[misc]
         raise RuntimeError(f"Autopilot 需要 build123d（当前环境未安装）：{_CAD_HINT}")
 
     def design_enclosure(*args: Any, **kwargs: Any) -> dict:  # type: ignore[misc]
         raise RuntimeError(f"design_enclosure 需要 build123d（当前环境未安装）：{_CAD_HINT}")
+
+    def run_eco_update(*args: Any, **kwargs: Any) -> dict:  # type: ignore[misc]
+        raise RuntimeError(f"run_eco_update 需要 build123d（当前环境未安装）：{_CAD_HINT}")
+
+    def heal_enclosure(*args: Any, **kwargs: Any) -> dict:  # type: ignore[misc]
+        raise RuntimeError(f"heal_enclosure 需要 build123d（当前环境未安装）：{_CAD_HINT}")

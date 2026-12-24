@@ -1,16 +1,23 @@
-"""WP4: One-call Autopilot total ECAD-MCAD engineering pipeline & compact (<2KB) AI receipt.
+"""WP4 + v2.0 (WP5-WP8): ECAD-MCAD Collaborative Compiler Autopilot, Incremental ECO, & ECIP Self-Healing.
 
 Combines:
-  - WP1: Cross-process on-disk binary geometry cache (100x+ speedup on repeated complex boards)
+  - WP1: Cross-process on-disk binary geometry cache + boundary-triangle spatial hash
   - WP2: Three-tier semantic missing-3D-model classification & conservative IPC-7351 height inference
   - WP3: Conformal rounded/circular enclosure + auto side-wall port cutouts + top button/LED apertures
          + real FDM/SLA/CNC manufacturing tolerances + M2/M2.5/M3 fastener BOM CSV + manifold 3MF
          + multi-component colored SolidWorks assembly STEP
   - WP4: JLCEDA Pro native 3D shell (.epcb2) writeback + Red/Yellow/Green pre-order card PNG
          + interactive offline 3D HTML report with X/Y/Z section-cut sliders + compact (<2KB) receipt.json
+  - WP5: Incremental ECO semantic diff (Add/Move/Delete/Rotate/Height), FeatureNode, shell.lock.json
+         MCAD ownership lock & approval arbitration, and binary .brep base cache
+  - WP6: ECIP triplet self-healing loop (ErrCau / ErrLoc / CorrAct) with <=3 iterations & replayable trace
+  - WP7: Connector mating-stroke (+Phi16mm finger) & cable bend-radius (R>=6D) dynamic envelopes
+  - WP8: Triangle-mesh DfAM (overhang >45 deg, ray-sampled min wall, CNC Phi3 reachability)
+         & 2026 JLCPCB FDM/SLA/MJF/CNC live pricing + per-ECO cost delta
 """
 from __future__ import annotations
 
+import copy
 import json
 import time
 from pathlib import Path
@@ -22,8 +29,17 @@ from .conformal_shell import (
     ConformalEnclosureSpec,
     generate_conformal_enclosure,
 )
-
-DEFAULT_EXE = Path("D:/lceda-pro/lceda-pro.exe")
+from .eco_diff import (
+    FeatureNode,
+    ShellLockFile,
+    arbitrate_eco,
+    build_board_snapshot,
+    build_feature_nodes,
+    compute_semantic_diff,
+    resolve_arbitration,
+    summarize_arbitration,
+)
+from .ecip_heal import run_heal_loop
 from .eprj3_io import EpcbDocument
 from .fastener_bom import compute_fastener_bom, write_fastener_bom_csv
 from .footprint_infer import infer_missing_coverage
@@ -32,11 +48,20 @@ from .port_detect import detect_edge_ports_and_top_features, is_circular_outline
 from .preorder_card import render_preorder_card
 from .report_3d_html import generate_3d_html_report
 
-__all__ = ["run_autopilot", "design_enclosure"]
+DEFAULT_EXE = Path("D:/lceda-pro/lceda-pro.exe")
+
+__all__ = [
+    "run_autopilot",
+    "design_enclosure",
+    "run_eco_update",
+    "heal_enclosure",
+]
 
 
 def _resolve_epcb2(eprj3_path: Path) -> Path:
     p = Path(eprj3_path)
+    if p.is_file() and p.suffix.lower() == ".epcb2":
+        return p
     root = p.parent if p.is_file() else p
     cands = sorted(root.rglob("*.epcb2"))
     if not cands:
@@ -54,15 +79,16 @@ def _compact_receipt(
     blockers: list[str],
     next_action: str,
     paths: dict[str, str | None],
+    schema: str = "shell2eprj.receipt.v1",
 ) -> dict[str, Any]:
     """Build guaranteed <2048-byte compact JSON receipt tailored for Chinese/free LLMs."""
     clean_paths = {k: str(v) for k, v in paths.items() if v}
     receipt: dict[str, Any] = {
-        "schema": "shell2eprj.receipt.v1",
+        "schema": schema,
         "status": status,
         "board": board_name,
         "process": process,
-        "elapsed_s": round(elapsed_s, 2),
+        "elapsed_s": round(elapsed_s, 3),
         "metrics": metrics,
         "blockers": blockers[:8],
         "next_action": next_action,
@@ -70,35 +96,76 @@ def _compact_receipt(
     }
     raw = json.dumps(receipt, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     if len(raw) > 2000:
-        # Trim longest path strings, unresolved list, or blocker list to strictly satisfy <2KB contract
         receipt["blockers"] = blockers[:4]
         if isinstance(receipt.get("metrics"), dict) and isinstance(receipt["metrics"].get("port_candidates_unresolved"), list):
             receipt["metrics"]["port_candidates_unresolved"] = receipt["metrics"]["port_candidates_unresolved"][:3]
         for k in list(receipt["paths"].keys()):
             if len(json.dumps(receipt, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) <= 1980:
                 break
-            if k not in ("assembly_step", "print_pack_3mf", "fastener_bom_csv", "html_3d", "preorder_card_png"):
+            if k not in ("assembly_step", "print_pack_3mf", "fastener_bom_csv", "html_3d", "preorder_card_png", "lock_json", "trace_path"):
+                receipt["paths"].pop(k, None)
+        if len(json.dumps(receipt, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > 1980:
+            receipt["blockers"] = receipt["blockers"][:2]
+            for k in list(receipt["paths"].keys()):
+                if len(json.dumps(receipt, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) <= 1980:
+                    break
                 receipt["paths"].pop(k, None)
     return receipt
 
 
-def run_autopilot(
+def _optional_mating_check(
+    ports_info: dict[str, Any],
+    shell_res: dict[str, Any],
+    grouped: dict[str, Any],
+    wall_thickness_mm: float,
+) -> dict[str, Any] | None:
+    try:
+        from .mating_envelope import check_mating_envelopes
+    except Exception:
+        return None
+    try:
+        return check_mating_envelopes(
+            ports_info.get("side_ports") or [],
+            top_cutouts=ports_info.get("top_cutouts") or [],
+            shell_step_path=shell_res.get("assembly_step"),
+            wall_thickness_mm=wall_thickness_mm,
+            other_components=grouped,
+        )
+    except Exception:
+        return None
+
+
+def _optional_dfam_quote(
+    shell_res: dict[str, Any],
+    process: str,
+    previous_quote: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
+    try:
+        from .dfam_quote import analyze_enclosure_dfam_and_quote
+    except Exception:
+        return None
+    stls = [p for p in (shell_res.get("bottom_stl"), shell_res.get("top_stl")) if p and Path(p).is_file()]
+    if not stls:
+        return None
+    try:
+        return analyze_enclosure_dfam_and_quote(stls, process=process, previous_quote=previous_quote)
+    except Exception:
+        return None
+
+
+def _prepare_board_context(
     eprj3_path: str | Path,
-    out_dir: str | Path | None = None,
+    out_root: Path,
     *,
     process: str = "fdm",
     board_step_path: str | Path | None = None,
-    full_colored_step: bool = False,
     strict_models: bool = False,
-    conformal: bool = True,
     auto_ports: bool = True,
     wall_thickness_mm: float = 2.0,
     bottom_clearance_mm: float = 3.0,
     height_override_path: str | Path | None = None,
     exe_path: Path = DEFAULT_EXE,
 ) -> dict[str, Any]:
-    """Execute the full v1.0 Autopilot ECAD-MCAD workflow in 1 single call."""
-    t0 = time.perf_counter()
     proj_path = Path(eprj3_path)
     proj_name = proj_path.stem
     proc_key = str(process or "fdm").lower().strip()
@@ -106,11 +173,6 @@ def run_autopilot(
         proc_key = "fdm"
     preset = PROCESS_PRESETS[proc_key]
 
-    out_root = Path(out_dir) if out_dir else (proj_path.parent / f"shell2eprj_autopilot_{proc_key}")
-    out_root.mkdir(parents=True, exist_ok=True)
-    enc_dir = out_root / "enclosure"
-
-    # 1. Load .epcb2 project geometry & component metadata
     epcb2_path = _resolve_epcb2(proj_path)
     epcb = EpcbDocument.load(epcb2_path)
     comps_meta = epcb.list_components()
@@ -118,35 +180,25 @@ def run_autopilot(
     mounting_holes = epcb.list_mounting_holes_mm() if hasattr(epcb, "list_mounting_holes_mm") else []
     pcb_thickness = 1.6
 
-    # 2. Acquire board 3D STEP (use provided/cached STEP or export via JLCEDA CLI)
     step_p = Path(board_step_path) if board_step_path else None
     if step_p is None or not step_p.is_file():
         step_out = out_root / f"{proj_name}_board.step"
         bridge = JlcedaCliBridge(Path(exe_path))
         exp = bridge.check_drc_and_export_3d(proj_path, out_step_path=step_out)
         if not exp.get("ok") or not step_out.is_file():
-            elapsed = time.perf_counter() - t0
-            receipt = _compact_receipt(
-                status="BLOCKED_EXPORT_FAILED",
-                board_name=proj_name,
-                process=proc_key,
-                elapsed_s=elapsed,
-                metrics={"components": len(comps_meta)},
-                blockers=[f"导出整板 STEP 失败: {exp.get('invoke_error') or exp.get('export_errors') or 'unknown'}"],
-                next_action="请检查嘉立创 EDA 路径或通过 --board-step 传入已有整板 STEP。",
-                paths={"out_dir": str(out_root)},
-            )
-            (out_root / "receipt.json").write_text(json.dumps(receipt, ensure_ascii=False, indent=2), encoding="utf-8")
-            return receipt
+            return {
+                "ok": False,
+                "proj_name": proj_name,
+                "proc_key": proc_key,
+                "comps_meta": comps_meta,
+                "export_error": exp.get("invoke_error") or exp.get("export_errors") or "unknown",
+            }
         step_p = step_out
 
-    # 3. Fast WP1 cached board STEP analysis + WP2 semantic coverage & height inference
     board = analyze_exported_board_step(step_p, components_meta=comps_meta, pcb_thickness_mm=pcb_thickness)
     sub_bb = board.get("substrate_bbox") or {}
     grouped = board.get("grouped_components") or {}
 
-    # Validate .epcb2 outline against ground-truth STEP substrate_bbox AND actual component polygon containment
-    # (guards against stale/corrupt KiCad-imported outlines like 3-vertex triangles that leave components outside!)
     def _point_in_poly(px: float, py: float, poly: list[tuple[float, float]]) -> bool:
         inside = False
         n = len(poly)
@@ -177,7 +229,6 @@ def run_autopilot(
             union = max(1e-6, (ox1 - ox0) * (oy1 - oy0) + sw * sh - inter)
             if (inter / union) < 0.70:
                 return False
-        # At least 80% of component centers must lie inside the outline polygon
         centers = []
         for info in (comp_map or {}).values():
             cb = info.get("bbox") or {}
@@ -190,7 +241,6 @@ def run_autopilot(
         return True
 
     if not _outline_valid(pcb_outline, sub_bb, grouped):
-        # Compute clean bounding rectangle covering substrate AND all placed components
         all_x0, all_x1, all_y0, all_y1 = [], [], [], []
         if sub_bb and "min_x" in sub_bb:
             all_x0.append(float(sub_bb["min_x"]))
@@ -215,9 +265,7 @@ def run_autopilot(
         pcb_thickness_mm=pcb_thickness,
     )
     sem_cov = infer_missing_coverage(cov_raw, strict_models=strict_models, min_coverage_ratio=0.95)
-    (out_root / "semantic_coverage.json").write_text(json.dumps(sem_cov, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    # 4. Compute exact 3D component envelope (including WP2 inferred SMD heights!)
     max_top_z = pcb_thickness + 4.0
     min_bot_z = -bottom_clearance_mm
     for info in grouped.values():
@@ -236,7 +284,6 @@ def run_autopilot(
     max_top_comp = max(4.0, (max_top_z - pcb_thickness) + 1.0)
     bot_clr = max(float(bottom_clearance_mm), abs(min(0.0, min_bot_z)) + 1.0)
 
-    # 5. WP3 Auto edge-port & top button/LED detection
     ports_info = (
         detect_edge_ports_and_top_features(
             pcb_outline,
@@ -248,9 +295,7 @@ def run_autopilot(
         if auto_ports
         else {"side_ports": [], "top_cutouts": [], "raw_port_count": 0, "merged_port_count": 0}
     )
-    (out_root / "detected_ports.json").write_text(json.dumps(ports_info, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    # Expand outline cleanly if any non-port component overhangs slightly beyond PCB edge
     effective_outline = list(pcb_outline)
     extra_xy = 0.0
     is_circ, circ_c, circ_r = is_circular_outline(effective_outline)
@@ -281,43 +326,242 @@ def run_autopilot(
         if ov_max > 0.0:
             extra_xy = ov_max + 0.6
 
-    # 6. WP3 Conformal Rounded/Circular Shell Generation + 1-Pass Auto-Heal Retry if any clash!
-    shell_res = None
-    audit_res = None
-    auto_retry_used = False
-    for attempt in range(2):
-        spec = ConformalEnclosureSpec(
-            outline_points_mm=effective_outline,
-            pcb_thickness_mm=pcb_thickness,
-            max_top_component_mm=max_top_comp + (2.5 if attempt == 1 else 0.0),
-            bottom_clearance_mm=bot_clr + (1.5 if attempt == 1 else 0.0),
-            wall_thickness_mm=float(wall_thickness_mm),
-            process=proc_key,
-            enable_snap_fit=True,
-            enable_hex_vents=True,
-            enable_anti_fool_key=True,
-            mounting_holes_mm=mounting_holes if attempt == 0 else [],  # drop boss if boss hit a component!
-            side_ports_mm=ports_info.get("side_ports") or [],
-            top_cutouts_mm=ports_info.get("top_cutouts") or [],
-            extra_xy_clearance_mm=extra_xy + (1.2 if attempt == 1 else 0.0),
+    return {
+        "ok": True,
+        "proj_name": proj_name,
+        "proc_key": proc_key,
+        "preset": preset,
+        "epcb": epcb,
+        "epcb2_path": epcb2_path,
+        "step_p": step_p,
+        "comps_meta": comps_meta,
+        "pcb_thickness": pcb_thickness,
+        "mounting_holes": mounting_holes,
+        "effective_outline": effective_outline,
+        "grouped": grouped,
+        "cov_raw": cov_raw,
+        "sem_cov": sem_cov,
+        "max_top_comp": max_top_comp,
+        "bot_clr": bot_clr,
+        "extra_xy": extra_xy,
+        "wall_thickness_mm": float(wall_thickness_mm),
+        "ports_info": ports_info,
+    }
+
+
+def _spec_from_dict(d: dict[str, Any]) -> ConformalEnclosureSpec:
+    return ConformalEnclosureSpec(
+        outline_points_mm=[tuple(p) for p in d["outline_points_mm"]],
+        pcb_thickness_mm=float(d.get("pcb_thickness_mm", 1.6)),
+        max_top_component_mm=float(d.get("max_top_component_mm", 12.0)),
+        bottom_clearance_mm=float(d.get("bottom_clearance_mm", 3.0)),
+        wall_thickness_mm=float(d.get("wall_thickness_mm", 2.0)),
+        process=str(d.get("process", "fdm")),
+        enable_snap_fit=bool(d.get("enable_snap_fit", True)),
+        enable_hex_vents=bool(d.get("enable_hex_vents", True)),
+        enable_anti_fool_key=bool(d.get("enable_anti_fool_key", True)),
+        mounting_holes_mm=list(d.get("mounting_holes_mm") or []),
+        side_ports_mm=list(d.get("side_ports_mm") or []),
+        top_cutouts_mm=list(d.get("top_cutouts_mm") or []),
+        extra_xy_clearance_mm=float(d.get("extra_xy_clearance_mm", 0.0)),
+    )
+
+
+def run_autopilot(
+    eprj3_path: str | Path,
+    out_dir: str | Path | None = None,
+    *,
+    process: str = "fdm",
+    board_step_path: str | Path | None = None,
+    full_colored_step: bool = False,
+    strict_models: bool = False,
+    conformal: bool = True,
+    auto_ports: bool = True,
+    wall_thickness_mm: float = 2.0,
+    bottom_clearance_mm: float = 3.0,
+    height_override_path: str | Path | None = None,
+    exe_path: Path = DEFAULT_EXE,
+) -> dict[str, Any]:
+    """Execute the full v2.0 Autopilot ECAD-MCAD compiler workflow in 1 single call."""
+    t0 = time.perf_counter()
+    proj_path = Path(eprj3_path)
+    proc_key = str(process or "fdm").lower().strip()
+    if proc_key not in PROCESS_PRESETS:
+        proc_key = "fdm"
+
+    out_root = Path(out_dir) if out_dir else (proj_path.parent / f"shell2eprj_autopilot_{proc_key}")
+    out_root.mkdir(parents=True, exist_ok=True)
+    enc_dir = out_root / "enclosure"
+
+    ctx = _prepare_board_context(
+        eprj3_path,
+        out_root,
+        process=proc_key,
+        board_step_path=board_step_path,
+        strict_models=strict_models,
+        auto_ports=auto_ports,
+        wall_thickness_mm=wall_thickness_mm,
+        bottom_clearance_mm=bottom_clearance_mm,
+        height_override_path=height_override_path,
+        exe_path=exe_path,
+    )
+    if not ctx.get("ok"):
+        elapsed = time.perf_counter() - t0
+        receipt = _compact_receipt(
+            status="BLOCKED_EXPORT_FAILED",
+            board_name=ctx["proj_name"],
+            process=ctx["proc_key"],
+            elapsed_s=elapsed,
+            metrics={"components": len(ctx["comps_meta"])},
+            blockers=[f"导出整板 STEP 失败: {ctx['export_error']}"],
+            next_action="请检查嘉立创 EDA 路径或通过 --board-step 传入已有整板 STEP。",
+            paths={"out_dir": str(out_root)},
         )
-        shell_res = generate_conformal_enclosure(
-            spec,
+        (out_root / "receipt.json").write_text(json.dumps(receipt, ensure_ascii=False, indent=2), encoding="utf-8")
+        return receipt
+
+    proj_name = ctx["proj_name"]
+    preset = ctx["preset"]
+    epcb = ctx["epcb"]
+    step_p = ctx["step_p"]
+    comps_meta = ctx["comps_meta"]
+    pcb_thickness = ctx["pcb_thickness"]
+    mounting_holes = ctx["mounting_holes"]
+    effective_outline = ctx["effective_outline"]
+    grouped = ctx["grouped"]
+    cov_raw = ctx["cov_raw"]
+    sem_cov = ctx["sem_cov"]
+    ports_info = ctx["ports_info"]
+
+    (out_root / "semantic_coverage.json").write_text(json.dumps(sem_cov, ensure_ascii=False, indent=2), encoding="utf-8")
+    (out_root / "detected_ports.json").write_text(json.dumps(ports_info, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # Load previous quote (for WP8 ECO cost delta) and existing shell.lock.json (for WP5 lock preservation)
+    prev_quote_path = out_root / "dfam_quote.json"
+    prev_quote = None
+    if prev_quote_path.is_file():
+        try:
+            prev_quote = json.loads(prev_quote_path.read_text(encoding="utf-8"))
+        except Exception:
+            prev_quote = None
+
+    lock_path = out_root / "shell.lock.json"
+    existing_lock = ShellLockFile.load(lock_path) if lock_path.is_file() else None
+    cur_snap = build_board_snapshot(epcb, grouped_components=grouped, pcb_thickness_mm=pcb_thickness)
+
+    eco_diff_res = None
+    reuse_base = False
+    active_side_ports = copy.deepcopy(ports_info.get("side_ports") or [])
+    active_top_cutouts = copy.deepcopy(ports_info.get("top_cutouts") or [])
+
+    if existing_lock is not None and existing_lock.snapshot is not None:
+        eco_diff_res = compute_semantic_diff(existing_lock.snapshot, cur_snap)
+        reuse_base = not bool(eco_diff_res.get("requires_base_shell_rebuild"))
+        # Preserve any MCAD-locked port params from previous lock!
+        for i, sp in enumerate(active_side_ports):
+            fid = f"port:{sp.get('designator')}"
+            lnode = existing_lock.features.get(fid)
+            if lnode is not None and (lnode.locked or lnode.owner == "MCAD"):
+                merged_sp = dict(sp)
+                merged_sp.update(lnode.params)
+                active_side_ports[i] = merged_sp
+
+    # 6. WP3 + WP6 Conformal Shell Generation + Deterministic ECIP Self-Healing if any clash!
+    base_spec_dict: dict[str, Any] = {
+        "outline_points_mm": effective_outline,
+        "pcb_thickness_mm": pcb_thickness,
+        "max_top_component_mm": ctx["max_top_comp"],
+        "bottom_clearance_mm": ctx["bot_clr"],
+        "wall_thickness_mm": float(wall_thickness_mm),
+        "process": proc_key,
+        "enable_snap_fit": True,
+        "enable_hex_vents": True,
+        "enable_anti_fool_key": True,
+        "mounting_holes_mm": list(mounting_holes),
+        "side_ports_mm": active_side_ports,
+        "top_cutouts_mm": active_top_cutouts,
+        "extra_xy_clearance_mm": ctx["extra_xy"],
+    }
+
+    last_holder: dict[str, Any] = {}
+
+    def _eval_once(spec_d: dict[str, Any]) -> dict[str, Any]:
+        s_res = generate_conformal_enclosure(
+            _spec_from_dict(spec_d),
             enc_dir,
             board_step_path=step_p,
             full_colored_step=full_colored_step,
+            eco_cache_dir=enc_dir / ".eco_brep_cache",
+            reuse_base_brep=reuse_base,
         )
-        audit_res = check_3d_interferences(
+        a_res = check_3d_interferences(
             step_p,
             components_meta=comps_meta,
-            shell_step_path=Path(shell_res["assembly_step"]),
+            shell_step_path=Path(s_res["assembly_step"]),
             pcb_thickness_mm=pcb_thickness,
         )
-        if audit_res.get("shell_collision_count", 0) == 0:
-            break
-        auto_retry_used = True
+        last_holder["shell_res"] = s_res
+        last_holder["audit_res"] = a_res
+        last_holder["spec_dict"] = spec_d
+        return {
+            "audit_res": a_res,
+            "shell_res": s_res,
+            "ports_info": {"side_ports": spec_d.get("side_ports_mm") or [], "top_cutouts": spec_d.get("top_cutouts_mm") or []},
+            "mounting_holes_mm": spec_d.get("mounting_holes_mm") or [],
+            "outline_mm": effective_outline,
+        }
 
-    assert shell_res is not None and audit_res is not None
+    heal_res = run_heal_loop(_eval_once, base_spec_dict, max_iters=3, out_dir=out_root)
+    shell_res = last_holder["shell_res"]
+    audit_res = last_holder["audit_res"]
+    auto_retry_used = bool(heal_res.get("applied_patches"))
+
+    # WP7 Dynamic Mating-Stroke & Cable Bend-Radius Envelopes (optional if module present)
+    mating_res = _optional_mating_check(ports_info, shell_res, grouped, float(shell_res["wall_thickness_mm"]))
+    if mating_res is not None:
+        (out_root / "mating_envelopes.json").write_text(json.dumps(mating_res, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # WP8 Mesh DfAM + JLCPCB 2026 Live Pricing Estimator (optional if module present)
+    dfam_quote_res = _optional_dfam_quote(shell_res, proc_key, previous_quote=prev_quote)
+    if dfam_quote_res is not None:
+        prev_quote_path.write_text(json.dumps(dfam_quote_res, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # WP5 Write / update shell.lock.json (preserving any existing MCAD locks + exact base_spec for bit-exact .brep cache!)
+    final_spec_d = last_holder["spec_dict"]
+    proposed_nodes = build_feature_nodes(
+        shell_res,
+        {"side_ports": final_spec_d.get("side_ports_mm") or [], "top_cutouts": final_spec_d.get("top_cutouts_mm") or []},
+        final_spec_d.get("mounting_holes_mm") or [],
+        effective_outline,
+    )
+    for pn in proposed_nodes:
+        if pn.id == "shell_body":
+            pn.params["base_spec"] = {
+                "outline_points_mm": [[round(float(p[0]), 4), round(float(p[1]), 4)] for p in final_spec_d["outline_points_mm"]],
+                "pcb_thickness_mm": float(final_spec_d["pcb_thickness_mm"]),
+                "max_top_component_mm": float(final_spec_d["max_top_component_mm"]),
+                "bottom_clearance_mm": float(final_spec_d["bottom_clearance_mm"]),
+                "wall_thickness_mm": float(final_spec_d["wall_thickness_mm"]),
+                "process": str(final_spec_d["process"]),
+                "enable_snap_fit": bool(final_spec_d["enable_snap_fit"]),
+                "enable_hex_vents": bool(final_spec_d["enable_hex_vents"]),
+                "enable_anti_fool_key": bool(final_spec_d["enable_anti_fool_key"]),
+                "extra_xy_clearance_mm": float(final_spec_d["extra_xy_clearance_mm"]),
+            }
+            pn.source_hash = pn.compute_hash()
+            break
+    if existing_lock is not None:
+        for pn in proposed_nodes:
+            old = existing_lock.features.get(pn.id)
+            if old is not None and (old.locked or old.owner == "MCAD"):
+                pn.owner = old.owner
+                pn.locked = old.locked
+                pn.note = old.note
+        new_lock = ShellLockFile.from_nodes(cur_snap, proposed_nodes)
+        new_lock.history = list(existing_lock.history)
+    else:
+        new_lock = ShellLockFile.from_nodes(cur_snap, proposed_nodes)
+    new_lock.save(lock_path)
 
     # 7. Write JLCEDA Native 3D Shell (.epcb2) without touching any copper traces!
     native_saved = False
@@ -343,13 +587,13 @@ def run_autopilot(
     bom = compute_fastener_bom(
         mounting_holes,
         pcb_thickness_mm=pcb_thickness,
-        bottom_clearance_mm=bot_clr,
+        bottom_clearance_mm=ctx["bot_clr"],
         wall_thickness_mm=shell_res["wall_thickness_mm"],
         process=proc_key,
     )
     bom_csv = write_fastener_bom_csv(bom, out_root / "fastener_bom.csv")
 
-    # 9. Red/Yellow/Green Preorder Card PNG (transparently reflects WP2 semantic blockers + real 3D clashes!)
+    # 9. Red/Yellow/Green Preorder Card PNG
     card_payload = {
         "status": "PASS" if (audit_res["shell_collision_count"] == 0 and sem_cov["semantic_gate_pass"]) else "BLOCKED",
         "project_name": f"{proj_name} ({proc_key.upper()} · {shell_res['shell_shape_kind']})",
@@ -368,10 +612,10 @@ def run_autopilot(
     }
     card_res = render_preorder_card(card_payload, out_dir=out_root, project_name=f"{proj_name}_autopilot")
 
-    # 10. WP4 Offline Interactive 3D HTML Report (with X/Y/Z Section-Cut Sliders & Click-to-Copy!)
+    # 10. WP4 + WP7 Offline Interactive 3D HTML Report
     html_3d_path = out_root / f"{proj_name}_autopilot_3d.html"
     try:
-        html_payload = {
+        html_payload: dict[str, Any] = {
             "board_outline_mm": effective_outline,
             "constraints": {"pcb_thickness_mm": pcb_thickness},
             "industrial_enclosure": {"bbox_mm": shell_res["bbox_mm"]},
@@ -382,10 +626,14 @@ def run_autopilot(
                 "incomplete": not sem_cov["semantic_gate_pass"],
             },
         }
+        if mating_res is not None:
+            html_payload["mating_envelopes"] = mating_res
+        if dfam_quote_res is not None:
+            html_payload["dfam_quote"] = dfam_quote_res
         generate_3d_html_report(
             html_payload,
             html_3d_path,
-            title=f"Shell2Eprj v1.0 Autopilot · {proj_name} ({proc_key.upper()} · {shell_res['shell_shape_kind']})",
+            title=f"Shell2Eprj v2.0 Autopilot · {proj_name} ({proc_key.upper()} · {shell_res['shell_shape_kind']})",
         )
     except Exception:
         html_3d_path = None
@@ -413,9 +661,8 @@ def run_autopilot(
         next_act = f"外壳 3D 干涉已归零，但存在 {len(blockers)} 颗高危缺模器件（{', '.join(blockers[:3])}），请补充 3D 模型或 height_override 后复跑。{lite_hint}"
     else:
         status = "BLOCKED_CLASH"
-        next_act = "仍存在外壳干涉，请查看 HTML 剖面报告调整外壳净高或避让位置。"
+        next_act = "仍存在外壳干涉，请调用 heal 工具或查看 HTML 剖面报告调整外壳净高/开窗。"
 
-    # Compute explicit minimum vertical clearance of WP2 inferred SMD components to enclosure walls
     z_b = shell_res["z_bounds_mm"]
     inferred_clearances: list[float] = []
     for ov in (sem_cov.get("synthetic_height_overrides") or {}).values():
@@ -425,11 +672,7 @@ def run_autopilot(
         else:
             inferred_clearances.append(float(z_b["top_inner"]) - (pcb_thickness + h_mm))
     inferred_min_clr = round(min(inferred_clearances), 2) if inferred_clearances else None
-
-    unres_ports = [
-        f"{u['designator']}({u['reason']})"
-        for u in (ports_info.get("port_candidates_unresolved") or [])[:6]
-    ]
+    unres_ports = [f"{u['designator']}({u['reason']})" for u in (ports_info.get("port_candidates_unresolved") or [])[:6]]
 
     elapsed = time.perf_counter() - t0
     full_detail = {
@@ -445,6 +688,11 @@ def run_autopilot(
             "total_interference_volume_mm3": audit_res["total_interference_volume_mm3"],
             "shell_collisions": audit_res["shell_collisions"],
         },
+        "ecip_heal": heal_res,
+        "eco_diff": eco_diff_res,
+        "mating_envelopes": mating_res,
+        "dfam_quote": dfam_quote_res,
+        "shell_lock_json": str(lock_path),
         "native_saved": native_saved,
         "auto_retry_used": auto_retry_used,
         "fastener_bom": bom,
@@ -453,28 +701,38 @@ def run_autopilot(
     }
     (out_root / "autopilot_full_report.json").write_text(json.dumps(full_detail, ensure_ascii=False, indent=2), encoding="utf-8")
 
+    metrics: dict[str, Any] = {
+        "parts": len(comps_meta),
+        "shape": shell_res["shell_shape_kind"],
+        "raw_cov_pct": sem_cov["raw_coverage_pct"],
+        "eff_cov_pct": sem_cov["effective_coverage_pct"],
+        "exact_none": sem_cov["exact_none_count"],
+        "inferred": sem_cov["inferred_count"],
+        "inferred_min_clr_mm": inferred_min_clr,
+        "ports_carved": len(shell_res["carved_side_ports"]),
+        "top_holes": len(shell_res["carved_top_cutouts"]),
+        "port_candidates_unresolved": unres_ports,
+        "colored_step_mode": shell_res.get("colored_step_mode", "full_pcb"),
+        "clashes": audit_res["shell_collision_count"],
+        "vol_mm3": audit_res["total_interference_volume_mm3"],
+        "manifold_3mf": bool(shell_res["print_pack_3mf"]["all_manifold"]),
+        "native_saved": native_saved,
+    }
+    if mating_res is not None:
+        metrics["mating_clashes"] = int(mating_res.get("collision_count", 0))
+    if dfam_quote_res is not None:
+        q = dfam_quote_res.get("quote") or dfam_quote_res
+        metrics["dfam_risk"] = q.get("dfam_risk")
+        metrics["quote_cny"] = q.get("unit_price_cny", q.get("total_price_cny"))
+        if dfam_quote_res.get("eco_cost_delta_cny") is not None:
+            metrics["eco_delta_cny"] = dfam_quote_res["eco_cost_delta_cny"]
+
     receipt = _compact_receipt(
         status=status,
         board_name=proj_name,
         process=proc_key,
         elapsed_s=elapsed,
-        metrics={
-            "parts": len(comps_meta),
-            "shape": shell_res["shell_shape_kind"],
-            "raw_cov_pct": sem_cov["raw_coverage_pct"],
-            "eff_cov_pct": sem_cov["effective_coverage_pct"],
-            "exact_none": sem_cov["exact_none_count"],
-            "inferred": sem_cov["inferred_count"],
-            "inferred_min_clr_mm": inferred_min_clr,
-            "ports_carved": len(shell_res["carved_side_ports"]),
-            "top_holes": len(shell_res["carved_top_cutouts"]),
-            "port_candidates_unresolved": unres_ports,
-            "colored_step_mode": shell_res.get("colored_step_mode", "full_pcb"),
-            "clashes": audit_res["shell_collision_count"],
-            "vol_mm3": audit_res["total_interference_volume_mm3"],
-            "manifold_3mf": bool(shell_res["print_pack_3mf"]["all_manifold"]),
-            "native_saved": native_saved,
-        },
+        metrics=metrics,
         blockers=blockers,
         next_action=next_act,
         paths={
@@ -484,6 +742,7 @@ def run_autopilot(
             "fastener_bom_csv": str(bom_csv),
             "preorder_card_png": card_res.get("png"),
             "html_3d": str(html_3d_path) if html_3d_path else None,
+            "lock_json": str(lock_path),
         },
     )
     receipt_path = out_root / "receipt.json"
@@ -491,6 +750,351 @@ def run_autopilot(
     receipt_path.write_text(receipt_text, encoding="utf-8")
     receipt["receipt_path"] = str(receipt_path)
     receipt["receipt_bytes"] = len(receipt_text.encode("utf-8"))
+    return receipt
+
+
+def run_eco_update(
+    eprj3_path: str | Path,
+    out_dir: str | Path,
+    *,
+    process: str = "fdm",
+    board_step_path: str | Path | None = None,
+    lock_path: str | Path | None = None,
+    decisions: dict[str, str] | None = None,
+    lock_features: list[str] | None = None,
+    unlock_features: list[str] | None = None,
+    lock_note: str = "MCAD manual lock",
+    full_export: bool = False,
+    exe_path: Path = DEFAULT_EXE,
+) -> dict[str, Any]:
+    """WP5 Incremental ECO Update & MCAD Ownership Arbitration Compiler."""
+    t0 = time.perf_counter()
+    proj_path = Path(eprj3_path)
+    proj_name = proj_path.stem
+    out_root = Path(out_dir)
+    out_root.mkdir(parents=True, exist_ok=True)
+    enc_dir = out_root / "enclosure"
+    lp = Path(lock_path) if lock_path else (out_root / "shell.lock.json")
+
+    if not lp.is_file():
+        base_receipt = run_autopilot(
+            eprj3_path,
+            out_dir=out_root,
+            process=process,
+            board_step_path=board_step_path,
+            exe_path=exe_path,
+        )
+        return {
+            "schema": "shell2eprj.eco.v1",
+            "status": "INITIALIZED_LOCK",
+            "board": proj_name,
+            "elapsed_s": round(time.perf_counter() - t0, 3),
+            "lock_path": str(lp),
+            "baseline_receipt": base_receipt,
+        }
+
+    lock_file = ShellLockFile.load(lp)
+
+    # Apply explicit MCAD lock / unlock actions first
+    lock_changed = False
+    for fid in lock_features or []:
+        if lock_file.lock_feature(fid, owner="MCAD", note=lock_note):
+            lock_changed = True
+    for fid in unlock_features or []:
+        if lock_file.unlock_feature(fid):
+            lock_changed = True
+    if lock_changed:
+        lock_file.save(lp)
+
+    # Load current .epcb2 (fast, milliseconds) and compute 5-class semantic ECO diff!
+    epcb = EpcbDocument.load(_resolve_epcb2(proj_path))
+    prev_snap = lock_file.snapshot or {}
+    # Reuse cached heights from previous snapshot if board_step is not re-analyzed
+    prev_comps = prev_snap.get("components") or {}
+    cur_snap = build_board_snapshot(epcb, pcb_thickness_mm=float(prev_snap.get("pcb_thickness_mm", 1.6)))
+    for des, cinfo in cur_snap["components"].items():
+        if cinfo.get("height_mm", 0.0) == 0.0 and des in prev_comps:
+            cinfo["height_mm"] = prev_comps[des].get("height_mm", 0.0)
+            if cinfo.get("bbox_mm") is None and prev_comps[des].get("bbox_mm"):
+                dx = cinfo["x_mm"] - prev_comps[des].get("x_mm", 0.0)
+                dy = cinfo["y_mm"] - prev_comps[des].get("y_mm", 0.0)
+                pbb = prev_comps[des]["bbox_mm"]
+                cinfo["bbox_mm"] = {
+                    "min_x": round(pbb["min_x"] + dx, 3),
+                    "max_x": round(pbb["max_x"] + dx, 3),
+                    "min_y": round(pbb["min_y"] + dy, 3),
+                    "max_y": round(pbb["max_y"] + dy, 3),
+                    "min_z": pbb["min_z"],
+                    "max_z": pbb["max_z"],
+                }
+
+    eco_diff = compute_semantic_diff(prev_snap, cur_snap)
+    move_map = {m["designator"]: (m["dx_mm"], m["dy_mm"]) for m in eco_diff.get("Move") or []}
+    del_set = set(eco_diff.get("Delete") or [])
+
+    # Build proposed FeatureNodes from current lock + semantic deltas
+    proposed_nodes: list[FeatureNode] = []
+    for fid, old_node in lock_file.features.items():
+        des = old_node.source_designator or (fid.split(":", 1)[1] if fid.startswith(("port:", "top:")) else None)
+        if des and des in del_set:
+            continue
+        pn = FeatureNode.from_dict(old_node.to_dict())
+        pn.owner = "ECAD"
+        pn.locked = False
+        if des and des in move_map:
+            dx, dy = move_map[des]
+            if pn.kind == "side_port" and isinstance(pn.params.get("anchor_xy_mm"), list) and len(pn.params["anchor_xy_mm"]) >= 2:
+                pn.params["anchor_xy_mm"] = [
+                    round(float(pn.params["anchor_xy_mm"][0]) + dx, 3),
+                    round(float(pn.params["anchor_xy_mm"][1]) + dy, 3),
+                ]
+            elif pn.kind == "top_cutout" and isinstance(pn.params.get("center_xy_mm"), list) and len(pn.params["center_xy_mm"]) >= 2:
+                pn.params["center_xy_mm"] = [
+                    round(float(pn.params["center_xy_mm"][0]) + dx, 3),
+                    round(float(pn.params["center_xy_mm"][1]) + dy, 3),
+                ]
+            pn.source_hash = pn.compute_hash()
+        elif fid == "shell_body" and eco_diff["requires_base_shell_rebuild"]:
+            pn.params["outline_mm"] = cur_snap.get("outline_mm")
+            pn.source_hash = pn.compute_hash()
+        proposed_nodes.append(pn)
+
+    arb = arbitrate_eco(lock_file, eco_diff, proposed_nodes)
+    resolved = resolve_arbitration(arb, lock_file, decisions=decisions, after_snapshot=cur_snap)
+    merged_nodes = resolved["merged_nodes"]
+    next_lock: ShellLockFile = resolved["lock_file"]
+
+    # Reconstruct ConformalEnclosureSpec strictly from merged arbitrated nodes (bit-exact base_spec -> .brep cache hit!)
+    body_node = next((n for n in merged_nodes if n.id == "shell_body"), None)
+    body_p = body_node.params if body_node else {}
+    bspec = body_p.get("base_spec") if isinstance(body_p.get("base_spec"), dict) else None
+    side_ports = [dict(n.params) for n in merged_nodes if n.kind == "side_port"]
+    top_cutouts = [dict(n.params) for n in merged_nodes if n.kind == "top_cutout"]
+    holes = [dict(n.params) for n in merged_nodes if n.kind == "mounting_boss"]
+    if bspec is not None and not eco_diff["requires_base_shell_rebuild"]:
+        proc_key = str(bspec.get("process") or process or "fdm").lower().strip()
+        spec = ConformalEnclosureSpec(
+            outline_points_mm=[tuple(p) for p in bspec["outline_points_mm"]],
+            pcb_thickness_mm=float(bspec["pcb_thickness_mm"]),
+            max_top_component_mm=float(bspec["max_top_component_mm"]),
+            bottom_clearance_mm=float(bspec["bottom_clearance_mm"]),
+            wall_thickness_mm=float(bspec["wall_thickness_mm"]),
+            process=proc_key,
+            enable_snap_fit=bool(bspec.get("enable_snap_fit", True)),
+            enable_hex_vents=bool(bspec.get("enable_hex_vents", True)),
+            enable_anti_fool_key=bool(bspec.get("enable_anti_fool_key", True)),
+            mounting_holes_mm=holes,
+            side_ports_mm=side_ports,
+            top_cutouts_mm=top_cutouts,
+            extra_xy_clearance_mm=float(bspec.get("extra_xy_clearance_mm", 0.0)),
+        )
+    else:
+        z_b = body_p.get("z_bounds_mm") or {}
+        pcb_t = float(cur_snap.get("pcb_thickness_mm", 1.6))
+        wall_t = float(body_p.get("wall_thickness_mm") or 2.0)
+        max_top = max(4.0, float(z_b.get("top_inner", pcb_t + 12.0)) - pcb_t - 1.2)
+        bot_clr = max(2.0, abs(float(z_b.get("bottom_inner", -3.0))))
+        outline_pts = [tuple(p) for p in (body_p.get("outline_mm") or cur_snap.get("outline_mm") or [])]
+        proc_key = str(body_p.get("process") or process or "fdm").lower().strip()
+        extra_xy = float((bspec or {}).get("extra_xy_clearance_mm", 0.0))
+        spec = ConformalEnclosureSpec(
+            outline_points_mm=outline_pts,
+            pcb_thickness_mm=pcb_t,
+            max_top_component_mm=max_top,
+            bottom_clearance_mm=bot_clr,
+            wall_thickness_mm=wall_t,
+            process=proc_key,
+            enable_snap_fit=True,
+            enable_hex_vents=any(n.kind == "vent_grid" for n in merged_nodes),
+            enable_anti_fool_key=any(n.kind == "anti_fool_key" for n in merged_nodes),
+            mounting_holes_mm=holes,
+            side_ports_mm=side_ports,
+            top_cutouts_mm=top_cutouts,
+            extra_xy_clearance_mm=extra_xy,
+        )
+
+    shell_res = generate_conformal_enclosure(
+        spec,
+        enc_dir,
+        board_step_path=Path(board_step_path) if board_step_path else None,
+        eco_cache_dir=enc_dir / ".eco_brep_cache",
+        reuse_base_brep=(not eco_diff["requires_base_shell_rebuild"]),
+        fast_incremental_export=(not full_export),
+    )
+
+    # WP8 ECO Cost Delta if dfam_quote is present
+    prev_quote_path = out_root / "dfam_quote.json"
+    prev_quote = json.loads(prev_quote_path.read_text(encoding="utf-8")) if prev_quote_path.is_file() else None
+    dfam_quote_res = _optional_dfam_quote(shell_res, proc_key, previous_quote=prev_quote)
+    if dfam_quote_res is not None:
+        prev_quote_path.write_text(json.dumps(dfam_quote_res, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # Persist lock file & ECO audit trail (ready for Git commit)
+    next_lock.save(lp)
+    (out_root / "eco_diff.json").write_text(json.dumps(eco_diff, ensure_ascii=False, indent=2), encoding="utf-8")
+    arb_serializable = {
+        k: v for k, v in arb.items() if k != "items"
+    }
+    arb_serializable["items"] = [
+        {k: (v.to_dict() if isinstance(v, FeatureNode) else v) for k, v in it.items()}
+        for it in arb["items"]
+    ]
+    (out_root / "eco_arbitration.json").write_text(json.dumps(arb_serializable, ensure_ascii=False, indent=2), encoding="utf-8")
+    (out_root / "eco_changelog.json").write_text(json.dumps(next_lock.history, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    elapsed = time.perf_counter() - t0
+    pending = list(arb.get("decisions_pending") or [])
+    unresolved_pending = [fid for fid in pending if not (decisions and fid in decisions)]
+    status = "PENDING_MCAD_APPROVAL" if unresolved_pending else "ECO_APPLIED"
+
+    metrics: dict[str, Any] = {
+        "affected": len(eco_diff.get("affected_designators") or []),
+        "requires_base_rebuild": bool(eco_diff.get("requires_base_shell_rebuild")),
+        "fallback_reasons": list(eco_diff.get("fallback_reasons") or []),
+        "base_brep_hit": bool((shell_res.get("eco_incremental") or {}).get("base_brep_hit")),
+        "geometry_rebuild_ms": (shell_res.get("eco_incremental") or {}).get("geometry_rebuild_ms"),
+        "reused_halves": (shell_res.get("eco_incremental") or {}).get("reused_halves"),
+        "carved_halves": (shell_res.get("eco_incremental") or {}).get("carved_halves"),
+        "arbitration": summarize_arbitration(arb),
+    }
+    if dfam_quote_res is not None:
+        q = dfam_quote_res.get("quote") or dfam_quote_res
+        metrics["dfam_risk"] = q.get("dfam_risk")
+        metrics["quote_cny"] = q.get("unit_price_cny", q.get("total_price_cny"))
+        metrics["eco_cost_delta_cny"] = dfam_quote_res.get("eco_cost_delta_cny")
+
+    receipt = _compact_receipt(
+        status=status,
+        board_name=proj_name,
+        process=proc_key,
+        elapsed_s=elapsed,
+        metrics=metrics,
+        blockers=[f"MCAD_LOCKED:{fid}" for fid in unresolved_pending],
+        next_action=(
+            f"存在 {len(unresolved_pending)} 项 MCAD 锁定特征待审批，已保护原参数未覆盖；可用 --accept/--reject 仲裁。"
+            if unresolved_pending
+            else "增量 ECO 已编译完成并更新 shell.lock.json，可直接 git commit 追溯。"
+        ),
+        paths={
+            "assembly_step": shell_res["assembly_step"],
+            "print_pack_3mf": shell_res["print_pack_3mf"]["path"],
+            "lock_json": str(lp),
+        },
+        schema="shell2eprj.eco.v1",
+    )
+    receipt["receipt_bytes"] = len(json.dumps(receipt, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+    return receipt
+
+
+def heal_enclosure(
+    eprj3_path: str | Path,
+    out_dir: str | Path | None = None,
+    *,
+    process: str = "fdm",
+    board_step_path: str | Path | None = None,
+    selected_patch_ids: list[str] | None = None,
+    allow_pcb_move: bool = False,
+    max_iters: int = 3,
+    initial_spec_overrides: dict[str, Any] | None = None,
+    include_mating_check: bool = True,
+    exe_path: Path = DEFAULT_EXE,
+) -> dict[str, Any]:
+    """WP6 ECIP Self-Healing MCP/CLI Entrypoint (<=3 iterations, <2KB receipt, replayable heal_trace.json)."""
+    proj_path = Path(eprj3_path)
+    proc_key = str(process or "fdm").lower().strip()
+    if proc_key not in PROCESS_PRESETS:
+        proc_key = "fdm"
+    out_root = Path(out_dir) if out_dir else (proj_path.parent / f"shell2eprj_heal_{proc_key}")
+    out_root.mkdir(parents=True, exist_ok=True)
+    enc_dir = out_root / "enclosure"
+
+    ctx = _prepare_board_context(
+        eprj3_path,
+        out_root,
+        process=proc_key,
+        board_step_path=board_step_path,
+        exe_path=exe_path,
+    )
+    if not ctx.get("ok"):
+        return {
+            "schema": "shell2eprj.heal.v1",
+            "status": "BLOCKED_EXPORT_FAILED",
+            "healed": False,
+            "error": ctx.get("export_error"),
+        }
+
+    spec_dict: dict[str, Any] = {
+        "outline_points_mm": ctx["effective_outline"],
+        "pcb_thickness_mm": ctx["pcb_thickness"],
+        "max_top_component_mm": ctx["max_top_comp"],
+        "bottom_clearance_mm": ctx["bot_clr"],
+        "wall_thickness_mm": ctx["wall_thickness_mm"],
+        "process": proc_key,
+        "enable_snap_fit": True,
+        "enable_hex_vents": True,
+        "enable_anti_fool_key": True,
+        "mounting_holes_mm": list(ctx["mounting_holes"]),
+        "side_ports_mm": copy.deepcopy(ctx["ports_info"].get("side_ports") or []),
+        "top_cutouts_mm": copy.deepcopy(ctx["ports_info"].get("top_cutouts") or []),
+        "extra_xy_clearance_mm": ctx["extra_xy"],
+    }
+    if initial_spec_overrides:
+        for k, v in initial_spec_overrides.items():
+            spec_dict[k] = copy.deepcopy(v)
+
+    last_shell: dict[str, Any] = {}
+
+    def _eval(cur_spec: dict[str, Any]) -> dict[str, Any]:
+        s_res = generate_conformal_enclosure(
+            _spec_from_dict(cur_spec),
+            enc_dir,
+            board_step_path=ctx["step_p"],
+            eco_cache_dir=enc_dir / ".eco_brep_cache",
+            reuse_base_brep=True,
+            fast_incremental_export=True,
+        )
+        a_res = check_3d_interferences(
+            ctx["step_p"],
+            components_meta=ctx["comps_meta"],
+            shell_step_path=Path(s_res["assembly_step"]),
+            pcb_thickness_mm=ctx["pcb_thickness"],
+        )
+        m_res = None
+        if include_mating_check:
+            m_res = _optional_mating_check(
+                {"side_ports": cur_spec.get("side_ports_mm") or [], "top_cutouts": cur_spec.get("top_cutouts_mm") or []},
+                s_res,
+                ctx["grouped"],
+                float(s_res["wall_thickness_mm"]),
+            )
+        last_shell["res"] = s_res
+        return {
+            "audit_res": a_res,
+            "shell_res": s_res,
+            "ports_info": {"side_ports": cur_spec.get("side_ports_mm") or [], "top_cutouts": cur_spec.get("top_cutouts_mm") or []},
+            "mating_res": m_res,
+            "mounting_holes_mm": cur_spec.get("mounting_holes_mm") or [],
+            "outline_mm": ctx["effective_outline"],
+        }
+
+    receipt = run_heal_loop(
+        _eval,
+        spec_dict,
+        max_iters=max_iters,
+        selected_patch_ids=selected_patch_ids,
+        allow_pcb_move=allow_pcb_move,
+        out_dir=out_root,
+    )
+    if last_shell.get("res"):
+        receipt["assembly_step"] = last_shell["res"]["assembly_step"]
+        # Re-check <2KB ceiling after adding assembly_step
+        while len(json.dumps(receipt, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) >= 2000:
+            if receipt.get("applied_patches"):
+                receipt["applied_patches"] = receipt["applied_patches"][:-1]
+            else:
+                receipt.pop("assembly_step", None)
+                break
+        receipt["receipt_bytes"] = len(json.dumps(receipt, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
     return receipt
 
 

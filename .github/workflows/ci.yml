@@ -32,5 +32,7 @@ jobs:
         run: python tests/test_export_self_check.py
       - name: Run WP2 semantic footprint inference tests
         run: python tests/test_footprint_infer.py
+      - name: Run v2.0 WP5-WP8 unit tests (no build123d required)
+        run: python -m unittest -v tests/test_wp5_eco_diff.py tests/test_wp6_ecip_heal.py tests/test_wp7_mating_envelope.py tests/test_wp8_dfam_quote.py
       - name: Run fast full verification
         run: python tests/run_full_verification.py --fast

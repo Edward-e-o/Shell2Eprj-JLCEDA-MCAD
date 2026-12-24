@@ -63,6 +63,18 @@ TOOL_ALIASES = {
     "design-enclosure": "design_enclosure",
     "一键外壳": "design_enclosure",
     "自动生成外壳": "design_enclosure",
+    "shell2eprj_heal": "heal",
+    "heal_enclosure": "heal",
+    "ecip_heal": "heal",
+    "自愈": "heal",
+    "自动修复": "heal",
+    "外壳自愈": "heal",
+    "shell2eprj_eco": "eco_update",
+    "shell2eprj_eco_update": "eco_update",
+    "eco": "eco_update",
+    "eco-update": "eco_update",
+    "增量更新": "eco_update",
+    "增量eco": "eco_update",
 }
 
 ARG_ALIASES = {
