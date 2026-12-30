@@ -660,6 +660,9 @@ def solve_mechatronic_pareto(
     out_dir: str | Path | None = None,
     focus_scheme: str | None = None,
     html_report_scheme: str | None = None,
+    run_nsga2: bool = False,
+    nsga2_pop_size: int = 36,
+    nsga2_generations: int = 24,
 ) -> dict[str, Any]:
     """Solve 4 coupled electro-mechanical-thermal schemes and extract the exact non-dominated Pareto front.
 
@@ -794,18 +797,25 @@ def solve_mechatronic_pareto(
 
         z_bot_inner = -bot_clr
         default_split_z = round(pcb_thickness_mm + 1.5, 3)
+        scheme_side_ports = eff_side_ports
         if preset["align_split_to_ports"] and eff_side_ports:
-            split_z = _choose_optimal_split_z(
+            from .nsga2_optimizer import optimize_port_layout_for_mold
+
+            mold_opt = optimize_port_layout_for_mold(
                 eff_side_ports,
-                default_split_z=default_split_z,
-                z_low_bound=0.5,
-                z_high_bound=max(default_split_z + 2.0, pcb_thickness_mm + max_comp_h_mm + top_clr - 0.8),
+                (bx0, by0, bx1, by1),
+                default_split_z_mm=default_split_z,
+                min_split_z_mm=0.5,
+                max_split_z_mm=max(default_split_z + 2.0, pcb_thickness_mm + max_comp_h_mm + top_clr - 0.8),
+                consolidation_mode=1,
             )
+            split_z = float(mold_opt["best_split_z_mm"])
+            scheme_side_ports = mold_opt["ports"]
         else:
             split_z = default_split_z
 
         intake_louvers = (
-            _plan_intake_louvers((bx0, by0, bx1, by1), eff_side_ports, z_center_mm=0.5 * (z_bot_inner + split_z))
+            _plan_intake_louvers((bx0, by0, bx1, by1), scheme_side_ports, z_center_mm=0.5 * (z_bot_inner + split_z))
             if use_intake
             else []
         )
@@ -966,7 +976,7 @@ def solve_mechatronic_pareto(
                 enable_hex_vents=use_top_vents,
                 enable_anti_fool_key=True,
                 mounting_holes_mm=m_holes,
-                side_ports_mm=eff_side_ports,
+                side_ports_mm=scheme_side_ports,
                 top_cutouts_mm=base_top_cutouts,
                 extra_xy_clearance_mm=extra_xy_mm,
                 enable_stepped_roof=stepped_active,
@@ -1019,7 +1029,7 @@ def solve_mechatronic_pareto(
                 from .mating_envelope import check_mating_envelopes
 
                 mating_res = check_mating_envelopes(
-                    eff_side_ports,
+                    scheme_side_ports,
                     top_cutouts=base_top_cutouts,
                     shell_step_path=geom_res.get("assembly_step"),
                     wall_thickness_mm=wall,
@@ -1064,7 +1074,7 @@ def solve_mechatronic_pareto(
 
         vol_curve = estimate_volume_production_curve(
             (outer_x, outer_y, outer_z_flat),
-            eff_side_ports,
+            scheme_side_ports,
             split_z_mm=split_z,
             single_unit_quote_cny=unit_price_cny,
             process=proc,
@@ -1358,6 +1368,29 @@ def solve_mechatronic_pareto(
         )
         html_3d_path = str(html_file)
 
+    nsga2_summary: dict[str, Any] | None = None
+    if run_nsga2:
+        from .nsga2_optimizer import run_nsga2_coopt
+
+        nsga2_res = run_nsga2_coopt(
+            components=comp_list,
+            outline_points_mm=outline_pts,
+            mounting_holes_mm=m_holes,
+            side_ports_mm=eff_side_ports,
+            board_name=board_name,
+            pcb_thickness_mm=pcb_thickness_mm,
+            pcb_layers=pcb_layers,
+            ambient_c=ambient_c,
+            shrink_target_pct=shrink_req,
+            power_multiplier=pwr_mult,
+            batch_qty=qty_target,
+            lid_load_n=lid_load_n,
+            pop_size=nsga2_pop_size,
+            generations=nsga2_generations,
+            out_dir=out_root,
+        )
+        nsga2_summary = nsga2_res["receipt"]
+
     elapsed_s = round(time.perf_counter() - t0, 3)
     constraints_summary = {
         "shrink_target_pct": shrink_req,
@@ -1405,6 +1438,7 @@ def solve_mechatronic_pareto(
         "axis_leaders": pareto_info["axis_leaders"],
         "top_heat_sources": schemes_out[0].get("top_heat_sources", []) if schemes_out else [],
         "schemes": schemes_out,
+        "nsga2": nsga2_summary,
         "showcase_scheme": show_sid,
         "receipt": receipt,
         "receipt_bytes": len(json.dumps(receipt, ensure_ascii=False, separators=(",", ":")).encode("utf-8")),
