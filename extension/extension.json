@@ -9,6 +9,12 @@
 		"eda": "^4.1.0"
 	},
 	"license": "MIT",
+	"homepage": "https://github.com/Edward-e-o/Shell2Eprj-JLCEDA-MCAD",
+	"repository": {
+		"type": "github",
+		"url": "https://github.com/Edward-e-o/Shell2Eprj-JLCEDA-MCAD"
+	},
+	"bugs": "https://github.com/Edward-e-o/Shell2Eprj-JLCEDA-MCAD/issues",
 	"categories": "PCB",
 	"keywords": ["PCB", "MCAD", "STEP", "DRC", "3D", "外壳", "防废板", "eprj3", "ECO", "DfAM"],
 	"images": {

@@ -867,11 +867,18 @@ async function init() {
     h = await apiGet('/api/health');
   } catch (e) {
     document.querySelector('main').innerHTML = `
-      <div class="panel" style="max-width:640px;margin:24px auto;">
-        <h2 style="margin-bottom:8px;">未检测到本机 Shell2Eprj 服务（127.0.0.1:18765）</h2>
-        <p class="lead">请先启动本机工作台服务，并在嘉立创扩展管理器中勾选「允许外部交互」。</p>
+      <div class="panel" style="max-width:680px;margin:24px auto;">
+        <h2 style="margin-bottom:8px;">未检测到本机 Shell2Eprj 几何编译服务（127.0.0.1:18765）</h2>
+        <p class="lead">本插件采用「嘉立创 EDA 客户端面板 + 本机 Python 伴侣服务」架构（仅支持桌面客户端 v4.1+，本地离线计算不上传工程）。请按以下两步启动后重连：</p>
+        <ol style="margin:0 0 12px 18px;padding:0;color:var(--ink-2);line-height:1.7;">
+          <li>在嘉立创 EDA 专业版「设置 → 扩展 → 扩展管理器」中，为本扩展勾选 <strong>「允许外部交互」</strong>。</li>
+          <li>在本机终端启动伴侣服务（或双击仓库根目录 <code>启动_Shell2Eprj插件工作台.bat</code>）：</li>
+        </ol>
         <pre class="code" style="margin-bottom:12px;">python -m shell2eprj.cli ui --no-open</pre>
-        <button class="btn btn-primary" onclick="location.reload()">重新连接</button>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="location.reload()">重新连接</button>
+          <span class="muted">开源仓库与安装说明：<code>https://github.com/Edward-e-o/Shell2Eprj-JLCEDA-MCAD</code></span>
+        </div>
       </div>`;
     return;
   }
