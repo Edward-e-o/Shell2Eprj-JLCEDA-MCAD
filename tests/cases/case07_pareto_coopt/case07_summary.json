@@ -1,0 +1,70 @@
+{
+  "passed": 9,
+  "total": 9,
+  "all_passed": true,
+  "has_cad_brep": true,
+  "board_name": "smart_knee_brace_v11",
+  "component_count": 63,
+  "pareto_frontier_ids": [
+    "S1_STEPPED_COMPACT",
+    "S2_CHIMNEY_VENTED",
+    "S3_AL6061_TIM_COLD",
+    "S4_MOLD_READY_DFM"
+  ],
+  "axis_leaders": {
+    "min_volume": "S1_STEPPED_COMPACT",
+    "min_max_tj_c": "S3_AL6061_TIM_COLD",
+    "max_safety_factor": "S3_AL6061_TIM_COLD",
+    "min_batch_5000_cny": "S1_STEPPED_COMPACT",
+    "min_proto_1_cny": "S1_STEPPED_COMPACT"
+  },
+  "checks": [
+    {
+      "name": "4组差异化机电热方案完整生成",
+      "ok": true,
+      "detail": "schemes=4"
+    },
+    {
+      "name": "输出严格非支配 Pareto 前沿（不伪造单一最优）",
+      "ok": true,
+      "detail": "frontier=['S1_STEPPED_COMPACT', 'S2_CHIMNEY_VENTED', 'S3_AL6061_TIM_COLD', 'S4_MOLD_READY_DFM']"
+    },
+    {
+      "name": "全部热指标强制带 ±误差带与未标定声明",
+      "ok": true,
+      "detail": "bands=[28.23, 25.21, 12.16, 25.41]"
+    },
+    {
+      "name": "S3 CNC Al6061+TIM 结温低于 S1/S4 塑料壳且禁用卡扣切纯螺钉",
+      "ok": true,
+      "detail": "S3=73.64C vs S1=137.91C"
+    },
+    {
+      "name": "极限缩体 (-20%) 实测缩减 S2/S4 外包络体积",
+      "ok": true,
+      "detail": "S2:83.178->80.345cm3"
+    },
+    {
+      "name": "功耗倍增 (×2) 全方案最高结温严格上升",
+      "ok": true,
+      "detail": "S1:137.91->224.39C"
+    },
+    {
+      "name": "接口重排实时反映侧抽芯滑块与开模成本变化",
+      "ok": true,
+      "detail": "rearranged=2, S1_sliders:0->2"
+    },
+    {
+      "name": "紧凑 AI 回执严格 <= 2048 字节且生成离线 3D HTML 报告",
+      "ok": true,
+      "detail": "receipt_bytes=1875, html=smart_knee_brace_v11_pareto_3d_report.html"
+    },
+    {
+      "name": "4组方案均产出真实 B-Rep 装配体 STEP 与 3MF，且 3D 静态碰撞实测归零",
+      "ok": true,
+      "detail": "clashes=[0, 0, 0, 0]"
+    }
+  ],
+  "report_md": "C:\\Users\\LHS\\.gemini\\antigravity\\scratch\\shell2eprj\\tests\\cases\\case07_pareto_coopt\\case07_report.md",
+  "html_3d": "C:\\Users\\LHS\\.gemini\\antigravity\\scratch\\shell2eprj\\tests\\cases\\case07_pareto_coopt\\01_baseline\\smart_knee_brace_v11_pareto_3d_report.html"
+}

@@ -278,6 +278,7 @@ def main() -> int:
     results.append(("export-step self-check unit tests", _run([sys.executable, "tests/test_export_self_check.py"], "Export Self-Check Tests")))
     results.append(("WP2 semantic footprint inference tests", _run([sys.executable, "tests/test_footprint_infer.py"], "Footprint Inference Tests")))
     results.append(("v2.0 WP5-WP8 unit tests (ECO/ECIP/Mating/DfAM)", _run([sys.executable, "-m", "unittest", "tests/test_wp5_eco_diff.py", "tests/test_wp6_ecip_heal.py", "tests/test_wp7_mating_envelope.py", "tests/test_wp8_dfam_quote.py"], "v2.0 WP5-WP8 Tests")))
+    results.append(("v2.1-v3.0 unit tests (Mating Gate / WP9 Thermal / WP10 Struct / WP11 Pareto / WP12 HTML)", _run([sys.executable, "-m", "unittest", "tests/test_autopilot_mating_gate.py", "tests/test_wp9_wp10_physics.py", "tests/test_wp11_pareto_coopt.py", "tests/test_wp12_html_mesh_thermal.py"], "v2.1-v3.0 Tests")))
 
     if not args.fast:
         results.append(("Cases 01-03 end-to-end JLCEDA+build123d", _run([sys.executable, "tests/run_all_cases.py"], "Cases 01-03")))
@@ -297,6 +298,9 @@ def main() -> int:
             ROOT / "tests/cases/case06_coverage_openings/case06_report.json",
             ROOT / "tests/cases/case06_coverage_openings/case06_3d_report.html",
             ROOT / "tests/cases/case06_coverage_openings/openings.json",
+            ROOT / "tests/cases/case07_pareto_coopt/case07_summary.json",
+            ROOT / "tests/cases/case07_pareto_coopt/case07_report.md",
+            ROOT / "tests/cases/case07_pareto_coopt/01_baseline/smart_knee_brace_v11_pareto_3d_report.html",
             ROOT / "extension/dist/eext-shell2eprj-studio_v1.1.1.eext",
             ROOT / "extension/dist/eext-shell2eprj-studio_v2.0.0.eext",
             ROOT / "docs/screenshots/v20_compiler_overview.png",
@@ -307,20 +311,23 @@ def main() -> int:
             ROOT / "docs/USER_GUIDE_PLAIN_ZH.md",
             ROOT / "docs/OPUS55_REVIEW_20261211.md",
             ROOT / "docs/EEXT_INSTALL_10MIN.md",
+            ROOT / "docs/SOURCES.md",
         ]
         missing = [str(p.relative_to(ROOT)) for p in expected if not p.exists()]
         c123_ok = False
         c4_ok = False
         c5_ok = False
         c6_ok = False
+        c7_ok = False
         if not missing:
             c123_ok = bool(json.loads((ROOT / "tests/cases/all_cases_summary.json").read_text(encoding="utf-8")).get("all_passed"))
             c4_ok = bool(json.loads((ROOT / "tests/cases/case04_multistep_industrial/case04_report.json").read_text(encoding="utf-8")).get("passed"))
             c5_ok = bool(json.loads((ROOT / "tests/cases/case05_smart_knee_brace/case05_knee_brace_report.json").read_text(encoding="utf-8")).get("passed"))
             c6_ok = bool(json.loads((ROOT / "tests/cases/case06_coverage_openings/case06_report.json").read_text(encoding="utf-8")).get("passed"))
-        ok = (not missing) and c123_ok and c4_ok and c5_ok and c6_ok
-        print(f"\n>>> [Saved Artifacts & Reports Audit] missing={missing} c123_ok={c123_ok} c4_ok={c4_ok} c5_ok={c5_ok} c6_ok={c6_ok}")
-        results.append(("Saved 6-case reports, 3D HTML, .eext plugin & AI matrix audit", ok))
+            c7_ok = bool(json.loads((ROOT / "tests/cases/case07_pareto_coopt/case07_summary.json").read_text(encoding="utf-8")).get("all_passed"))
+        ok = (not missing) and c123_ok and c4_ok and c5_ok and c6_ok and c7_ok
+        print(f"\n>>> [Saved Artifacts & Reports Audit] missing={missing} c123_ok={c123_ok} c4_ok={c4_ok} c5_ok={c5_ok} c6_ok={c6_ok} c7_ok={c7_ok}")
+        results.append(("Saved 7-case reports, 3D HTML, .eext plugin & AI matrix audit", ok))
 
     print("\n================ FULL VERIFICATION SUMMARY ================")
     for name, ok in results:

@@ -1,45 +1,58 @@
-# Shell2Eprj 目标验收表（对标赛事 AI 评审与专家评审标准）
+# Shell2Eprj（嘉立创板壳防废板）目标验收表
 
-#嘉立创EDA AI生态热身赛
+#嘉立创EDA AI生态热身赛 · 赛道方向：**板壳结构协同助手**
 
-| 编号 | 模块 | 验收目标描述 | 量化通过标准（自动化核验） | 当前真机实测状态 |
-|---|---|---|---|---|
-| **G1** | **MCAD → `.eprj3` 编译** | 输入异形/多阶梯壳体 `STEP`，自动提取内腔可用板框、安装孔、多区低矮高度阈值与侧壁开窗，写入 `.eprj3` | 生成图层 11 单条锁定闭合 `Polyline`（误差 `≤ 0.05 mm`）；生成显式多边形 `CONSTRAINT` 区域 + `DEFAULT/NORMAL` 多组 `HEIGHT` 规则；提取侧壁贯穿开窗写入文档层（`layerId=12`）并校验端口偏移；重开工程调用原生 `pcb_Drc.check` 准确报出 `Maximum Height` 违例 | ✅ **已通过（Case 02 6/6 + Case 04 9/9 + Case 06 P0-2 全绿）**：覆盖 6 顶点 L 壳（3×M3、1 限高区）及 **8 顶点双阶梯工业控制盒**（4×M3、`3.5 mm` 与 `6.5 mm` 双独立限高区）；侧壁开窗反推在 Case 01/05 实现 100% 识别（`U19`/`USBC3` 偏差 `0.000 mm`，平移 `1.000 mm` 检出误差 `0.000 mm`，文档层标注 `format validate` 零新增错） |
-| **G2** | **三维防废板干涉与覆盖率核验** | 检测“器件 ∩ 外壳”与“沉板器件导致 PCB 基板干涉/孤立废板残片”两类物理碰撞（零误报），并审计缺失 3D 模型/网格漏导器件，未覆盖禁止误报零干涉 | 精确输出冲突器件位号、干涉/残片体积（`mm³`）与 Z 向侵入量（`mm`）；对真沉板 Type-C 自动挖槽清零残片且对普通插板封装零误报；缺失 3D 模型/漏导器件强制分类并阻断零干涉，填写高度补充表后生成 `+0.3 mm` 保守碰撞盒参与核验 | ✅ **已通过（Case 01 5/5 + Case 06 P0-1 全绿）**：Case 01 检出真沉板 Type-C `C5354966` 割裂的 `93.604 mm³` 废板残片（`C2765186` 零误报），切槽后干涉 `0.000 mm³`；Case 06 在 63 器件智能护膝副本精准抓出 3 颗 `no_model` + 2 颗 `mesh_dropped`（5/5 分类全中，`audit_status=INCOMPLETE` 阻断误判），补高度后保守碰撞盒精准检出预埋 `U19` 撞壳 `192.754 mm³` |
-| **G3** | **`.eprj3` → 双档外壳生成** | 从 `.eprj3` 自动生成嘉立创原生 3D 外壳记录及工业级 `build123d` B-Rep 外壳 | ① 原生档：`format validate` 零新增错误，`get3DShellFile` 成功导出上下壳 `STEP/STL`；② 工业档：生成带免螺丝卡扣、蜂窝散热孔、侧开窗及 3D 打印首层反倒角补偿的闭合流形 `STEP/STL`，与整板静态干涉体积 `= 0.000 mm³` | ✅ **已通过（Case 01 5/5 全绿）**：`format validate` 零新增错误，成功导出 2 件原生上下壳 `3DShell_*_T/B.step` & `.stl`；工业增强档经 7.41 MB 完整整板 STEP 闭环复验静态干涉 `= 0.000 mm³` |
-| **G4** | **改版冲突闭环（异常场景）** | 器件换高或壳体压薄导致碰撞时，给出可执行的“改壳开窗避让”或“锁死其余器件局部/批量挪件+重跑DRC”修复方案 | 修复后重跑三维求交体积 `= 0.000 mm³`，原生 `pcb_Drc.check` 零新增高度违例，未授权锁定的其余器件坐标保持 `100%` 不变 | ✅ **已通过（Case 03 8/8 + Case 04 9/9 全绿）**：Case 03 分支 A 顶盖开窗清零撞壳（`1 → 0`）、分支 B 单件挪移归零；Case 04 批量挪移双区冲突器件 `SW1`/`SW2`（`555.801 → 0.000 mm³`），6 颗未授权合规器件坐标 `100%` 锁死，原生 DRC 高度违例 `2 → 0` |
-| **G5** | **多模型厂商兼容矩阵** | 提供标准 stdio MCP Server、跨模型容错护栏 `model_compat.py` 与 `SKILL.md`，使用同一作品版本与同一组公开可复核测试协议横向实测多家大模型厂商 | 实测多家不同模型厂商（附测试协议原文、精确公司名、模型名、测试日期、原始日志、原生严格/护栏兼容双指标） | ✅ **已通过（12 家真实全球基础模型公司全通 · 21/21 有效池 100% 3/3 满贯 + 11 家完成真实 63 器件主板活体 MCP 2/2）**：实测 **OpenAI (`gpt-6-luna`)、Anthropic (`claude-sonnet-5.5-low`)、Google (`gemini-4-neon`)、DeepSeek (`deepseek-v4.1-flash` & `v4-flash[1m]`)、NVIDIA (`nemotron-3.5-lightning` & `super-vl`)、Meta (`muse-ember-1.1`)、Xiaomi 小米 (`mimo-v2.6-flash`)、Tencent 腾讯混元 (`hy4-flash`)、Reflection AI (`beam-contributor` · 5.0s 真板 MCP)、Liquid AI (`lfm-3-1.7b` 1.7B 端侧模型)、Recursive (`flint-v1.1`)、SubQ (`subq-savant-1.4`)** 全部 3/3 (100%) 严格通过，并附完整公开测试协议与日志，详见 [docs/MULTI_MODEL_COMPATIBILITY.md](docs/MULTI_MODEL_COMPATIBILITY.md) 与 [docs/VERIFIED_MODELS_ROSTER.md](docs/VERIFIED_MODELS_ROSTER.md) |
+> **诚实口径与边界总声明（评审必读）**
+> 1. **热分析口径**：WP9 模块为**一维集总热阻网络 + 经验关联式估算**（稳态自然对流、单层外壳简化，不含风扇强迫对流与局部三维气流涡旋），**未经红外热像仪/热电偶实测标定，不构成三维 CFD 联合仿真**。下表所有稳态温升/结温数字均强制附带保守误差带（`±25%` 温升且最低 `±2.0°C`）。
+> 2. **成本与开模口径**：WP8/WP11 单件工艺与 5000 件注塑开模摊销曲线均为**参数化参考估算（参考 2026 公开费率模型与经验滑块增量）**，参数出处与待核项清单见 [docs/SOURCES.md](docs/SOURCES.md)，实际价格以工厂 DFM 核价为准。
+> 3. **多目标优化口径**：WP11 仅输出严格非支配 **Pareto 前沿**及分维度领跑方案，不伪造单一“全局最优”结论。
+> 4. **缺口透明**：6 块真实公开开源大板全量 `v3.0` 基线复跑、真机红外/热电偶热标定，以及最终主赛 `150–180s` 演示视频（计划于 `v3.0-rc` 冻结后的 2027-02-01 至 02-05 录制）均在下表明确标注为待完成项，绝不虚报。
 
 ---
 
-## 六个标准可运行真机测试案例（46/46 断言全绿 · 一键复现）
+## 一、官方《板壳结构协同助手》挑战目标逐词验收映射表
 
-一键总验收命令：
+| 官方挑战目标关键词 | 对应模块与实现口径 | 核心证据文件 | 一键复现命令 | 量化实测指标（含误差带/口径） | 当前状态 |
+|---|---|---|---|---|---|
+| **从整机指标出发联合生成可制造的 PCB 与 3D 结构外壳** | **双向编译闭环**：① `MCAD STEP → .eprj3` 自动提取板框/安装孔/多区限高规则/开窗标注；② `.eprj3 →` 嘉立创原生 3D 壳 + `build123d` 闭合流形 B-Rep 装配体（STEP/STL/3MF） | [eprj3_io.py](src/shell2eprj/eprj3_io.py)、[conformal_shell.py](src/shell2eprj/conformal_shell.py)、[case01_report.md](tests/cases/case01_sunken_typec/case01_report.md)、[case04_report.md](tests/cases/case04_multistep_industrial/case04_report.md)、[case05_knee_brace_report.md](tests/cases/case05_smart_knee_brace/case05_knee_brace_report.md) | `python tests/run_full_verification.py --fast`<br>`uvx --no-config --managed-python --python 3.13 --from cadgen==0.7.26 python -m unittest tests/test_wp10_b_rep_geometry.py` | 6/8 顶点异形板框精度 `≤ 0.05 mm`；63 件真实量产板（1046 根铜线）导出原生双壳 + 闭合流形 3MF，全量 3D 静态干涉 `= 0.000 mm³`，原生 DRC 零回归错 | ✅ **已实测通过** |
+| **高器件避让** | ① 3D 器件∩外壳 + 沉板残片物理求交 + 缺模/漏导覆盖率强制门禁（未覆盖禁判零干涉）；② WP10 阶梯缩体屋顶分区自动包裹局部高器件并向 `.epcb2` 回写低矮区 `PROHIBIT/HEIGHT` 约束 | [mcad_step.py](src/shell2eprj/mcad_step.py)、[structural_mechanics.py](src/shell2eprj/structural_mechanics.py)、[case02_report.md](tests/cases/case02_l_step_shell/case02_report.md)、[case03_report.md](tests/cases/case03_eco_conflict/case03_report.md)、[case06_report.md](tests/cases/case06_coverage_openings/case06_report.md) | `uvx --no-config --managed-python --python 3.13 --from cadgen==0.7.26 python -m unittest tests/test_wp10_b_rep_geometry.py`<br>`python -m unittest tests/test_wp9_wp10_physics.py` | Case 01 废板残片 `93.604 → 0.000 mm³`；Case 04 批量挪件 `555.801 → 0.000 mm³` 且 6 颗未授权器件 `100%` 锁死；Case 06 5/5 漏件精准分类阻断；WP10 混合高度板阶梯屋顶 B-Rep 实测零干涉、估算省体积 `≥ 18%` | ✅ **已实测通过** |
+| **接插件开孔公差** | ① 按工艺自动施加真实制造公差（FDM `0.25 mm` / SLA `0.15 mm` / CNC `0.10 mm`）与 R0.5 倒角；② WP7 动态插拔行程（含 `Φ16 mm` 手指空间）与 `R≥6D` 线缆折弯包络校核；③ `v2.1` 插拔碰撞强制纳入 ECIP 自愈循环并阻断 `PASS` | [port_detect.py](src/shell2eprj/port_detect.py)、[mating_envelope.py](src/shell2eprj/mating_envelope.py)、[autopilot.py](src/shell2eprj/autopilot.py)、[test_autopilot_mating_gate.py](tests/test_autopilot_mating_gate.py)、[test_wp7_mating_envelope.py](tests/test_wp7_mating_envelope.py) | `python -m unittest tests/test_autopilot_mating_gate.py tests/test_wp7_mating_envelope.py` | Case 06 侧壁开窗反推偏差 `0.000 mm`（平移 `1.000 mm` 检出误差 `0.000 mm`）；`autopilot` 修复后窄窗插拔撞壳 1 轮自动扩窗归零，不可自愈的 `mating_clashes > 0` 100% 阻断 `PASS`（返回 `BLOCKED_MATING_CLASH`） | ✅ **已实测通过** |
+| **扣合装配** | WP10 BASF 悬臂梁卡扣解析校核（含 FDM Z 向层间各向异性折减 `k_aniso=0.65`）+ 真实 B-Rep U 槽悬臂梁切削；CNC Al6061 或壁高不足自动切换纯机丝螺钉锁合；防呆键与 M2/M2.5/M3 紧固件+热熔螺母+TIM 垫 BOM 自动导出 | [structural_mechanics.py](src/shell2eprj/structural_mechanics.py)、[conformal_shell.py](src/shell2eprj/conformal_shell.py)、[fastener_bom.py](src/shell2eprj/fastener_bom.py)、[test_wp9_wp10_physics.py](tests/test_wp9_wp10_physics.py)、[test_wp10_b_rep_geometry.py](tests/test_wp10_b_rep_geometry.py) | `python -m unittest tests/test_wp9_wp10_physics.py`<br>`uvx --no-config --managed-python --python 3.13 --from cadgen==0.7.26 python -m unittest tests/test_wp10_b_rep_geometry.py` | FDM/SLA 合法壁高 U 槽卡扣 `SF ≥ 1.25`（63 件真板实测 S1 `SF=1.47`、S2 `SF=1.74`）；CNC Al6061 自动判定 `feasible=False` 回退 `screw_only`；B-Rep 实体经闭合流形检验 | ✅ **已实测通过** |
+| **散热路径与稳态温升** | **一维热阻网络 + 经验关联式估算（非 CFD，未实测标定）**：JEDEC 功率/热阻识别 + 多层 PCB 扩展热阻 + Churchill-Chu 自然对流 + 线性化辐射 + ASHRAE 浮力烟囱双口通流 + CNC Al6061 一体导热凸台与 TIM 硅胶垫并联导热，驱动 B-Rep 底部进风百叶/热点排风口/TIM 凸台实体生成 | [thermal_physics.py](src/shell2eprj/thermal_physics.py)、[conformal_shell.py](src/shell2eprj/conformal_shell.py)、[case07_report.md](tests/cases/case07_pareto_coopt/case07_report.md)、[docs/SOURCES.md](docs/SOURCES.md) | `python -m unittest tests/test_wp9_wp10_physics.py`<br>`uvx --no-config --managed-python --python 3.13 --from cadgen==0.7.26 python tests/run_case07_pareto_coopt.py` | 63 件真板（`2.77 W`、25°C 环境）：**S1 SLA `137.9 ±28.2°C`**（壳壁 `61.4°C > HDT 58°C` 触发告警）vs **S2 PA12 烟囱 `125.8 ±25.2°C`**（`HDT 95°C` 安全）vs **S3 CNC Al6061+TIM `73.6 ±12.2°C`**（降幅明显，全部标注**未实测标定**） | 🟡 **1D 估算模型与 B-Rep 联动已闭环（待实板红外/热电偶标定）** |
+| **结构强度** | Roark Table 11.4 矩形平板中心 30 N 集中力挠度与弯曲应力解析校核；超限时自动避开高器件 AABB 生成 `1.6×1.8 mm` 顶盖加强筋，用平行轴定理等效 T 型截面惯性矩 $I_T/I_0$ 重算挠度并在 B-Rep 顶盖实体长筋 | [structural_mechanics.py](src/shell2eprj/structural_mechanics.py)、[conformal_shell.py](src/shell2eprj/conformal_shell.py)、[test_wp9_wp10_physics.py](tests/test_wp9_wp10_physics.py)、[test_wp10_b_rep_geometry.py](tests/test_wp10_b_rep_geometry.py) | `python -m unittest tests/test_wp9_wp10_physics.py` | 63 件真板实测：S1 加 2 根避障筋后 30 N 顶盖挠度 `0.891 → 0.448 mm`；S2 `0.841 → 0.473 mm`；S3 Al6061 顶盖安全系数 `SF=13.06`（解析校核口径，非三维实体 FEA） | ✅ **解析校核与 B-Rep 加强筋已实测通过** |
+| **动态约束（极限缩体 / 功耗倍增 / 接口重排）下多组机电热耦合方案求解** | WP11 `pareto_coopt.py` 支持连续动态约束注入：`shrink_target_pct=-20%`、`power_multiplier=2.0`、`port_rearrange_spec` 接口重排，在单块主板上并行求解 4 组差异化方案并输出 `<2 KB` 紧凑回执 | [pareto_coopt.py](src/shell2eprj/pareto_coopt.py)、[test_wp11_pareto_coopt.py](tests/test_wp11_pareto_coopt.py)、[run_case07_pareto_coopt.py](tests/run_case07_pareto_coopt.py)、[case07_report.md](tests/cases/case07_pareto_coopt/case07_report.md) | `python -m unittest tests/test_wp11_pareto_coopt.py`<br>`uvx --no-config --managed-python --python 3.13 --from cadgen==0.7.26 python tests/run_case07_pareto_coopt.py` | 63 件真板实测（9/9 通过）：① 缩体 `-20%` 使 S1 `77.88→74.48 cm³`、S2 `83.18→80.34 cm³`；② 功耗 `×2` 使 S1 `137.9±28.2 → 224.4±49.9°C`、S3 `73.6±12.2 → 115.0±22.5°C`；③ 接口重排 `+2` 高 Z 侧窗使滑块 `0→2`、开模费 `+¥4393`；回执 `1875 B ≤ 2048 B` | ✅ **单真板动态压测已通过（待扩至 6 块开源大板）** |
+| **量化体积、稳态温升、结构强度与 BOM/开模成本的取舍（Pareto）** | 严格 4 目标非支配 Pareto 前沿求解（外包络体积、1D 估算最高结温、结构安全系数、目标批量摊销单价）；含侧抽芯滑块检测（`+¥2200/向`）与 1/100/1000/5000 件量产盈亏拐点；CNC 铝壳 5000 件保持金属工艺成本，不误切塑料注塑 | [pareto_coopt.py](src/shell2eprj/pareto_coopt.py)、[dfam_quote.py](src/shell2eprj/dfam_quote.py)、[case07_report.md](tests/cases/case07_pareto_coopt/case07_report.md)、[docs/SOURCES.md](docs/SOURCES.md) | `python -m unittest tests/test_wp8_dfam_quote.py tests/test_wp9_wp10_physics.py tests/test_wp11_pareto_coopt.py` | 63 件真板 4 组方案**全部位于非支配 Pareto 前沿**：S1 最小体积 `77.88 cm³` / 最低打样 `¥12.3`；S2 唯一高 HDT 被动塑料方案（`95°C`）；S3 最低结温 `73.6±12.2°C` / 最高强度 `SF=13.06`（金属价 `¥159.3 / ¥124.42`）；S4 分型优化过渡（全部为**参数化估算，见 SOURCES.md**） | ✅ **已实测通过（参数化成本口径已声明）** |
+| **交付经验证的可编辑工程与可视化报告** | ① 嘉立创 `.epcb2` 原生板框/限高/`PROHIBIT` 禁布区/TIM 标注回写（`format validate` 零新增错）+ 原生双壳 + 可编辑 `STEP`/`3MF` + 紧固件/TIM BOM CSV；② WP12 离线单文件 3D HTML（嵌入真实 STL 降采样网格、X/Y/Z 剖切、温度热力场、Pareto 矩阵） | [eprj3_io.py](src/shell2eprj/eprj3_io.py)、[report_3d_html.py](src/shell2eprj/report_3d_html.py)、[test_wp12_html_mesh_thermal.py](tests/test_wp12_html_mesh_thermal.py)、[Case 07 3D HTML](tests/cases/case07_pareto_coopt/01_baseline/smart_knee_brace_v11_pareto_3d_report.html) | `python -m unittest tests/test_wp12_html_mesh_thermal.py` | 63 件真板 4 组方案实测 `build123d` STEP/STL/3MF 全数生成且 3D 静态干涉 `[0, 0, 0, 0]`；HTML 嵌入真实 STL 网格经 `node --check` 与 Canvas 仿真 4/4 通过；**注：本地物理校验为 3D 几何干涉 + 1D 热/解析力校核，非商业多物理场联合仿真** | ✅ **已实测通过（口径已明确降调）** |
+| **多模型厂商兼容与社区可用性（扩展加分）** | 标准 stdio MCP Server + `model_compat.py` 容错护栏 + 嘉立创扩展市场合规 `.eext` 面板包（离线零遥测） | [mcp_server.py](src/shell2eprj/mcp_server.py)、[model_compat.py](src/shell2eprj/model_compat.py)、[docs/MULTI_MODEL_COMPATIBILITY.md](docs/MULTI_MODEL_COMPATIBILITY.md)、[tools/package_eext.py](tools/package_eext.py) | `python tests/test_model_compat.py`<br>`python tools/package_eext.py` | 12 家模型厂商 21/21 有效池 3/3 通过 + 11 家 63 件真板活体 MCP 2/2 通过；`.eext` 通过 8 项隐私与结构合规门禁（`20,991 B`，0 隐私违规） | ✅ **已实测通过** |
+| **待完成冲刺项（2027-01 至 2027-02-12 终版前）** | ① 6 块开源大板全量 `v3.0` 基线复跑与零回归归档；② 1 块实板热电偶/红外温升标定（若条件允许，否则持续维持未标定声明）；③ `v3.0-rc` 冻结后于 2027-02-01~05 拍摄 `150–180s` 主赛演示视频 | 计划归档于 `tests/cases/v30_6board_baseline/` 与主赛视频链接 | 见 `v3.0-rc` 里程碑计划 | 现有两版历史视频保留在 README 附录作为开发过程与「全民传播有礼」生态传播素材，不冒充最终主赛大作视频 | ⬜ **计划中（截止 2027-02-12 前完成）** |
+
+---
+
+## 二、七个可运行验证案例索引（一键复现）
+
+一键总回归命令：
 ```powershell
-# 快速复核单元测试与全部落盘报告/3D HTML（< 3 秒）
+# 1. 快速复核核心单元测试 + v2.0 WP5-WP8 + 已落盘报告（< 3 秒，纯标准库）
 python tests/run_full_verification.py --fast
 
-# 完整重跑 Case 01-04 全部 28 项真机断言（调用嘉立创 EDA Pro v4.1.126 + build123d）
-uvx --no-config --managed-python --python 3.13 --from cadgen==0.7.26 python tests/run_full_verification.py
+# 2. 复核 v2.1 插拔门禁 + WP9 热网络 + WP10 结构力学/开模曲线 + WP11 Pareto + WP12 STL 热力 HTML（36 项单测，< 1 秒）
+python -m unittest -v tests/test_autopilot_mating_gate.py tests/test_wp8_dfam_quote.py tests/test_wp9_wp10_physics.py tests/test_wp11_pareto_coopt.py tests/test_wp12_html_mesh_thermal.py
+
+# 3. 复核 WP10 真 B-Rep 几何实体 + .epcb2 写回（5 项单测，需 build123d）
+uvx --no-config --managed-python --python 3.13 --from cadgen==0.7.26 python -m unittest -v tests/test_wp10_b_rep_geometry.py
+
+# 4. 复核 Case 07 真实主板四方案 Pareto + 动态约束压测（9 项实测断言，需 build123d；无私有板时自动回退仓库公开工业控制板）
+uvx --no-config --managed-python --python 3.13 --from cadgen==0.7.26 python tests/run_case07_pareto_coopt.py
 ```
 
-1. **Case 01（[case01_report.md](tests/cases/case01_sunken_typec/case01_report.md) · [3D 交互报告](tests/cases/case01_sunken_typec/case01_3d_report.html) · 5/5 通过）**：
-   - 输入：`tests/fixtures/sunken_typec_board`（含真实立创沉板式 Type-C `C5354966` 忘挖槽 + 四脚插板式 Type-C `C2765186` 零误报对照 + 高按键 `SW1` + `C1`）；
-   - 实测结果：检出 `U1` 废板残片 `93.604 mm³`（`USB1` 零误报）→ 自动挖左板边沉板槽并迁出封装冲突重线，残片降为 `0` → 导出嘉立创原生上下壳（2 件 `STEP/STL`）与工业级卡扣/蜂窝/首层反倒角外壳，7.41 MB 整板复验干涉 `= 0.000 mm³`。
-2. **Case 02（[case02_report.md](tests/cases/case02_l_step_shell/case02_report.md) · [3D 交互报告](tests/cases/case02_l_step_shell/case02_3d_report.html) · 6/6 通过）**：
-   - 输入：外部 L 形阶梯外壳 `STEP`（左半区净高 `3.5 mm`，右半区净高 `16.4 mm`，带 3 个 M3 安装孔）+ `tests/fixtures/sensor_board_base`（高按键 `SW1` 误放左区）；
-   - 实测结果：自动写入 6 顶点 L 形锁定板框与 `LOW_Z_1 (3.5 mm)` + `Default (50 mm)` 原生高度规则，嘉立创 4.1.126 原生 DRC 精准拦截 `SW1`（`566.9 mil > 137.8 mil`）并放行同区 `USB1`（`128.3 mil`）。
-3. **Case 03（[case03_report.md](tests/cases/case03_eco_conflict/case03_report.md) · [3D 交互报告](tests/cases/case03_eco_conflict/case03_3d_report.html) · 8/8 通过）**：
-   - 输入：外壳压缩顶高（分支 A）与阶梯外壳低矮区冲突（分支 B）；
-   - 实测结果：分支 A 自动在顶盖生成按键避让窗使撞壳数 `1 → 0`；分支 B 锁死其余器件仅将 `SW1` 从 `(14, 11)` 移至 `(45, 11)`，复验未授权器件坐标 `100%` 一致、原生 DRC 高度违例归零、三维干涉 `= 0.000 mm³`。
-4. **Case 04（[case04_report.md](tests/cases/case04_multistep_industrial/case04_report.md) · [3D 交互报告](tests/cases/case04_multistep_industrial/case04_3d_report.html) · 9/9 通过）**：
-   - 输入：8 顶点 T 型双阶梯工业控制盒 `STEP`（4 个 M3 安装孔 + 左前 `LOW_Z_1 = 3.5 mm` 电池压顶区 + 右前 `LOW_Z_2 = 6.5 mm` 散热筋压顶区）+ 8 颗真实立创器件板 `tests/fixtures/industrial_controller_board`（`SW1`、`SW2` 误入双低矮区，`USB1` 与 `C1..C5` 合规）；
-   - 实测结果：一次提取全部 8 顶点板框、4 个 M3 孔与 2 个独立限高区；原生 DRC 精准同时拦截 `['SW1', 'SW2']` 并放行其余 6 颗合规器件；批量 ECO 挪件锁死 6 颗未授权器件（坐标 `100%` 不变），将 `SW1`/`SW2` 迁至中央 `18.1 mm` 高净空区 `(31.0, 45.5)` / `(46.0, 45.5)`，复验三维干涉 `555.801 → 0.000 mm³`、原生 DRC 高度违例 `2 → 0`。
-5. **Case 05（真实量产板实战 · [case05_knee_brace_report.md](tests/cases/case05_smart_knee_brace/case05_knee_brace_report.md) · [3D 交互报告](tests/cases/case05_smart_knee_brace/case05_knee_brace_3d_report.html) · [对比渲染图](tests/cases/case05_smart_knee_brace/case05_knee_brace_showcase.png) · 8/8 通过）**：
-   - 输入：用户真实大创产品板 **智能护膝 V11（`KNEE-C3 V11` · 63 颗真实器件 · 1046 条真实铜线 · 15.8 MB `.epro2`）**；
-   - 实测结果：无损 `.epro2 → .eprj3` 并经 Gzip+分片导出 **29.6 MB** 完整 3D STEP（63/63 全映射、0 基板误报）；自动捕获常规紧贴外壳触发的 3 处真实撞壳（`U22` ESP32-C3 蓝牙天线顶伸 `+7.28 mm`、`U19` 拨动开关高 `6.90 mm` 左伸 `0.30 mm`、`USBC3` 左伸 `0.73 mm`，干涉 `30.508 mm³`）；非破坏性升级生成外扩天线护舱 + 侧开窗 + 卡扣蜂窝 3D 打印外壳（63 器件全量复验 `0.000 mm³`），并同步写入嘉立创原生双壳导出 2 件 `.step` + 2 件 `.stl`，1046 条原铜线原生 DRC 零回归错误。
-6. **Case 06（Opus 5.5 P0-1 覆盖率红线 + P0-2 侧壁开窗反推 · [case06_report.md](tests/cases/case06_coverage_openings/case06_report.md) · [3D 交互报告](tests/cases/case06_coverage_openings/case06_3d_report.html) · 10/10 通过）**：
-   - 输入：智能护膝 V11 副本（人为移除 3 颗器件 3D 模型 `C35/C36/U22` 并标记 2 颗纯网格漏导 `U19/USBC3`）+ Case 01 / Case 05 外壳 STEP；
-   - 实测结果：① 5/5 漏件精准分类（3 `no_model` + 2 `mesh_dropped`），强制阻断零干涉判定（`audit_status=INCOMPLETE`）并写出预填封装尺寸的 `height_override.template.json`；补高度后保守碰撞盒（封装外形 `+0.3 mm` 余量）精准检出预埋 `U19` 18 mm 撞壳（`192.754 mm³`）；② Case 01 / Case 05 侧壁 USB/开关开窗 100% 识别（`U19`/`USBC3` 偏差 `0.000 mm`），人为平移 `USBC3` `+1.000 mm` 检出偏移增量 `1.000 mm`（误差 `0.000 mm ≤ 0.05 mm`），文档层（`layerId=12`）开窗标注经 `lceda-pro format validate` 零新增格式错。
+1. **Case 01（[case01_report.md](tests/cases/case01_sunken_typec/case01_report.md) · [3D 报告](tests/cases/case01_sunken_typec/case01_3d_report.html) · 5/5 通过）**：真沉板 Type-C 废板残片 `93.604 → 0.000 mm³`（插板 Type-C 零误报）+ 双档外壳零干涉。
+2. **Case 02（[case02_report.md](tests/cases/case02_l_step_shell/case02_report.md) · [3D 报告](tests/cases/case02_l_step_shell/case02_3d_report.html) · 6/6 通过）**：L 形阶梯壳 STEP → 锁定板框 + 原生限高规则 → 嘉立创原生 DRC 精准拦截超高件 `SW1`。
+3. **Case 03（[case03_report.md](tests/cases/case03_eco_conflict/case03_report.md) · [3D 报告](tests/cases/case03_eco_conflict/case03_3d_report.html) · 8/8 通过）**：改版撞壳双分支闭环（分支 A 顶盖开窗清零；分支 B 局部挪件锁死其余器件，原生 DRC 归零）。
+4. **Case 04（[case04_report.md](tests/cases/case04_multistep_industrial/case04_report.md) · [3D 报告](tests/cases/case04_multistep_industrial/case04_3d_report.html) · 9/9 通过）**：8 顶点双阶梯工业控制盒提取 4×M3 孔与双独立限高区，批量 ECO 挪件 `555.801 → 0.000 mm³`，6 颗未授权器件 `100%` 锁死。
+5. **Case 05（[case05_knee_brace_report.md](tests/cases/case05_smart_knee_brace/case05_knee_brace_report.md) · [3D 报告](tests/cases/case05_smart_knee_brace/case05_knee_brace_3d_report.html) · 8/8 通过）**：真实 63 器件/1046 铜线量产板（智能护膝 V11）捕获 3 处真实撞壳（`30.508 mm³`）并自动生成外扩天线护舱 + 侧开窗双壳，全量复验 `0.000 mm³`、铜线零回归。
+6. **Case 06（[case06_report.md](tests/cases/case06_coverage_openings/case06_report.md) · [3D 报告](tests/cases/case06_coverage_openings/case06_3d_report.html) · 10/10 通过）**：缺模/漏导 5/5 分类阻断误判 + 侧壁开窗反推偏差 `0.000 mm` + 文档层标注 `format validate` 零新增错。
+7. **Case 07（[case07_report.md](tests/cases/case07_pareto_coopt/case07_report.md) · [3D STL 热力+Pareto 报告](tests/cases/case07_pareto_coopt/01_baseline/smart_knee_brace_v11_pareto_3d_report.html) · 9/9 通过）**：真实 63 器件主板四方案机电热 Pareto 前沿实测（4/4 非支配，4/4 真 B-Rep 静态干涉 `0`）+ 极限缩体/功耗倍增/接口重排动态约束连续压测 + `1875 B` 紧凑 AI 回执。
 
-一页式总验收表见 [ACCEPTANCE_SUMMARY.html](ACCEPTANCE_SUMMARY.html)，详细多模型实测矩阵与公开测试协议见 [docs/MULTI_MODEL_COMPATIBILITY.md](docs/MULTI_MODEL_COMPATIBILITY.md)，Opus 5.5 独立终期评审记录见 [docs/OPUS55_REVIEW_20261211.md](docs/OPUS55_REVIEW_20261211.md)。
+---
+
+一页式总览见 [ACCEPTANCE_SUMMARY.html](ACCEPTANCE_SUMMARY.html)，工程参数一次出处与待核项清单见 [docs/SOURCES.md](docs/SOURCES.md)，多模型实测矩阵见 [docs/MULTI_MODEL_COMPATIBILITY.md](docs/MULTI_MODEL_COMPATIBILITY.md)。
