@@ -75,6 +75,15 @@ TOOL_ALIASES = {
     "eco-update": "eco_update",
     "增量更新": "eco_update",
     "增量eco": "eco_update",
+    "pareto_coopt": "pareto",
+    "shell2eprj_pareto": "pareto",
+    "多方案优化": "pareto",
+    "帕累托": "pareto",
+    "co-design": "co_design",
+    "codesign": "co_design",
+    "shell2eprj_co_design": "co_design",
+    "正向协同": "co_design",
+    "整机生成": "co_design",
 }
 
 ARG_ALIASES = {
@@ -134,6 +143,13 @@ ARG_ALIASES = {
     "mode": "strategy",
     "action": "strategy",
     "fix_strategy": "strategy",
+    # v3.0 pareto & co_design aliases
+    "input": "input_json",
+    "spec": "input_json",
+    "spec_json": "input_json",
+    "shrink_pct": "shrink_target_pct",
+    "power_mult": "power_multiplier",
+    "auto_relocate": "auto_relocate_overflow",
 }
 
 ENUM_ALIASES = {

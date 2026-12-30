@@ -20,7 +20,7 @@ import traceback
 from shell2eprj.model_compat import normalize_tool_call
 
 SERVER_NAME = "shell2eprj"
-SERVER_VERSION = "2.0.0-rc"
+SERVER_VERSION = "3.0.0-rc"
 PROTOCOL_VERSION = "2024-11-05"
 
 # --------------------------------------------------------------------------- #
@@ -329,6 +329,61 @@ TOOLS = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "pareto",
+        "description": (
+            "v3.0 WP11 四方案机电热 Pareto 协同求解（极简 <=4 参数，返回 <2KB 回执）：基于一维热阻网络估算（±25% 温升误差带，"
+            "未实测标定，非 CFD）与 Roark 结构力学、参数化成本/开模曲线，输出严格非支配 Pareto 前沿（超 HDT 方案自动移出前沿）"
+            "与离线 3D HTML 报告路径。4-scheme Pareto co-optimizer returning <2KB receipt."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "eprj3_path": {"type": "string", "description": "Path to the .eprj3 project file."},
+                "out_dir": {"type": "string", "description": "Optional output directory for Pareto JSON and 3D HTML."},
+                "shrink_target_pct": {
+                    "type": "number",
+                    "description": "Dynamic shrink target percentage (0-60, default 0).",
+                    "default": 0.0,
+                },
+                "power_multiplier": {
+                    "type": "number",
+                    "description": "Dynamic power multiplier (e.g. 2.0 for 2x heat load, default 1.0).",
+                    "default": 1.0,
+                },
+            },
+            "required": ["eprj3_path"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "co_design",
+        "description": (
+            "v3.0 WP13 整机指标正向协同编译器（极简 <=4 参数，返回 <2KB 回执）：从外包络尺寸、热源、接插件与安装孔指标"
+            "确定性生成可制造 .eprj3 PCB 布局骨架（板框、安装孔、PROHIBIT 禁布区、限高规则、开窗与 TIM 标注，自动校验格式），"
+            "并联动输出 4 方案外壳 Pareto 权衡与各项余量（不做自动铜线布线或原理图生成）。"
+            "Forward system-spec -> .eprj3 PCB skeleton + 4-scheme Pareto co-designer returning <2KB receipt."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "input_json": {"type": "string", "description": "Path to codesign_input.json or inline JSON spec string."},
+                "out_dir": {"type": "string", "description": "Output directory for .eprj3 skeleton and Pareto artifacts."},
+                "process": {
+                    "type": "string",
+                    "enum": ["fdm", "sla", "mjf", "cnc"],
+                    "description": "Optional process override (fdm/sla/mjf/cnc).",
+                },
+                "auto_relocate_overflow": {
+                    "type": "boolean",
+                    "description": "Deterministically relocate overflowing short-edge connectors to adjacent long edge.",
+                    "default": False,
+                },
+            },
+            "required": ["input_json", "out_dir"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 # MCP tool name -> shell2eprj.workflow function name
@@ -343,6 +398,8 @@ TOOL_FUNCTIONS = {
     "design_enclosure": "design_enclosure",
     "heal": "heal_enclosure",
     "eco_update": "run_eco_update",
+    "pareto": "pareto_coopt_project",
+    "co_design": "co_design_project",
 }
 
 _SCHEMA_BY_TOOL = {tool["name"]: tool["inputSchema"] for tool in TOOLS}

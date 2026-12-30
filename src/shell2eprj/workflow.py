@@ -74,6 +74,9 @@ __all__ = [
     "evaluate_gate_decision",
     "render_gate_report_md",
     "render_gate_report_html",
+    "pareto_coopt_project",
+    "co_design_project",
+    "calibrate_thermal_project",
 ]
 
 DEFAULT_EXE = Path("D:/lceda-pro/lceda-pro.exe")
@@ -2710,3 +2713,79 @@ except Exception:  # noqa: BLE001
 
     def heal_enclosure(*args: Any, **kwargs: Any) -> dict:  # type: ignore[misc]
         raise RuntimeError(f"heal_enclosure 需要 build123d（当前环境未安装）：{_CAD_HINT}")
+
+
+# v3.0 (WP9-WP13): Multi-scheme Pareto co-optimization, forward system co-design, and single-point thermal calibration
+def pareto_coopt_project(
+    eprj3_path: str | Path,
+    out_dir: str | Path | None = None,
+    *,
+    board_step_path: str | Path | None = None,
+    shrink_target_pct: float = 0.0,
+    power_multiplier: float = 1.0,
+    pcb_layers: int = 4,
+    build_geometry: bool = False,
+    return_compact: bool = True,
+) -> dict[str, Any]:
+    """Run WP11 4-scheme electro-mechanical-thermal Pareto co-optimization on an .eprj3 project."""
+    from .pareto_coopt import solve_mechatronic_pareto
+
+    proj = Path(eprj3_path)
+    target_dir = Path(out_dir) if out_dir else (proj.parent / f"{proj.stem}_pareto_out")
+    res = solve_mechatronic_pareto(
+        eprj3_path=proj,
+        board_step_path=Path(board_step_path) if board_step_path else None,
+        shrink_target_pct=float(shrink_target_pct),
+        power_multiplier=float(power_multiplier),
+        pcb_layers=int(pcb_layers),
+        build_geometry=bool(build_geometry),
+        out_dir=target_dir,
+    )
+    if return_compact and isinstance(res, dict) and isinstance(res.get("receipt"), dict):
+        return res["receipt"]
+    return res
+
+
+def co_design_project(
+    input_json: str | Path | dict[str, Any],
+    out_dir: str | Path,
+    *,
+    process: str | None = None,
+    validate: bool = True,
+    build_geometry: bool = False,
+    auto_relocate_overflow: bool = False,
+    exe_path: Path = DEFAULT_EXE,
+) -> dict[str, Any]:
+    """Run WP13 forward system-spec -> .eprj3 PCB skeleton + 4-scheme Pareto co-design."""
+    from .co_design import run_co_design
+
+    res = run_co_design(
+        input_json=input_json,
+        out_dir=out_dir,
+        process=process,
+        validate=bool(validate),
+        build_geometry=bool(build_geometry),
+        auto_relocate_overflow=bool(auto_relocate_overflow),
+        exe_path=Path(exe_path),
+    )
+    if isinstance(res, dict) and isinstance(res.get("receipt"), dict):
+        return res["receipt"]
+    return res
+
+
+def calibrate_thermal_project(
+    calibration_json: str | Path | dict[str, Any],
+    out_dir: str | Path | None = None,
+    *,
+    process: str = "fdm",
+    wall_thickness_mm: float = 2.0,
+) -> dict[str, Any]:
+    """Run WP13 single-point physical thermal calibration (5 ohm / ~3W load + thermocouple)."""
+    from .calibrate import run_thermal_calibration
+
+    return run_thermal_calibration(
+        calibration_json=calibration_json,
+        process=process,
+        wall_thickness_mm=float(wall_thickness_mm),
+        out_dir=out_dir,
+    )

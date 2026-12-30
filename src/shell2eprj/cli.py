@@ -7,6 +7,9 @@
     resolve-conflict ECO 冲突消解（改壳 / 挪件）
     gate-check       无壳一键出厂门禁（单工程文件，自动补默认壳并出三件套报告）
     export-step      带四重自检的 3D STEP 安全导出（防漏件/防高危接口缺失/防撞壳隔离拦截）
+    pareto           v3.0 WP11 四方案机电热 Pareto 协同求解（体积/温升/强度/开模成本权衡）
+    co-design        v3.0 WP13 整机指标正向联合生成 .eprj3 PCB 骨架与 4 方案外壳
+    calibrate        v3.0 WP13 单点实测热标定（标定误差 <=10% 门禁）
 """
 
 from __future__ import annotations
@@ -213,11 +216,89 @@ def build_parser() -> argparse.ArgumentParser:
     heal_p.add_argument("--max-iters", type=int, default=3, help="最大自愈迭代轮数（默认 3）")
     heal_p.add_argument("--exe", type=Path, default=DEFAULT_EXE, help="lceda-pro 可执行文件路径")
 
+    par_p = subs.add_parser(
+        "pareto",
+        help="v3.0 WP11 四方案机电热 Pareto 协同求解（硬约束超 HDT 门禁 + 缩体/功耗倍率动态压力测试 + <2KB 回执）",
+    )
+    par_p.add_argument("--eprj3", "--project", dest="eprj3", type=Path, required=True, help=".eprj3 工程路径")
+    par_p.add_argument("--out-dir", type=Path, default=None, help="输出目录（默认工程旁 <工程名>_pareto_out）")
+    par_p.add_argument("--board-step", type=Path, default=None, help="已有整板 STEP 路径（可选）")
+    par_p.add_argument("--shrink-pct", type=float, default=0.0, help="极限缩体目标百分比（0-60，默认 0.0）")
+    par_p.add_argument("--power-mult", type=float, default=1.0, help="整板功耗倍率（如 2.0 功耗倍增，默认 1.0）")
+    par_p.add_argument("--pcb-layers", type=int, default=4, help="PCB 层数（影响扩展热阻，默认 4）")
+    par_p.add_argument("--build-geometry", action="store_true", help="生成 4 方案真实 build123d B-Rep STEP/STL/3MF")
+    par_p.add_argument("--full-json", action="store_true", help="输出完整 JSON（默认输出 <2KB 紧凑回执）")
+
+    cd_p = subs.add_parser(
+        "co-design",
+        help="v3.0 WP13 整机指标正向联合生成 .eprj3 PCB 布局骨架（板框/孔/PROHIBIT/限高/开窗/TIM）+ 4 方案外壳",
+    )
+    cd_p.add_argument("--input", type=Path, required=True, help="整机指标 JSON 路径（codesign_input.json）")
+    cd_p.add_argument("--out-dir", type=Path, required=True, help="输出目录")
+    cd_p.add_argument("--process", choices=("fdm", "sla", "mjf", "cnc"), default=None, help="覆盖主工艺预设（可选）")
+    cd_p.add_argument("--auto-relocate", action="store_true", help="短边接口溢出时确定性重排至相邻长边")
+    cd_p.add_argument("--build-geometry", action="store_true", help="联动生成 4 方案真实 B-Rep STEP/STL/3MF")
+    cd_p.add_argument("--no-validate", action="store_true", help="跳过 lceda-pro format validate 校验")
+    cd_p.add_argument("--exe", type=Path, default=DEFAULT_EXE, help="lceda-pro 可执行文件路径")
+
+    cal_p = subs.add_parser(
+        "calibrate",
+        help="v3.0 WP13 单点实测热标定（计算 k_cal = R_meas / R_model，校验标定后误差 <=10%% 门禁）",
+    )
+    cal_p.add_argument("--input", type=Path, required=True, help="热标定实测 JSON 路径（thermal_calibration.json）")
+    cal_p.add_argument("--out-dir", type=Path, default=None, help="输出目录（写出 calibration_report.json）")
+    cal_p.add_argument("--process", choices=("fdm", "sla", "mjf", "cnc"), default="fdm", help="实测外壳工艺（默认 fdm）")
+    cal_p.add_argument("--wall-thickness", type=float, default=2.0, help="实测外壳壁厚 mm（默认 2.0）")
+
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "pareto":
+        from .workflow import pareto_coopt_project
+
+        res = pareto_coopt_project(
+            eprj3_path=args.eprj3,
+            out_dir=args.out_dir,
+            board_step_path=args.board_step,
+            shrink_target_pct=float(args.shrink_pct),
+            power_multiplier=float(args.power_mult),
+            pcb_layers=int(args.pcb_layers),
+            build_geometry=bool(args.build_geometry),
+            return_compact=not bool(args.full_json),
+        )
+        print(_pretty(res))
+        frontier = res.get("pareto_frontier") if "pareto_frontier" in res else res.get("pareto_frontier_ids")
+        return 0 if frontier else 2
+
+    if args.command == "co-design":
+        from .workflow import co_design_project
+
+        res = co_design_project(
+            input_json=args.input,
+            out_dir=args.out_dir,
+            process=args.process,
+            validate=not bool(args.no_validate),
+            build_geometry=bool(args.build_geometry),
+            auto_relocate_overflow=bool(args.auto_relocate),
+            exe_path=Path(args.exe),
+        )
+        print(_pretty(res))
+        return 0 if res.get("ok") else 2
+
+    if args.command == "calibrate":
+        from .workflow import calibrate_thermal_project
+
+        res = calibrate_thermal_project(
+            calibration_json=args.input,
+            out_dir=args.out_dir,
+            process=args.process,
+            wall_thickness_mm=float(args.wall_thickness),
+        )
+        print(_pretty(res))
+        return 0 if res.get("status") == "CALIBRATED_PASS" else 2
+
     if args.command == "eco":
         from .autopilot import run_eco_update
         decisions = {}

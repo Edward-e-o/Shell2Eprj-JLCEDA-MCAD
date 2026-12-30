@@ -206,8 +206,15 @@
     border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
     font-size: 13px; background: var(--surface); color: var(--ink);
   }
-  .input-group input:focus, select:focus, input[type="number"]:focus, input[type="text"]:focus {
+  .input-group input:focus, select:focus, input[type="number"]:focus, input[type="text"]:focus, textarea:focus {
     outline: none; border-color: var(--accent);
+  }
+  textarea.code-input {
+    width: 100%; min-height: 152px; padding: 8px;
+    border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+    font-family: Consolas, "Cascadia Mono", ui-monospace, monospace;
+    font-size: 12px; line-height: 1.45; color: var(--ink); background: var(--surface);
+    resize: vertical;
   }
   .hint { font-size: 12px; color: var(--ink-3); margin-top: 4px; }
   .preset-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
@@ -310,6 +317,13 @@
 
       <div class="workbench-grid">
         <div class="task-rail" id="modeGrid">
+          <div class="rail-group">v3.0 机电热协同</div>
+          <button class="rail-item" data-task="co-design" onclick="selectTask('co-design')">
+            <span>整机指标正向协同</span><span class="rail-tag">codesign</span>
+          </button>
+          <button class="rail-item" data-task="pareto" onclick="selectTask('pareto')">
+            <span>四方案机电热 Pareto</span><span class="rail-tag">pareto</span>
+          </button>
           <div class="rail-group">v2.0 协同闭环</div>
           <button class="rail-item selected" data-task="autopilot" onclick="selectTask('autopilot')">
             <span>一键造壳与全量体检</span><span class="rail-tag">autopilot</span>
@@ -344,7 +358,7 @@
         <div>
           <div id="taskDescBar" class="task-desc-bar"></div>
 
-          <div class="form-row">
+          <div class="form-row" id="rowEprj3">
             <label for="inEprj3">嘉立创工程文件（<code>.eprj3</code> 或 <code>.epro2</code>）</label>
             <div class="input-group">
               <input id="inEprj3" type="text" placeholder="选择 .eprj3 或旧版 .epro2 工程路径" />
@@ -352,6 +366,51 @@
               <button class="btn" onclick="browseFile('inEprj3', '选择嘉立创工程 (.eprj3 / .epro2)', 'JLCEDA Project (*.eprj3;*.epro2)|*.eprj3;*.epro2|All Files (*.*)|*.*')">浏览文件</button>
             </div>
             <div id="eprjAutoHint" class="hint">选择旧版 <code>.epro2</code> 时会自动无损转为 <code>.eprj3</code> 副本，原文件只读保护。</div>
+          </div>
+
+          <div class="form-row" id="rowCodesign" style="display:none;">
+            <label for="inCodesignJson">整机指标 JSON（<code>codesign_input.json</code>，生成 .eprj3 约束骨架 + 4 方案外壳）</label>
+            <textarea id="inCodesignJson" class="code-input">{
+  "name": "compact_edge_node",
+  "envelope_mm": [80, 45, 22],
+  "wall_mm": 2.0,
+  "process": "fdm",
+  "pcb_layers": 4,
+  "t_amb": 25,
+  "mount": {"screw": "M3", "count": 4},
+  "heat_sources": [{"id": "U1", "w": 2.4, "size": [10, 10, 2.2], "tjmax": 105}],
+  "connectors": [
+    {"id": "J1", "type": "USB-C", "edge": "W", "size": [9.0, 7.5, 3.4]},
+    {"id": "J2", "type": "RJ45", "edge": "W", "size": [16.0, 15.5, 11.5]}
+  ]
+}</textarea>
+            <div style="display:flex; gap:16px; flex-wrap:wrap; margin-top:4px;">
+              <label class="check-row"><input id="inAutoRelocate" type="checkbox" checked /> 短边接口溢出时自动重排至相邻长边（2 → 0）</label>
+              <label class="check-row"><input id="inCodesignGeom" type="checkbox" /> 同步生成 4 方案真实 3D B-Rep（STEP/STL/3MF）</label>
+            </div>
+          </div>
+
+          <div class="cols-2" id="rowParetoOpts" style="display:none;">
+            <div class="form-row">
+              <label for="inShrinkPct">极限缩体目标（%，0–60）</label>
+              <input id="inShrinkPct" type="number" step="5" min="0" max="60" value="0" />
+            </div>
+            <div class="form-row">
+              <label for="inPowerMult">功耗倍率（×，如 2.0 压测功耗倍增）</label>
+              <input id="inPowerMult" type="number" step="0.5" min="0.5" max="5.0" value="1.0" />
+            </div>
+            <div class="form-row">
+              <label for="inPcbLayers">PCB 层数（影响扩展热阻）</label>
+              <select id="inPcbLayers">
+                <option value="4" selected>4 层板（含内电层扩展散热）</option>
+                <option value="2">2 层板</option>
+                <option value="6">6 层板</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label>3D 实体构建</label>
+              <label class="check-row"><input id="inParetoGeom" type="checkbox" /> 构建 4 方案真实 build123d B-Rep 几何（耗时约 8–15s）</label>
+            </div>
           </div>
 
           <div class="form-row" id="rowShellStep">
@@ -440,6 +499,7 @@
       </div>
       <div id="coverageAlertBox" class="notice err" style="display:none;"></div>
       <div id="jobMetricsStrip" class="metrics-strip" style="display:none;"></div>
+      <div id="jobParetoTableWrap" style="display:none; margin-bottom:12px;"></div>
       <div id="jobBanner"></div>
       <div id="jobLogs" class="log-box">等待输出…</div>
       <div id="jobViewerWrap" style="margin-top:12px; display:none;">
@@ -512,7 +572,7 @@
     <div class="panel">
       <div class="panel-head">
         <h2>AI 客户端 MCP 接入配置与真板实测</h2>
-        <span class="muted">复制对应配置到 AI 客户端即可调用 10 个标准 MCP 工具（含 design_enclosure / eco_update / heal）</span>
+        <span class="muted">复制对应配置到 AI 客户端即可调用 12 个标准 MCP 工具（含 co_design / pareto / design_enclosure / eco_update / heal）</span>
       </div>
       <div id="realPcbE2eBox"></div>
       <hr class="divider" />
@@ -601,6 +661,8 @@ function readEdaPanelContext() {
 }
 
 const TASK_DESCRIPTIONS = {
+  'co-design': '从整机外包络、热源、接插件与安装孔指标正向编译 .eprj3 PCB 布局骨架（板框/孔/PROHIBIT/限高/开窗/TIM，零错校验）并串联输出 4 方案外壳 Pareto（不做自动铜线布线或原理图）。',
+  'pareto': '基于一维热阻网络估算（±25% 温升误差带，非 CFD）、Roark 顶盖挠度与参数化开模曲线，求解 4 方案机电热 Pareto 前沿并自动拦截超 HDT 不可行解。',
   'autopilot': '一键生成圆形/圆角贴形双壳与自动开窗，同步执行 9 类接插件插拔包络、STL 工艺壁厚体检与 2026 立创五工艺报价，并初始化 shell.lock.json。',
   'eco': '对比 .eprj3 与已有 shell.lock.json 计算五类语义差分，复用 .brep 底壳缓存增量重建变更开窗，保护 MCAD 锁定特征并输出改版价格差值。',
   'heal': '将 3D 干涉与插拔包络碰撞转化为安全确定性补丁，最多迭代 3 轮归零碰撞并输出可回放 heal_trace.json。',
@@ -630,15 +692,18 @@ function selectTask(task) {
   currentTask = task;
   document.querySelectorAll('#modeGrid .rail-item').forEach(c => c.classList.toggle('selected', c.dataset.task === task));
   document.getElementById('taskDescBar').textContent = TASK_DESCRIPTIONS[task] || '';
+  document.getElementById('rowEprj3').style.display = task === 'co-design' ? 'none' : 'block';
+  document.getElementById('rowCodesign').style.display = task === 'co-design' ? 'block' : 'none';
+  document.getElementById('rowParetoOpts').style.display = task === 'pareto' ? 'grid' : 'none';
   document.getElementById('rowClearance').style.display = task === 'import-shell' ? 'block' : 'none';
   document.getElementById('rowWall').style.display = (task === 'build-enclosure' || task === 'autopilot') ? 'block' : 'none';
-  document.getElementById('rowProcess').style.display = (task === 'autopilot' || task === 'eco' || task === 'heal') ? 'block' : 'none';
+  document.getElementById('rowProcess').style.display = (task === 'autopilot' || task === 'eco' || task === 'heal' || task === 'co-design') ? 'block' : 'none';
   document.getElementById('rowTopH').style.display = task === 'resolve-conflict' ? 'block' : 'none';
   document.getElementById('rowStrategy').style.display = task === 'resolve-conflict' ? 'block' : 'none';
   document.getElementById('rowEcoLock').style.display = task === 'eco' ? 'block' : 'none';
   document.getElementById('rowEcoDecisions').style.display = task === 'eco' ? 'block' : 'none';
   document.getElementById('rowHealOpts').style.display = task === 'heal' ? 'block' : 'none';
-  document.getElementById('rowShellStep').style.display = (task === 'build-enclosure' || task === 'autopilot' || task === 'eco' || task === 'heal') ? 'none' : 'block';
+  document.getElementById('rowShellStep').style.display = (task === 'build-enclosure' || task === 'autopilot' || task === 'eco' || task === 'heal' || task === 'co-design' || task === 'pareto') ? 'none' : 'block';
   document.getElementById('rowOverride').style.display = (task === 'audit-3d' || task === 'build-enclosure' || task === 'gate-check' || task === 'export-step' || task === 'autopilot') ? 'block' : 'none';
   document.getElementById('lblShellStep').innerHTML = task === 'import-shell'
     ? '外部外壳模型（<code>.step</code> / <code>.stp</code>，<strong>必填</strong>）'
@@ -689,8 +754,17 @@ function setRunBadge(kind, text) {
 
 function renderEvidenceMetrics(m) {
   const box = document.getElementById('jobMetricsStrip');
+  const pWrap = document.getElementById('jobParetoTableWrap');
+  if (pWrap) { pWrap.style.display = 'none'; pWrap.innerHTML = ''; }
   if (!m || typeof m !== 'object') { box.style.display = 'none'; return; }
   const items = [];
+  if (m.pareto_frontier) items.push(['可行 Pareto 前沿', String(m.pareto_frontier)]);
+  if (m.overflow_before !== undefined && m.overflow_after !== undefined) items.push(['短边溢出', `${m.overflow_before} → ${m.overflow_after}`]);
+  if (m.format_validated !== undefined) items.push(['format validate', m.format_validated === true ? '0 错误通过' : String(m.format_validated)]);
+  if (m.thermal_margin_c !== undefined && m.thermal_margin_c !== null) items.push(['热余量', Number(m.thermal_margin_c).toFixed(1) + ' °C']);
+  if (m.edge_margin_mm !== undefined && m.edge_margin_mm !== null) items.push(['边余量', Number(m.edge_margin_mm).toFixed(1) + ' mm']);
+  if (m.height_margin_mm !== undefined && m.height_margin_mm !== null) items.push(['高余量', Number(m.height_margin_mm).toFixed(1) + ' mm']);
+  if (m.receipt_bytes !== undefined && m.receipt_bytes !== null) items.push(['回执大小', String(m.receipt_bytes) + ' B']);
   if (m.clashes !== undefined) items.push(['外壳碰撞', String(m.clashes) + ' 处']);
   if (m.vol_mm3 !== undefined) items.push(['干涉体积', Number(m.vol_mm3).toFixed(3) + ' mm³']);
   if (m.after_clashes !== undefined) items.push(['自愈后碰撞', String(m.after_clashes) + ' 处']);
@@ -703,9 +777,28 @@ function renderEvidenceMetrics(m) {
       ? ` (${Number(m.eco_cost_delta_cny) >= 0 ? '+' : ''}${Number(m.eco_cost_delta_cny).toFixed(2)}¥)` : '';
     items.push(['立创估算', '¥' + Number(m.quote_cny).toFixed(1) + delta]);
   }
-  if (!items.length) { box.style.display = 'none'; return; }
-  box.innerHTML = items.map(([k, v]) => `<div class="metric-kv"><span>${escapeHtml(k)}</span><strong>${escapeHtml(v)}</strong></div>`).join('');
-  box.style.display = 'flex';
+  if (!items.length) { box.style.display = 'none'; } else {
+    box.innerHTML = items.map(([k, v]) => `<div class="metric-kv"><span>${escapeHtml(k)}</span><strong>${escapeHtml(v)}</strong></div>`).join('');
+    box.style.display = 'flex';
+  }
+  if (pWrap && Array.isArray(m.shells) && m.shells.length) {
+    let prevVol = null, prevTj = null;
+    const rows = m.shells.map(s => {
+      const vol = Number(s.vol_cm3 ?? s.outer_volume_cm3 ?? 0);
+      const tj = Number(s.tj_c ?? s.max_tj_c ?? 0);
+      const err = Number(s.tj_err_c ?? s.max_tj_error_band_c ?? 0);
+      const p5k = Number(s.p5k ?? s.price_5000_cny ?? 0);
+      const dv = prevVol === null ? '—' : `${vol - prevVol >= 0 ? '+' : ''}${(vol - prevVol).toFixed(1)}`;
+      const dt = prevTj === null ? '—' : `${tj - prevTj >= 0 ? '+' : ''}${(tj - prevTj).toFixed(1)}`;
+      prevVol = vol; prevTj = tj;
+      const feas = s.feas !== undefined ? s.feas : s.feasible;
+      const front = s.front !== undefined ? s.front : s.pareto_non_dominated;
+      const tag = !feas ? '<span class="ex-badge err">超HDT不可行</span>' : (front ? '<strong>前沿</strong>' : '<span class="muted">被支配</span>');
+      return `<tr><td><code>${escapeHtml(s.id)}</code></td><td>${escapeHtml(String(s.proc || s.process || '').toUpperCase())}</td><td>${vol.toFixed(1)} <span class="muted">(${dv})</span></td><td>${tj.toFixed(1)}±${err.toFixed(1)} <span class="muted">(${dt})</span></td><td>¥${p5k.toFixed(2)}</td><td>${tag}</td></tr>`;
+    }).join('');
+    pWrap.innerHTML = `<table><thead><tr><th>方案</th><th>工艺</th><th>外体积 cm³ (Δ上案)</th><th>1D 估算结温 °C (Δ上案)</th><th>5000件单价</th><th>Pareto 状态</th></tr></thead><tbody>${rows}</tbody></table>`;
+    pWrap.style.display = 'block';
+  }
 }
 
 async function runTask() {
@@ -725,10 +818,21 @@ async function runTask() {
     reject_features: document.getElementById('inEcoReject') ? document.getElementById('inEcoReject').value.trim() : '',
     max_iters: document.getElementById('inHealIters') ? parseInt(document.getElementById('inHealIters').value || '3', 10) : 3,
     allow_pcb_move: document.getElementById('inAllowPcbMove') ? document.getElementById('inAllowPcbMove').checked : false,
+    codesign_json: document.getElementById('inCodesignJson') ? document.getElementById('inCodesignJson').value.trim() : '',
+    auto_relocate_overflow: document.getElementById('inAutoRelocate') ? document.getElementById('inAutoRelocate').checked : false,
+    shrink_target_pct: document.getElementById('inShrinkPct') ? parseFloat(document.getElementById('inShrinkPct').value || '0') : 0,
+    power_multiplier: document.getElementById('inPowerMult') ? parseFloat(document.getElementById('inPowerMult').value || '1') : 1,
+    pcb_layers: document.getElementById('inPcbLayers') ? parseInt(document.getElementById('inPcbLayers').value || '4', 10) : 4,
+    build_geometry: currentTask === 'co-design'
+      ? (document.getElementById('inCodesignGeom') ? document.getElementById('inCodesignGeom').checked : false)
+      : (document.getElementById('inParetoGeom') ? document.getElementById('inParetoGeom').checked : false),
     auto_notch_sunken: true,
     safe_copy: true,
   };
-  if (!payload.eprj3_path) { alert('请先选择嘉立创工程文件（.eprj3 或 .epro2）。'); return; }
+  if (currentTask !== 'co-design' && !payload.eprj3_path) { alert('请先选择嘉立创工程文件（.eprj3 或 .epro2）。'); return; }
+  if (currentTask === 'co-design') {
+    try { JSON.parse(payload.codesign_json); } catch (e) { alert('整机指标 JSON 格式有误：' + e.message); return; }
+  }
 
   document.getElementById('btnRun').disabled = true;
   setRunBadge('run', '执行中');
@@ -737,6 +841,7 @@ async function runTask() {
   document.getElementById('jobViewerWrap').style.display = 'none';
   document.getElementById('coverageAlertBox').style.display = 'none';
   document.getElementById('jobMetricsStrip').style.display = 'none';
+  const pw = document.getElementById('jobParetoTableWrap'); if (pw) pw.style.display = 'none';
   document.getElementById('jobActions').innerHTML = '';
   document.getElementById('jobBanner').innerHTML = '<div class="notice">任务运行中，日志实时刷新。</div>';
 

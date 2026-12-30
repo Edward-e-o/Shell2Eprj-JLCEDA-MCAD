@@ -1,39 +1,60 @@
 # Shell2Eprj：嘉立创板壳防废板
 
-MIT License · Python 3.11+ · 当前版本 `v2.0.0-rc` · 仓库 `Edward-e-o/Shell2Eprj-JLCEDA-MCAD`
+MIT License · Python 3.11+ · 当前版本 `v3.0-rc` · 仓库 `Edward-e-o/Shell2Eprj-JLCEDA-MCAD`
 
-#嘉立创EDA AI生态热身赛
+#嘉立创EDA AI生态热身赛 · 赛道方向：**板壳结构协同助手**
 
-`Shell2Eprj` 是面向嘉立创 EDA 专业版 `.eprj3`/`.epro2` 明文工程的 ECAD–MCAD 协同编译器与防废板回写插件。项目与嘉立创官方只读正向造壳扩展 `eext-pcb-enclosure-generator`（“壳作”）互补，聚焦持续改版后的增量几何编译、3D 干涉闭环自愈、接插件插拔空间核验、外部外壳反推 PCB 限高 DRC 以及下单前可制造性（DfAM）门禁。
+> **诚实边界声明**：本工具编译的是机、电、热、结构约束和可制造 PCB 布局骨架，不做铜线自动布线，也不生成原理图；产出的 `.eprj3` 可直接在嘉立创 EDA 专业版中打开继续手工或 AI 辅助布线。温升采用一维集总热阻网络估算（默认温升误差带 `±25%` 且最低 `±2.0°C`，经单点实测标定后可收窄至 `≤10%`，不构成三维 CFD 联合仿真）。每项能力均配一条可复现命令，每个参数均标注一手来源（[docs/SOURCES.md](docs/SOURCES.md)）或标为外置可覆盖项（[config/materials_override.json](config/materials_override.json) / [config/pricing_override.json](config/pricing_override.json)）。
+
+`Shell2Eprj` 是面向嘉立创 EDA 专业版 `.eprj3`/`.epro2` 明文工程的机电热板壳协同编译器与防废板回写插件。与嘉立创官方正向造壳扩展 `eext-pcb-enclosure-generator`（“壳作”）互补，覆盖**整机指标正向骨架生成**、**4 方案机电热 Pareto 权衡（超 HDT 硬约束门禁）**、**持续改版增量 ECO 与 MCAD 归属锁**、**3D 干涉与插拔包络自动自愈**以及**外部外壳反推 PCB 限高 DRC**。
 
 ![Shell2Eprj v2.0 实测总览](docs/screenshots/v20_compiler_overview.png)
 
 ## 30 秒快速上手
 
 ```powershell
-# 1. 一键造壳与全量体检（贴形/圆形双壳 + 插拔包络 + DfAM 与报价 + shell.lock.json + <2 KB 回执）
+# [v3.0] 1. 整机指标正向生成可制造 .eprj3 PCB 骨架（板框/M3孔/PROHIBIT/限高/开窗/TIM）+ 4 方案外壳与 2→0 溢出重排
+python -m shell2eprj.cli co-design --input tests/cases/case08_codesign_overflow/codesign_input.json --out-dir out_codesign --auto-relocate
+
+# [v3.0] 2. 对任意 .eprj3 求解 4 方案机电热 Pareto 前沿（支持极限缩体 --shrink-pct 20 与功耗倍增 --power-mult 2.0）
+python -m shell2eprj.cli pareto --eprj3 tests/fixtures/industrial_controller_board/industrial_controller_board.eprj3 --out-dir out_pareto
+
+# [v3.0] 3. 单点热电偶实测标定（5Ω/4V≈3W 电阻实测 T_src/T_case/T_amb，计算 k_cal 并校验标定后误差 ≤10%）
+python -m shell2eprj.cli calibrate --input <thermal_calibration.json> --out-dir out_cal
+
+# 4. 一键造壳与全量体检（贴形/圆形双壳 + 插拔包络 + DfAM 与报价 + shell.lock.json + <2 KB 回执）
 python -m shell2eprj.cli autopilot --eprj3 <your_board.eprj3> --process fdm
 
-# 2. WP5 增量改版编译与 MCAD 特征锁审批（命中 .brep 缓存，保护锁定特征）
+# 5. WP5 增量改版编译与 MCAD 特征锁审批（命中 .brep 缓存，保护锁定特征）
 python -m shell2eprj.cli eco --eprj3 <your_board.eprj3> --out-dir <out_dir>
 
-# 3. WP6 ECIP 撞壳自动自愈（最多 3 轮确定性归零干涉，输出可回放 heal_trace.json）
+# 6. WP6 ECIP 撞壳自动自愈（最多 3 轮确定性归零干涉，输出可回放 heal_trace.json）
 python -m shell2eprj.cli heal --eprj3 <your_board.eprj3> --process fdm
 
-# 4. 带四重自检导出 3D STEP（缺高危开关/接口或覆盖率不足自动隔离拦截）
+# 7. 带四重自检导出 3D STEP（缺高危开关/接口或覆盖率不足自动隔离拦截）
 python -m shell2eprj.cli export-step --project <your_board.eprj3>
 
-# 5. 下单前无壳体检门禁（仅需单个工程文件，适合人工出厂检查或 CI 集成）
+# 8. 下单前无壳体检门禁（仅需单个工程文件，适合人工出厂检查或 CI 集成）
 python -m shell2eprj.cli gate-check --project <your_board.eprj3>
 
-# 6. 打开中文图形化插件工作台（Windows 可直接双击根目录 启动_Shell2Eprj插件工作台.bat）
+# 9. 打开中文图形化插件工作台（Windows 可直接双击根目录 启动_Shell2Eprj插件工作台.bat）
 python -m shell2eprj.cli ui
 
-# 7. 运行快速自动化验收套件（单测 + WP5–WP8 + 语义缺模 + 导出自检 + 门禁 + 6 案例复核）
+# 10. 运行快速自动化验收套件（全部单元测试 + WP5–WP13 + MCP 容错 + 8 案例与基线复核）
 python tests/run_full_verification.py --fast
 ```
 
-> 5 分钟复现步骤见 [docs/QUICKSTART_5MIN.md](docs/QUICKSTART_5MIN.md)；硬件仓库 PR 自动门禁模板见 [.github/workflows/shell2eprj-gate-template.yml](.github/workflows/shell2eprj-gate-template.yml)。
+> 目标验收表与逐项运行证据见 [ACCEPTANCE_MATRIX.md](ACCEPTANCE_MATRIX.md)；6 块开源大板 813 器件全量 v3.0 Pareto 实测基线见 [docs/V30_6BOARDS_PARETO_BASELINE.md](docs/V30_6BOARDS_PARETO_BASELINE.md)；5 分钟复现步骤见 [docs/QUICKSTART_5MIN.md](docs/QUICKSTART_5MIN.md)。
+
+## v3.0 核心升级（WP9–WP13 机电热协同与正向骨架编译）
+
+| 模块 | 实现文件与入口 | 核心能力与量化实测证据 |
+| --- | --- | --- |
+| **WP9 1D 热阻网络** | [thermal_physics.py](src/shell2eprj/thermal_physics.py) · [docs/SOURCES.md](docs/SOURCES.md) | 识别功率器件 + 多层 PCB 扩展热阻 + Churchill-Chu 自然对流 + 辐射 + 浮力烟囱双口通流 + CNC Al6061 一体 TIM 凸台并联导热；强制附带温升 `±25%`（`≥±2.0°C`）误差带与超 HDT 报警 |
+| **WP10 结构力学与阶梯 B-Rep** | [structural_mechanics.py](src/shell2eprj/structural_mechanics.py) · [conformal_shell.py](src/shell2eprj/conformal_shell.py) | BASF 悬臂梁卡扣（含 FDM 各向异性折减 `k_aniso=0.65`，CNC 自动回退纯螺钉）+ Roark 30 N 顶盖挠度与避障加强筋 + 阶梯缩体屋顶 + `.epcb2` 原生 `PROHIBIT` / `TIM` 写回（5/5 B-Rep 单测通过） |
+| **WP11 四方案机电热 Pareto** | [pareto_coopt.py](src/shell2eprj/pareto_coopt.py) · CLI `pareto` / MCP `pareto` | 并行求解 `S1_ULTRA_COMPACT` / `S2_CHIMNEY_VENTED` / `S3_AL6061_TIM_COLD` / `S4_MOLD_READY_DFM`，严格剔除超 HDT 或撞壳不可行解；塑料 5000 件标「转注塑」，CNC 保持金属批价；已在 **6 块公开开源真板（813 器件，24 组真 B-Rep 壳体）** 完成基线 + 缩体 `-20%` / 功耗 `×2` / 接口重排实测（[基线报告](docs/V30_6BOARDS_PARETO_BASELINE.md)） |
+| **WP12 离线 STL 热力 3D HTML** | [report_3d_html.py](src/shell2eprj/report_3d_html.py) | 纯标准库解析降采样真实 STL 网格 + X/Y/Z 三轴剖切 + 器件稳态热力场 + Pareto 对比矩阵 + `ASSUMED` 外置参数黄色标注与 `±20%` 敏感度提示 |
+| **WP13 整机正向协同与热标定** | [co_design.py](src/shell2eprj/co_design.py) · [calibrate.py](src/shell2eprj/calibrate.py) · CLI `co-design` / `calibrate` | ① 确定性输入 `codesign_input.json` → 逐字节可复现 `.eprj3` 骨架（板框、安装孔、PROHIBIT 禁布区、限高、开窗与 TIM 标注，通过 `lceda-pro format validate` 0 错误）+ 短边溢出 `2 → 0` 自动重排 + 4 方案外壳（`<2 KB` 回执，详见公开 Case 08）；② 外置 `config/*_override.json` 与单点热电偶标定工具（`≤10%` 门禁） |
 
 ## 核心模块（v2.0 编译器管线）
 
@@ -146,7 +167,9 @@ python tests/run_full_verification.py --fast
 | [docs/EEXT_INSTALL_10MIN.md](docs/EEXT_INSTALL_10MIN.md) | 嘉立创 EDA 专业版 `.eext` 原生插件安装指南 |
 | [docs/COMPETITOR_DIFFERENTIATION.md](docs/COMPETITOR_DIFFERENTIATION.md) | 与官方 `eext-pcb-enclosure-generator` 的源码级互补对比 |
 | [docs/REAL_OPEN_SOURCE_BENCHMARK.md](docs/REAL_OPEN_SOURCE_BENCHMARK.md) | 第三方开源真板无壳出厂门禁实测明细（5 块板 554 颗器件） |
-| [ACCEPTANCE_SUMMARY.html](ACCEPTANCE_SUMMARY.html) / [ACCEPTANCE_MATRIX.md](ACCEPTANCE_MATRIX.md) | 6 大真机案例 46/46 断言总验收表 |
+| [ACCEPTANCE_SUMMARY.html](ACCEPTANCE_SUMMARY.html) / [ACCEPTANCE_MATRIX.md](ACCEPTANCE_MATRIX.md) | 8 大案例与官方赛道关键词逐项验收总表 |
+| [docs/V30_6BOARDS_PARETO_BASELINE.md](docs/V30_6BOARDS_PARETO_BASELINE.md) | 6 块开源真板 813 器件全量 v3.0 Pareto 实测基线 |
+| [docs/SOURCES.md](docs/SOURCES.md) | 工程公式、材料 TDS 与外置 `ASSUMED` 覆盖配置溯源 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 社区众测复现打卡与贡献流程 |
 
 <details>

@@ -163,6 +163,20 @@ def _collect_gallery() -> list[dict]:
         return items
     case_specs = [
         (
+            "case08_codesign_overflow",
+            "case08_summary.json",
+            "compact_edge_node_pareto_3d_report.html",
+            "Case 08 · 整机指标正向生成 .eprj3 骨架与短边 2→0 溢出重排",
+            "公开零依赖复现 · lceda-pro format validate 零错 · 4 方案真 B-Rep 外壳",
+        ),
+        (
+            "case07_pareto_coopt",
+            "case07_summary.json",
+            "01_baseline/smart_knee_brace_v11_pareto_3d_report.html",
+            "Case 07 · 四方案机电热 Pareto 与动态约束压测（63 件真板）",
+            "缩体 -20% / 功耗 ×2 / 接口重排 · 超 HDT 硬约束门禁 · 4/4 真 B-Rep 零干涉",
+        ),
+        (
             "case05_smart_knee_brace",
             "case05_knee_brace_report.json",
             "case05_knee_brace_3d_report.html",
@@ -433,41 +447,85 @@ class JobManager:
     def _run_worker(self, job_id: str, payload: dict[str, Any]) -> None:
         try:
             task = str(payload.get("task") or "").strip()
-            raw_proj = str(payload.get("eprj3_path") or "").strip()
-            if not raw_proj:
-                raise ValueError("请先选择一个嘉立创工程文件（.eprj3 或 .epro2）")
-            proj_path = Path(raw_proj)
-            if not proj_path.exists():
-                raise FileNotFoundError(f"找不到工程文件：{proj_path}")
-
             stamp = time.strftime("%Y%m%d_%H%M%S")
             out_dir_str = str(payload.get("out_dir") or "").strip()
             out_dir = Path(out_dir_str) if out_dir_str else (CASES_DIR / "_studio_runs" / f"{task}_{stamp}")
             out_dir.mkdir(parents=True, exist_ok=True)
             self._update(job_id, out_dir=str(out_dir))
 
-            # Safety: always work on a safe copy if editing/importing, and auto-convert .epro2 -> .eprj3!
-            if proj_path.suffix.lower() == ".epro2":
-                self._append_log(job_id, f"检测到旧版 .epro2 归档，正在调用嘉立创 EDA 无损转换为可编辑 .eprj3 副本...")
-                bridge = JlcedaCliBridge(self.exe_path)
-                conv = bridge.convert_epro2_to_eprj3(proj_path, out_dir / "converted_eprj3")
-                if not conv.get("ok") or not conv.get("eprj3_path"):
-                    raise RuntimeError(f".epro2 转换失败：{conv}")
-                proj_path = Path(conv["eprj3_path"])
-                self._append_log(job_id, f"转换成功：{proj_path}（选中 PCB：{conv.get('chosen_pcb')}）")
-            elif task in ("import-shell", "build-enclosure", "resolve-conflict", "autopilot") and payload.get("safe_copy", True):
-                # Clone so user's original project is NEVER modified in-place
-                from .eprj3_io import clone_eprj3_project
-                work_proj_dir = out_dir / "work_project_copy"
-                self._append_log(job_id, f"正在创建安全工作副本（绝不改动原工程）：{work_proj_dir}")
-                proj_path, _ = clone_eprj3_project(proj_path.parent, work_proj_dir, f"{proj_path.stem}_work")
+            proj_path: Path | None = None
+            if task != "co-design":
+                raw_proj = str(payload.get("eprj3_path") or "").strip()
+                if not raw_proj:
+                    raise ValueError("请先选择一个嘉立创工程文件（.eprj3 或 .epro2）")
+                proj_path = Path(raw_proj)
+                if not proj_path.exists():
+                    raise FileNotFoundError(f"找不到工程文件：{proj_path}")
 
-            self._update(job_id, eprj3_used=str(proj_path))
+                # Safety: always work on a safe copy if editing/importing, and auto-convert .epro2 -> .eprj3!
+                if proj_path.suffix.lower() == ".epro2":
+                    self._append_log(job_id, "检测到旧版 .epro2 归档，正在调用嘉立创 EDA 无损转换为可编辑 .eprj3 副本...")
+                    bridge = JlcedaCliBridge(self.exe_path)
+                    conv = bridge.convert_epro2_to_eprj3(proj_path, out_dir / "converted_eprj3")
+                    if not conv.get("ok") or not conv.get("eprj3_path"):
+                        raise RuntimeError(f".epro2 转换失败：{conv}")
+                    proj_path = Path(conv["eprj3_path"])
+                    self._append_log(job_id, f"转换成功：{proj_path}（选中 PCB：{conv.get('chosen_pcb')}）")
+                elif task in ("import-shell", "build-enclosure", "resolve-conflict", "autopilot") and payload.get("safe_copy", True):
+                    # Clone so user's original project is NEVER modified in-place
+                    from .eprj3_io import clone_eprj3_project
+                    work_proj_dir = out_dir / "work_project_copy"
+                    self._append_log(job_id, f"正在创建安全工作副本（绝不改动原工程）：{work_proj_dir}")
+                    proj_path, _ = clone_eprj3_project(proj_path.parent, work_proj_dir, f"{proj_path.stem}_work")
+
+                self._update(job_id, eprj3_used=str(proj_path))
+
             report_json = out_dir / f"{task}_report.json"
 
             cmd_prefix = _detect_cad_python_cmd()
             cli_args = ["-m", "shell2eprj.cli", task]
-            if task == "audit-3d":
+            if task == "co-design":
+                raw_spec = payload.get("codesign_json")
+                if isinstance(raw_spec, str):
+                    spec_text = raw_spec.strip()
+                    if not spec_text:
+                        raise ValueError("请填写整机指标 JSON（codesign_input.json）")
+                    json.loads(spec_text)
+                elif isinstance(raw_spec, dict):
+                    spec_text = json.dumps(raw_spec, ensure_ascii=False, indent=2)
+                else:
+                    raise ValueError("请填写有效的整机指标 JSON")
+                spec_path = out_dir / "codesign_input.json"
+                spec_path.write_text(spec_text, encoding="utf-8")
+                cd_out = out_dir / "codesign_out"
+                report_json = cd_out / "codesign_receipt.json"
+                cli_args += [
+                    "--input", str(spec_path),
+                    "--out-dir", str(cd_out),
+                    "--exe", str(self.exe_path),
+                ]
+                if payload.get("process"):
+                    cli_args += ["--process", str(payload["process"])]
+                if payload.get("auto_relocate_overflow") is True:
+                    cli_args.append("--auto-relocate")
+                if payload.get("build_geometry") is True:
+                    cli_args.append("--build-geometry")
+            elif task == "pareto":
+                assert proj_path is not None
+                par_out = out_dir / "pareto_out"
+                report_json = par_out / f"{proj_path.stem}_coopt_receipt.json"
+                cli_args += [
+                    "--eprj3", str(proj_path),
+                    "--out-dir", str(par_out),
+                    "--shrink-pct", str(payload.get("shrink_target_pct", 0.0)),
+                    "--power-mult", str(payload.get("power_multiplier", 1.0)),
+                    "--pcb-layers", str(int(payload.get("pcb_layers", 4))),
+                ]
+                if payload.get("board_step_path"):
+                    cli_args += ["--board-step", str(payload["board_step_path"])]
+                if payload.get("build_geometry") is True:
+                    cli_args.append("--build-geometry")
+            elif task == "audit-3d":
                 cli_args += ["--eprj3", str(proj_path), "--out-report", str(report_json), "--exe", str(self.exe_path)]
                 if payload.get("shell_step_path"):
                     cli_args += ["--shell-step", str(payload["shell_step_path"])]
@@ -614,7 +672,7 @@ class JobManager:
 
             html_path = report_json.with_name(report_json.stem.replace("_report", "") + "_3d_report.html")
             if not html_path.exists():
-                for pat in ("*_autopilot_3d.html", "*.export_self_check.html", "gate_report.html", "*_3d_report.html", "*_3d.html"):
+                for pat in ("*_pareto_3d_report.html", "*_autopilot_3d.html", "*.export_self_check.html", "gate_report.html", "*_3d_report.html", "*_3d.html"):
                     hits = sorted(out_dir.rglob(pat))
                     if hits:
                         html_path = hits[0]
@@ -629,15 +687,29 @@ class JobManager:
                     html_url = f"/abs-report?path={urllib.parse.quote(str(html_path))}"
 
             parsed_result = None
+            if not report_json.exists() and task == "pareto":
+                rec_hits = sorted(out_dir.rglob("*_coopt_receipt.json"))
+                if rec_hits:
+                    report_json = rec_hits[0]
             if report_json.exists():
                 try:
                     parsed_result = json.loads(report_json.read_text(encoding="utf-8"))
                 except Exception:
                     pass
 
-            if rc == 0 or (rc == 2 and task in ("gate-check", "export-step", "autopilot", "eco", "heal") and parsed_result):
+            if task == "co-design" and isinstance(parsed_result, dict) and parsed_result.get("eprj3"):
+                cand_eprj = Path(str(parsed_result["eprj3"]))
+                if not cand_eprj.is_file():
+                    hits_eprj = sorted(out_dir.rglob("*.eprj3"))
+                    if hits_eprj:
+                        cand_eprj = hits_eprj[0]
+                if cand_eprj.is_file():
+                    proj_path = cand_eprj
+                    self._update(job_id, eprj3_used=str(proj_path))
+
+            if rc == 0 or (rc == 2 and task in ("gate-check", "export-step", "autopilot", "eco", "heal", "co-design", "pareto") and parsed_result):
                 blocked = rc == 2
-                # Attach real evidence-backed v2.0 metrics when present on disk (never invented!)
+                # Attach real evidence-backed v2.0 / v3.0 metrics when present on disk (never invented!)
                 v2_metrics: dict[str, Any] = {}
                 if isinstance(parsed_result, dict):
                     if isinstance(parsed_result.get("metrics"), dict):
@@ -646,6 +718,21 @@ class JobManager:
                         v2_metrics["before_clashes"] = parsed_result.get("before_clashes")
                         v2_metrics["after_clashes"] = parsed_result.get("after_clashes")
                         v2_metrics["healed"] = parsed_result.get("healed")
+                    elif task in ("co-design", "pareto"):
+                        front = parsed_result.get("pareto_frontier") or []
+                        v2_metrics["pareto_frontier"] = ", ".join(str(x) for x in front) if front else "无可行前沿"
+                        v2_metrics["receipt_bytes"] = parsed_result.get("receipt_bytes") or (report_json.stat().st_size if report_json.exists() else None)
+                        if task == "co-design":
+                            v2_metrics["overflow_before"] = parsed_result.get("overflow_before")
+                            v2_metrics["overflow_after"] = parsed_result.get("overflow_after")
+                            v2_metrics["format_validated"] = parsed_result.get("format_validated")
+                            mrg = parsed_result.get("margins") or {}
+                            v2_metrics["thermal_margin_c"] = mrg.get("thermal_c")
+                            v2_metrics["edge_margin_mm"] = mrg.get("edge_mm")
+                            v2_metrics["height_margin_mm"] = mrg.get("height_mm")
+                            v2_metrics["shells"] = parsed_result.get("shells") or []
+                        else:
+                            v2_metrics["shells"] = parsed_result.get("schemes") or []
                 for dq_hit in sorted(out_dir.rglob("dfam_quote.json")):
                     try:
                         dq = json.loads(dq_hit.read_text(encoding="utf-8"))
@@ -666,7 +753,11 @@ class JobManager:
                     status="done",
                     finished_at=time.strftime("%H:%M:%S"),
                     result={
-                        "summary": (parsed_result or {}).get("summary") or (parsed_result or {}).get("next_action") or ("需人工确认/拦截" if blocked else "执行完成"),
+                        "summary": (parsed_result or {}).get("summary") or (parsed_result or {}).get("next_action") or (
+                            f"前沿方案: {', '.join((parsed_result or {}).get('pareto_frontier') or []) or '无'}"
+                            if task in ("co-design", "pareto")
+                            else ("需人工确认/拦截" if blocked else "执行完成")
+                        ),
                         "blocked": blocked,
                         "status_code": (parsed_result or {}).get("status"),
                         "v2_metrics": v2_metrics,
@@ -678,7 +769,7 @@ class JobManager:
                         "report_json": str(report_json) if report_json.exists() else None,
                         "report_html": str(html_path) if html_path.exists() else None,
                         "out_dir": str(out_dir),
-                        "eprj3_used": str(proj_path),
+                        "eprj3_used": str(proj_path) if proj_path else None,
                     },
                     report_html_url=html_url,
                 )
@@ -750,7 +841,7 @@ def make_handler(job_mgr: JobManager, exe_path: Path):
                 self._json({
                     "ok": True,
                     "service": "shell2eprj-studio",
-                    "version": "1.1.1",
+                    "version": "3.0.0-rc",
                     "jlceda_exe": str(exe_path),
                     "jlceda_exists": exe_path.exists(),
                     "eext_exists": EXTENSION_EEXT.exists(),

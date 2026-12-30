@@ -73,7 +73,7 @@ assert names == ["shell2eprj_audit_3d", "shell2eprj_import_shell",
                  "shell2eprj_build_enclosure", "shell2eprj_resolve_conflict",
                  "shell2eprj_inspect_eprj3", "shell2eprj_gate_check",
                  "shell2eprj_export_step", "design_enclosure",
-                 "heal", "eco_update"], names
+                 "heal", "eco_update", "pareto", "co_design"], names
 resolve_schema = [t for t in listing["result"]["tools"]
                   if t["name"] == "shell2eprj_resolve_conflict"][0]["inputSchema"]
 assert "shell_step_path" in resolve_schema["properties"]
@@ -189,5 +189,30 @@ assert "out_dir" in gate_bad_call["result"]["content"][0]["text"], gate_bad_call
 
 assert normalize_tool_call("自愈", {"project": "C:/a.eprj3"}, TOOLS)["tool"] == "heal"
 assert normalize_tool_call("增量更新", {"project": "C:/a.eprj3", "dir": "C:/out"}, TOOLS)["tool"] == "eco_update"
+
+# ------------------------------------------- 5. v3.0 pareto & co_design ---
+par_norm = normalize_tool_call(
+    "多方案优化",
+    {"project": "C:/work/board.eprj3", "shrink_pct": "20", "power_mult": "2.0"},
+    TOOLS,
+)
+assert par_norm["tool"] == "pareto" and par_norm["compat_ok"] is True, par_norm
+assert par_norm["arguments"]["eprj3_path"] == "C:/work/board.eprj3"
+assert par_norm["arguments"]["shrink_target_pct"] == 20.0
+assert par_norm["arguments"]["power_multiplier"] == 2.0
+
+cd_norm = normalize_tool_call(
+    "正向协同",
+    {"input": "C:/work/spec.json", "output_dir": "C:/work/cd_out", "process": "3d打印", "auto_relocate": "yes"},
+    TOOLS,
+)
+assert cd_norm["tool"] == "co_design" and cd_norm["compat_ok"] is True, cd_norm
+assert cd_norm["arguments"]["input_json"] == "C:/work/spec.json"
+assert cd_norm["arguments"]["out_dir"] == "C:/work/cd_out"
+assert cd_norm["arguments"]["process"] == "fdm"
+assert cd_norm["arguments"]["auto_relocate_overflow"] is True
+
+cd_bad = normalize_tool_call("co-design", {"input": "C:/work/spec.json"}, TOOLS)
+assert cd_bad["compat_ok"] is False and "out_dir" in cd_bad["repair_hint"], cd_bad
 
 print("MODEL_COMPAT_OK")
