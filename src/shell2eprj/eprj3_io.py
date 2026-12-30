@@ -5,12 +5,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import re
 import shutil
 import uuid
 from pathlib import Path
+from typing import Any
 
 MIL_TO_MM = 0.0254
 MM_TO_MIL = 1.0 / 0.0254
@@ -1006,3 +1008,193 @@ class EpcbDocument:
             ident=f"s2e_open_t_{tag}",
         )["id"]
         return {"bracket_id": bracket_id, "centerline_id": tick_id, "text_id": text_id, "layer_id": DOCUMENT_LAYER}
+
+    # ---------- v3.0 原生结构禁布区与导热垫标注 ----------
+    def clear_v3_mechanical_zones(self, prefix: str = "s2e_v3_") -> int:
+        """Idempotently remove prior v3 mechanical keepout regions & TIM annotations matching prefix."""
+        pfx = str(prefix or "s2e_v3_")
+        start = self.pcb_start_idx
+        dropped_region_ids: set[str] = set()
+        for _i, h, _b in self._recs(start):
+            rid = str(h.get("id") or "")
+            if rid.startswith(pfx) and h.get("type") == "REGION":
+                dropped_region_ids.add(rid)
+
+        before = len(self.records)
+        keep: list[tuple] = []
+        for i, it in enumerate(self.records):
+            if i > start and it[0] == "rec":
+                h = it[1]
+                rid = str(h.get("id") or "")
+                if rid.startswith(pfx):
+                    continue
+                if dropped_region_ids and h.get("type") == "RULE_SELECTOR":
+                    if any(reg_id in rid for reg_id in dropped_region_ids):
+                        continue
+            keep.append(it)
+        self.records = keep
+        return before - len(self.records)
+
+    def add_component_keepout_zone_mm(
+        self,
+        name: str,
+        poly_mm: list[tuple[float, float]] | tuple[tuple[float, float], ...],
+        *,
+        layer_id: int = 1,
+        id_prefix: str = "s2e_v3_ko_",
+    ) -> dict[str, Any]:
+        """Write an idempotent native JLCEDA PROHIBIT REGION (prohibitType=['COMPONENT']) in mm."""
+        pts = [(float(p[0]), float(p[1])) for p in (poly_mm or [])]
+        if len(pts) < 3:
+            raise ValueError("poly_mm 至少需要 3 个顶点以构成闭合禁布区多边形")
+        if math.hypot(pts[0][0] - pts[-1][0], pts[0][1] - pts[-1][1]) > 1e-4:
+            pts.append(pts[0])
+
+        pfx = str(id_prefix or "s2e_v3_ko_")
+        lid = int(layer_id)
+        zone_name = str(name)
+        slug = re.sub(r"[^0-9A-Za-z_]+", "_", zone_name).strip("_")[:18] or "zone"
+        hshort = hashlib.sha1(f"{zone_name}:{lid}".encode("utf-8")).hexdigest()[:6]
+        reg_id = f"{pfx}{slug}_{hshort}"
+
+        # Idempotent upsert: remove existing record with same deterministic id or same (prefix, name, layerId)
+        start = self.pcb_start_idx
+        self.records = [
+            it
+            for i, it in enumerate(self.records)
+            if not (
+                i > start
+                and it[0] == "rec"
+                and it[1].get("type") == "REGION"
+                and (
+                    str(it[1].get("id") or "") == reg_id
+                    or (
+                        str(it[1].get("id") or "").startswith(pfx)
+                        and str(it[2].get("name") or "") == zone_name
+                        and int(it[2].get("layerId", 1)) == lid
+                    )
+                )
+            )
+        ]
+
+        poly_mil = self._points_to_path_mil(pts)
+        self._add(
+            "REGION",
+            {
+                "partitionId": "",
+                "groupId": 0,
+                "layerId": lid,
+                "width": 0.2,
+                "prohibitType": ["COMPONENT"],
+                "path": [poly_mil],
+                "locked": False,
+                "name": zone_name,
+                "regionType": "PROHIBIT",
+            },
+            ident=reg_id,
+        )
+        return {
+            "region_id": reg_id,
+            "name": zone_name,
+            "layer_id": lid,
+            "region_type": "PROHIBIT",
+            "prohibit_type": ["COMPONENT"],
+        }
+
+    def add_thermal_tim_annotation_mm(
+        self,
+        designator: str,
+        cx_mm: float,
+        cy_mm: float,
+        width_mm: float,
+        length_mm: float,
+        *,
+        tim_spec: str = "1.0mm 3.0W/mK",
+        temp_c: float | None = None,
+        id_prefix: str = "s2e_v3_tim_",
+    ) -> dict[str, Any]:
+        """Write an idempotent TIM pad bounding box + traceable text label on Document layer (12)."""
+        des = str(designator).strip() or "IC"
+        pfx = str(id_prefix or "s2e_v3_tim_")
+        slug = re.sub(r"[^0-9A-Za-z_]+", "_", des).strip("_")[:16] or "IC"
+        hshort = hashlib.sha1(des.encode("utf-8")).hexdigest()[:6]
+        box_id = f"{pfx}box_{slug}_{hshort}"
+        txt_id = f"{pfx}txt_{slug}_{hshort}"
+
+        # Idempotent upsert for repeated runs on the same designator
+        start = self.pcb_start_idx
+        self.records = [
+            it
+            for i, it in enumerate(self.records)
+            if not (
+                i > start
+                and it[0] == "rec"
+                and str(it[1].get("id") or "") in (box_id, txt_id)
+            )
+        ]
+
+        cx, cy = float(cx_mm), float(cy_mm)
+        hw = 0.5 * max(0.5, float(width_mm))
+        hl = 0.5 * max(0.5, float(length_mm))
+        rect_pts = [
+            (cx - hw, cy - hl),
+            (cx + hw, cy - hl),
+            (cx + hw, cy + hl),
+            (cx - hw, cy + hl),
+            (cx - hw, cy - hl),
+        ]
+
+        spec_str = str(tim_spec).strip()
+        if temp_c is not None:
+            label_text = f"TIM:{des} {spec_str} ({float(temp_c):.1f}C)" if spec_str else f"TIM:{des} ({float(temp_c):.1f}C)"
+        else:
+            label_text = f"TIM:{des} {spec_str}" if spec_str else f"TIM:{des}"
+
+        self._add(
+            "POLY",
+            {
+                "partitionId": "",
+                "groupId": 0,
+                "netName": "",
+                "layerId": DOCUMENT_LAYER,
+                "width": 8.0,
+                "path": self._points_to_path_mil(rect_pts),
+                "locked": False,
+                "zIndex": -1,
+                "specialColor": None,
+                "polyType": "NORMAL",
+            },
+            ident=box_id,
+        )
+        self._add(
+            "STRING",
+            {
+                "partitionId": "",
+                "groupId": 0,
+                "layerId": DOCUMENT_LAYER,
+                "x": mm_to_mil(cx - hw),
+                "y": mm_to_mil(cy + hl + 0.8),
+                "text": label_text,
+                "fontFamily": "Arial",
+                "fontSize": 32,
+                "strokeWidth": 5,
+                "bold": 0,
+                "italic": 0,
+                "origin": "LEFT_TOP",
+                "angle": 0,
+                "reverse": False,
+                "expansion": 0,
+                "mirror": False,
+                "locked": False,
+                "zIndex": -1,
+                "specialColor": None,
+            },
+            ident=txt_id,
+        )
+        return {
+            "box_id": box_id,
+            "text_id": txt_id,
+            "label": label_text,
+            "designator": des,
+            "layer_id": DOCUMENT_LAYER,
+        }

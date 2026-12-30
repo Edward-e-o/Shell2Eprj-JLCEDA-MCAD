@@ -49,6 +49,39 @@ def _pick_thread_spec(hole_dia_mm: float) -> dict[str, Any]:
     }
 
 
+def _build_tim_pad_rows(tim_pads: list[dict[str, Any]] | None, proc: str) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for idx, pad in enumerate(tim_pads or [], start=1):
+        if not isinstance(pad, dict):
+            continue
+        des = str(pad.get("designator") or pad.get("target_designator") or f"TIM{idx}").strip()
+        w_mm = float(pad.get("width_mm") or pad.get("w_mm") or 6.0)
+        l_mm = float(pad.get("length_mm") or pad.get("l_mm") or 6.0)
+        t_mm = float(pad.get("thickness_mm") or pad.get("tim_thickness_mm") or pad.get("tim_gap_mm") or 1.0)
+        k_val = float(pad.get("k_w_mk") or pad.get("tim_k_w_mk") or 3.0)
+        qty = max(1, int(pad.get("qty") or 1))
+        ped_drop = pad.get("pedestal_drop_mm")
+        spec_str = f"{w_mm:.1f}×{l_mm:.1f}×{t_mm:.1f}mm, {k_val:.1f}W/mK, {des}"
+        formula_str = (
+            f"规格 {w_mm:.1f}×{l_mm:.1f}×{t_mm:.1f}mm ({k_val:.1f}W/mK) / 顶壳凸台下沉 {float(ped_drop):.2f}mm"
+            if isinstance(ped_drop, (int, float))
+            else f"规格 {w_mm:.1f}×{l_mm:.1f}×{t_mm:.1f}mm ({k_val:.1f}W/mK, 预压缩 15%~20%)"
+        )
+        rows.append(
+            {
+                "item": f"TIM 导热硅胶垫 ({spec_str})",
+                "thread": "TIM",
+                "length_mm": round(t_mm, 2),
+                "qty": qty,
+                "purpose": f"热源 {des} 顶面至外壳导热凸台界面填充",
+                "formula": formula_str,
+                "mating_hardware": f"{proc.upper()} 上壳一体导热凸台 → {des}",
+                "process": proc.upper(),
+            }
+        )
+    return rows
+
+
 def compute_fastener_bom(
     mounting_holes_mm: list[dict[str, Any]],
     *,
@@ -57,8 +90,9 @@ def compute_fastener_bom(
     wall_thickness_mm: float = 2.0,
     process: str = "fdm",
     engagement_mm: float = 3.5,
+    tim_pads: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Compute exact screw lengths, heat-set inserts, and standoff specs from PCB mounting holes."""
+    """Compute exact screw lengths, heat-set inserts, standoff specs, and optional TIM pads."""
     proc = str(process or "fdm").lower().strip()
     holes = [h for h in (mounting_holes_mm or []) if 1.6 <= float(h.get("diameter_mm", 2.5)) <= 4.5]
     source_kind = "pcb_mounting_holes" if holes else "perimeter_fallback_4x"
@@ -121,21 +155,41 @@ def compute_fastener_bom(
         }
     )
 
-    return {
+    tim_rows = _build_tim_pad_rows(tim_pads, proc)
+    if tim_rows:
+        rows.extend(tim_rows)
+
+    result: dict[str, Any] = {
         "source_kind": source_kind,
         "hole_count": len(holes),
         "process": proc,
         "items": rows,
     }
+    if tim_pads is not None:
+        result["tim_pad_count"] = len(tim_rows)
+        result["tim_pads"] = tim_rows
+    return result
 
 
-def write_fastener_bom_csv(bom: dict[str, Any], out_csv: Path) -> Path:
+def write_fastener_bom_csv(
+    bom: dict[str, Any],
+    out_csv: Path,
+    *,
+    tim_pads: list[dict[str, Any]] | None = None,
+) -> Path:
     out_csv = Path(out_csv)
     out_csv.parent.mkdir(parents=True, exist_ok=True)
     fields = ["item", "thread", "length_mm", "qty", "purpose", "mating_hardware", "formula", "process"]
+    rows = list(bom.get("items") or [])
+    if tim_pads:
+        proc = str(bom.get("process") or "fdm").lower().strip()
+        existing_items = {str(r.get("item") or "") for r in rows}
+        for tr in _build_tim_pad_rows(tim_pads, proc):
+            if tr["item"] not in existing_items:
+                rows.append(tr)
     with open(out_csv, "w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=fields)
         w.writeheader()
-        for row in bom.get("items") or []:
+        for row in rows:
             w.writerow({k: row.get(k, "") for k in fields})
     return out_csv
