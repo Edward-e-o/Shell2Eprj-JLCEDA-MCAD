@@ -659,3 +659,229 @@ def analyze_enclosure_dfam_and_quote(
         "eco_cost_delta_pct": eco_delta_pct,
         "eco_risk_change": eco_risk_change,
     }
+
+
+def _extract_outer_dims_mm(outer_bbox_mm: Any) -> tuple[float, float, float]:
+    """Normalize outer bounding box specification into (sx_mm, sy_mm, sz_mm)."""
+    if isinstance(outer_bbox_mm, dict):
+        if "min_x" in outer_bbox_mm and "max_x" in outer_bbox_mm:
+            return (
+                max(5.0, abs(float(outer_bbox_mm["max_x"]) - float(outer_bbox_mm["min_x"]))),
+                max(5.0, abs(float(outer_bbox_mm["max_y"]) - float(outer_bbox_mm["min_y"]))),
+                max(3.0, abs(float(outer_bbox_mm["max_z"]) - float(outer_bbox_mm["min_z"]))),
+            )
+        if "min" in outer_bbox_mm and "max" in outer_bbox_mm:
+            mn, mx = outer_bbox_mm["min"], outer_bbox_mm["max"]
+            return (
+                max(5.0, abs(float(mx[0]) - float(mn[0]))),
+                max(5.0, abs(float(mx[1]) - float(mn[1]))),
+                max(3.0, abs(float(mx[2]) - float(mn[2]))),
+            )
+        for kx, ky, kz in (("lx_mm", "ly_mm", "lz_mm"), ("width_mm", "length_mm", "height_mm"), ("x", "y", "z")):
+            if kx in outer_bbox_mm and ky in outer_bbox_mm and kz in outer_bbox_mm:
+                return (
+                    max(5.0, float(outer_bbox_mm[kx])),
+                    max(5.0, float(outer_bbox_mm[ky])),
+                    max(3.0, float(outer_bbox_mm[kz])),
+                )
+    if isinstance(outer_bbox_mm, (tuple, list)):
+        if len(outer_bbox_mm) >= 6:
+            return (
+                max(5.0, abs(float(outer_bbox_mm[3]) - float(outer_bbox_mm[0]))),
+                max(5.0, abs(float(outer_bbox_mm[4]) - float(outer_bbox_mm[1]))),
+                max(3.0, abs(float(outer_bbox_mm[5]) - float(outer_bbox_mm[2]))),
+            )
+        if len(outer_bbox_mm) >= 3:
+            return (
+                max(5.0, float(outer_bbox_mm[0])),
+                max(5.0, float(outer_bbox_mm[1])),
+                max(3.0, float(outer_bbox_mm[2])),
+            )
+    return (60.0, 45.0, 20.0)
+
+
+def _classify_opening_side(op: dict[str, Any]) -> str | None:
+    """Map an opening record to one of ('left', 'right', 'front', 'back'), or None if Z-axial."""
+    nrm = op.get("normal") if op.get("normal") is not None else op.get("outward_normal")
+    if isinstance(nrm, (tuple, list)) and len(nrm) >= 2:
+        nx, ny = float(nrm[0]), float(nrm[1])
+        nz = float(nrm[2]) if len(nrm) >= 3 else 0.0
+        if abs(nz) > max(abs(nx), abs(ny)) and abs(nz) > 0.5:
+            return None
+        if max(abs(nx), abs(ny)) > 1.0e-4:
+            if abs(nx) >= abs(ny):
+                return "right" if nx >= 0.0 else "left"
+            return "back" if ny >= 0.0 else "front"
+
+    raw_side = str(op.get("side") or op.get("direction") or op.get("face") or "").lower().strip()
+    if raw_side:
+        if raw_side in ("left", "-x", "west"):
+            return "left"
+        if raw_side in ("right", "+x", "east"):
+            return "right"
+        if raw_side in ("front", "-y", "south"):
+            return "front"
+        if raw_side in ("back", "rear", "+y", "north"):
+            return "back"
+        if raw_side in ("top", "bottom", "+z", "-z", "roof", "floor", "lid"):
+            return None
+
+    raw_edge = str(op.get("edge") or "").lower().strip()
+    if raw_edge in ("left", "-x"):
+        return "left"
+    if raw_edge in ("right", "+x"):
+        return "right"
+    if raw_edge in ("front", "bottom", "-y"):
+        return "front"
+    if raw_edge in ("back", "top", "+y"):
+        return "back"
+    return None
+
+
+def _extract_opening_z_range(op: dict[str, Any]) -> tuple[float, float] | None:
+    zr = op.get("z_range_mm")
+    if isinstance(zr, (tuple, list)) and len(zr) >= 2:
+        z0, z1 = float(zr[0]), float(zr[1])
+        return (min(z0, z1), max(z0, z1))
+    if op.get("z_min_mm") is not None and op.get("z_max_mm") is not None:
+        z0, z1 = float(op["z_min_mm"]), float(op["z_max_mm"])
+        return (min(z0, z1), max(z0, z1))
+    if op.get("z0") is not None and op.get("z1") is not None:
+        z0, z1 = float(op["z0"]), float(op["z1"])
+        return (min(z0, z1), max(z0, z1))
+    if op.get("z0_mm") is not None and op.get("z1_mm") is not None:
+        z0, z1 = float(op["z0_mm"]), float(op["z1_mm"])
+        return (min(z0, z1), max(z0, z1))
+    h = op.get("height_mm", op.get("dz_mm"))
+    cz = None
+    if isinstance(op.get("center_mm"), (tuple, list)) and len(op["center_mm"]) >= 3:
+        cz = float(op["center_mm"][2])
+    elif op.get("z_mm") is not None:
+        cz = float(op["z_mm"])
+    elif op.get("center_z_mm") is not None:
+        cz = float(op["center_z_mm"])
+    if cz is not None and h is not None:
+        half_h = 0.5 * abs(float(h))
+        return (cz - half_h, cz + half_h)
+    return None
+
+
+def estimate_volume_production_curve(
+    outer_bbox_mm: Any,
+    openings: list[dict[str, Any]] | None,
+    split_z_mm: float,
+    single_unit_quote_cny: float,
+    process: str = "fdm",
+    qtys: tuple[int, ...] | list[int] = (1, 100, 1000, 5000),
+) -> dict[str, Any]:
+    """Estimate 3D-print/CNC vs rapid injection-molding amortized unit cost curve & breakeven quantity.
+
+    Side-wall openings whose Z-interval crosses ``split_z_mm`` are formed by upper/lower mold kiss-off
+    (shut-off) without sliders; enclosed windows trapped strictly above or below ``split_z_mm`` require
+    side-action core sliders (+2200 CNY per unique side direction, 0..4).
+    """
+    proc_key = _resolve_process_key(process)
+    sx, sy, sz = _extract_outer_dims_mm(outer_bbox_mm)
+    split_z = float(split_z_mm)
+    unit_1 = max(1.0, float(single_unit_quote_cny))
+
+    tol_z = 0.05
+    trapped_by_side: set[str] = set()
+    kiss_off_count = 0
+    trapped_count = 0
+
+    for op in openings or []:
+        if not isinstance(op, dict):
+            continue
+        side = _classify_opening_side(op)
+        if side is None:
+            continue
+        z_rng = _extract_opening_z_range(op)
+        if z_rng is None:
+            continue
+        z0, z1 = z_rng
+        # Crosses or touches parting plane -> core/cavity shut-off (no side slider needed)
+        if z0 <= split_z + tol_z and z1 >= split_z - tol_z:
+            kiss_off_count += 1
+        else:
+            trapped_count += 1
+            trapped_by_side.add(side)
+
+    canonical_sides = ("left", "right", "front", "back")
+    slider_sides = [s for s in canonical_sides if s in trapped_by_side]
+    slider_count = len(slider_sides)
+
+    # Rapid MUD aluminum / P20 pre-hardened steel core-cavity insert base cost + 2200 CNY/slider
+    proj_area_cm2 = (sx * sy) / 100.0
+    env_vol_cm3 = (sx * sy * sz) / 1000.0
+    base_mold = 6800.0 + 45.0 * proj_area_cm2 + 8.0 * env_vol_cm3
+    mold_cost_cny = base_mold + 2200.0 * slider_count
+
+    # Per-shot ABS/PC-ABS material + injection press cycle cost
+    est_part_mass_g = max(3.0, 0.22 * env_vol_cm3 * 1.05)
+    shot_base_cny = 1.15 + 0.022 * est_part_mass_g
+
+    def _print_unit_at_qty(q: int) -> float:
+        qf = max(1, int(q))
+        # Smooth asymptotic batch discount: 1.00 at Q=1 -> ~0.82 at Q=100 -> ~0.785 at Q=1000+
+        disc = 0.78 + 0.22 / (1.0 + 0.045 * (qf - 1))
+        return unit_1 * disc
+
+    def _mold_unit_at_qty(q: int) -> float:
+        qf = max(1, int(q))
+        # Small press setup waste drops rapidly with run size
+        shot_q = shot_base_cny * (1.0 + 0.35 / math.sqrt(float(qf)))
+        return (mold_cost_cny / float(qf)) + shot_q
+
+    alt_label = "cnc" if proc_key == "cnc_al6061" else "3d_print"
+    curve: list[dict[str, Any]] = []
+    for raw_q in qtys:
+        q = max(1, int(raw_q))
+        p_unit = round(_print_unit_at_qty(q), 2)
+        m_unit = round(_mold_unit_at_qty(q), 2)
+        rec = "injection_molding" if m_unit < p_unit else alt_label
+        curve.append(
+            {
+                "qty": q,
+                "print_unit_cny": p_unit,
+                "mold_unit_cny": m_unit,
+                "recommended": rec,
+            }
+        )
+
+    # Exact integer breakeven quantity where amortized injection unit cost first drops strictly below print/CNC
+    breakeven_qty: int | None = None
+    hi_bound = 200000
+    if _mold_unit_at_qty(hi_bound) < _print_unit_at_qty(hi_bound):
+        lo, hi = 1, hi_bound
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if _mold_unit_at_qty(mid) < _print_unit_at_qty(mid):
+                hi = mid
+            else:
+                lo = mid + 1
+        breakeven_qty = lo
+
+    return {
+        "schema": "shell2eprj.volume_curve.v1",
+        "pricing_basis": "parametric_estimate_2026_public_rates",
+        "pricing_disclaimer": "参数化参考估算，基于公开工艺费率模型与经验滑块增量，实际开模与批量单价以工厂 DFM 核价为准",
+        "process": str(process or "fdm").lower().strip(),
+        "process_key": proc_key,
+        "split_z_mm": round(split_z, 3),
+        "outer_dimensions_mm": [round(sx, 3), round(sy, 3), round(sz, 3)],
+        "single_unit_quote_cny": round(unit_1, 2),
+        "base_mold_cost_cny": round(base_mold, 2),
+        "slider_surcharge_per_side_cny": 2200.0,
+        "slider_count": slider_count,
+        "slider_sides": slider_sides,
+        "kiss_off_openings": kiss_off_count,
+        "trapped_undercut_openings": trapped_count,
+        "mold_cost_cny": round(mold_cost_cny, 2),
+        "injection_shot_cny": round(shot_base_cny, 2),
+        "breakeven_qty": breakeven_qty,
+        "curve": curve,
+    }
+
+
+__all__.append("estimate_volume_production_curve")
