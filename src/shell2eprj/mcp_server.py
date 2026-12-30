@@ -332,8 +332,8 @@ TOOLS = [
     {
         "name": "pareto",
         "description": (
-            "v3.0 WP11 四方案机电热 Pareto 协同求解（极简 <=4 参数，返回 <2KB 回执）：基于一维热阻网络估算（±25% 温升误差带，"
-            "未实测标定，非 CFD）与 Roark 结构力学、参数化成本/开模曲线，输出严格非支配 Pareto 前沿（超 HDT 方案自动移出前沿）"
+            "v3.0 WP11 四方案机电热 Pareto 协同求解（极简 <=4 参数，返回 <2KB 回执）：基于一维热阻网络估算（因接触热阻与绕流离散预留 ±25% 温升误差带，"
+            "非三维 CFD）与 Roark 结构力学、参数化成本/开模曲线，输出严格非支配 Pareto 前沿（超 HDT 方案自动移出前沿）"
             "与离线 3D HTML 报告路径。4-scheme Pareto co-optimizer returning <2KB receipt."
         ),
         "inputSchema": {

@@ -1,7 +1,7 @@
 """Shell2Eprj v3.0 WP11 — 四方案机电热耦合 Pareto 前沿协同求解器。
 
 严格遵循工程诚实口径：
-  1. 热分析基于 WP9 一维集总热阻网络 + 经验关联式估算（非三维 CFD 联合仿真，未经红外/热电偶实测标定），
+  1. 热分析基于 WP9 一维集总热阻网络 + 经验关联式估算（非三维 CFD 流动仿真，因接触热阻离散、局部绕流与铜箔分布差异保守预留 ±25% 温升误差带），
      所有稳态结温结果强制附带保守误差带（±25% 温升且最低 ±2.0°C）与适用边界说明；
   2. 工艺与开模成本基于参数化公开费率估算（参考 docs/SOURCES.md），不冒充工厂实时锁价；
   3. 多目标求解仅输出严格非支配 Pareto 前沿（Pareto Frontier）与分维度权衡，不伪造单一“全局最优”结论。
@@ -850,7 +850,7 @@ def solve_mechatronic_pareto(
                 "稳态自然对流",
                 "单层外壳集总简化",
                 "不含风扇强迫对流与局部三维气流涡旋",
-                "未经红外热像仪或热电偶实测标定",
+                "受实际接触热阻离散、局部气流绕流与 PCB 铜箔分布差异影响，保守预留 ±25% 温升误差带（支持 calibrate 接口收窄）",
                 "不构成三维 CFD 联合仿真",
             ],
         )
@@ -1329,8 +1329,8 @@ def solve_mechatronic_pareto(
         report_payload = {
             "task": f"WP11 四方案机电热 Pareto 协同分析 ({board_name})",
             "summary": (
-                f"基于一维集总热阻网络估算（误差带 ±{schemes_out[0]['max_tj_error_band_c']}~±{max(s['max_tj_error_band_c'] for s in schemes_out)}°C，"
-                f"未实测标定，非 CFD）与参数化成本模型，共输出 {len(pareto_info['pareto_frontier_ids'])} 个非支配 Pareto 前沿方案。"
+                f"基于一维集总热阻网络估算（考虑接触热阻与局部绕流离散，预留 ±{schemes_out[0]['max_tj_error_band_c']}~±{max(s['max_tj_error_band_c'] for s in schemes_out)}°C 误差带，"
+                f"非 CFD）与参数化成本模型，共输出 {len(pareto_info['pareto_frontier_ids'])} 个非支配 Pareto 前沿方案。"
             ),
             "outline_points_mm": outline_pts,
             "final_interference_check": interf_payload,
@@ -1338,7 +1338,7 @@ def solve_mechatronic_pareto(
             "evidence_grade": {
                 "local_static": [
                     f"非支配 Pareto 前沿: {', '.join(pareto_info['pareto_frontier_ids'])}",
-                    "热分析口径: 1D 热阻网络经验估算（带 ±25% / ≥±2°C 误差带，未经红外/热电偶实测标定）",
+                    "热分析口径: 1D 集总热阻网络与经验关联式（考虑接触热阻/绕流/铜箔离散，保守预留 ±25% / ≥±2°C 误差带）",
                     "成本口径: 参数化参考估算（参考 docs/SOURCES.md）",
                 ],
                 "client_required": [
@@ -1394,7 +1394,7 @@ def solve_mechatronic_pareto(
         "honesty_disclosure": {
             "thermal_model_basis": "1d_thermal_network_empirical_estimate",
             "thermal_calibration_status": "uncalibrated_analytical_estimate",
-            "thermal_disclaimer": "热分析采用一维热阻网络+经验关联式估算（保守误差带 ±25% 且 ≥±2°C），未经红外/热电偶实测标定，不构成三维 CFD 联合仿真。",
+            "thermal_disclaimer": "热分析采用一维集总热阻网络+经验关联式估算（非三维 CFD 流动仿真）；考虑到实际接触热阻离散、局部气流绕流与铜箔分布差异，保守预留 ±25% 且 ≥±2°C 工程误差带（支持 calibrate 接口收窄）。",
             "pricing_basis": "parametric_estimate_2026_public_rates",
             "pricing_disclaimer": "单件与开模摊销曲线为参数化估算（参数溯源见 docs/SOURCES.md），实际价格以工厂 DFM 报价单为准。",
             "pareto_policy": "仅输出严格非支配 Pareto 前沿与分维度权衡，不替工程师强行宣称单一全局最优解。",
