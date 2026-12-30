@@ -1,0 +1,66 @@
+{
+  "schema": "shell2eprj.fem_cosim.v1",
+  "board_name": "01_YHorizon-JM",
+  "process": "cnc",
+  "thermal_3d_fem": {
+    "schema": "shell2eprj.fem_thermal.v1",
+    "solver": "Hex8_Q1_BoundaryFitted_Galerkin_SciPy_SPSOLVE",
+    "process": "cnc",
+    "elapsed_s": 0.161,
+    "grid_shape": [
+      19,
+      17,
+      14
+    ],
+    "node_count": 5400,
+    "element_count": 4522,
+    "ambient_c": 25.0,
+    "heat_in_w": 1.71,
+    "heat_out_robin_w": 1.71,
+    "energy_balance_residual": 9.904e-13,
+    "energy_conserved": true,
+    "max_temp_c": 55.63,
+    "max_pcb_c": 54.43,
+    "max_shell_wall_c": 42.51,
+    "hdt_c": 200.0,
+    "hdt_pass": true,
+    "pcb_base_k": {
+      "k_xy_w_mk": 15.433,
+      "k_z_w_mk": 0.3,
+      "via_copper_area_fraction": 0.0,
+      "via_count": 0
+    },
+    "thermal_via_patches_applied": 0,
+    "component_temps_c": {
+      "L1": 55.63,
+      "U7": 50.77,
+      "U8": 50.09,
+      "U10": 48.83
+    },
+    "vtu_path": "C:\\Users\\LHS\\.gemini\\antigravity\\scratch\\shell2eprj\\tests\\cases\\v40_6board_benchmark\\01_YHorizon-JM\\01_YHorizon-JM_cnc_thermal_3d.vtu"
+  },
+  "structural_3d_fem": {
+    "schema": "shell2eprj.fem_structural.v1",
+    "solver": "Hex8_Q1_BoundaryFitted_3D_LinearElasticity_SciPy_SPSOLVE",
+    "process": "cnc",
+    "elapsed_s": 0.054,
+    "grid_shape": [
+      14,
+      10,
+      7
+    ],
+    "node_count": 1012,
+    "element_count": 500,
+    "dof_count": 3036,
+    "lid_load_n": 30.0,
+    "cutouts_punched": 0,
+    "ribs_added": 0,
+    "equilibrium_residual": 3.162e-13,
+    "max_deflection_mm": 0.0036,
+    "max_von_mises_mpa": 1.022,
+    "yield_strength_mpa": 276.0,
+    "safety_factor": 270.155,
+    "vtu_path": "C:\\Users\\LHS\\.gemini\\antigravity\\scratch\\shell2eprj\\tests\\cases\\v40_6board_benchmark\\01_YHorizon-JM\\01_YHorizon-JM_cnc_structural_3d.vtu"
+  },
+  "passed_physics_gates": true
+}

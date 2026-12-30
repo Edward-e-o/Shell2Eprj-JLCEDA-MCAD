@@ -13,9 +13,9 @@
       "to_edge": "S"
     }
   ],
-  "epcb2_sha256": "06c86fb19ae6e04eae5b22b0316f876d571d47c0561ef15c790f42926ceee6da",
+  "epcb2_sha256": "1e74270c4bdf463ab782de7bd2ab8d718ea830dbc140117a8834cc0654f6832d",
   "format_validated": true,
-  "receipt_bytes": 1303,
+  "receipt_bytes": 1412,
   "pareto_frontier": [
     "S2_CHIMNEY_VENTED",
     "S3_AL6061_TIM_COLD"
@@ -24,13 +24,25 @@
     "S1_STEPPED_COMPACT",
     "S4_MOLD_READY_DFM"
   ],
+  "thermal_vias": 89,
+  "fem_3d": {
+    "max_c": 92.63,
+    "e_res": 1.386e-14,
+    "vm_mpa": 0.759,
+    "defl_mm": 0.0631,
+    "via_dt_c": 9.62
+  },
+  "vtu_files": [
+    "compact_edge_node_fdm_thermal_3d.vtu",
+    "compact_edge_node_fdm_structural_3d.vtu"
+  ],
   "shells": [
     {
       "id": "S1_STEPPED_COMPACT",
       "proc": "sla",
       "vol_cm3": 65.004,
-      "tj_c": 150.1,
-      "tj_err_c": 31.28,
+      "tj_c": 149.43,
+      "tj_err_c": 31.11,
       "feas": false,
       "front": false,
       "p5k": 3.25
@@ -39,8 +51,8 @@
       "id": "S2_CHIMNEY_VENTED",
       "proc": "mjf",
       "vol_cm3": 69.259,
-      "tj_c": 138.44,
-      "tj_err_c": 28.36,
+      "tj_c": 137.8,
+      "tj_err_c": 28.2,
       "feas": true,
       "front": true,
       "p5k": 3.28
@@ -49,8 +61,8 @@
       "id": "S3_AL6061_TIM_COLD",
       "proc": "cnc",
       "vol_cm3": 65.832,
-      "tj_c": 72.59,
-      "tj_err_c": 11.9,
+      "tj_c": 72.54,
+      "tj_err_c": 11.89,
       "feas": true,
       "front": true,
       "p5k": 111.84
@@ -59,14 +71,14 @@
       "id": "S4_MOLD_READY_DFM",
       "proc": "fdm",
       "vol_cm3": 72.615,
-      "tj_c": 139.18,
-      "tj_err_c": 28.55,
+      "tj_c": 138.55,
+      "tj_err_c": 28.39,
       "feas": false,
       "front": false,
       "p5k": 3.31
     }
   ],
-  "summary": "80×45×22 mm 紧凑节点短边 USB-C+RJ45 溢出 2→0，确定性写入 .eprj3 骨架（4×M3 孔 + PROHIBIT + 限高 + 开窗 + TIM，format validate=True），串联 4 方案 Pareto 可行前沿 ['S2_CHIMNEY_VENTED', 'S3_AL6061_TIM_COLD']，回执 1303 B",
+  "summary": "80×45×22 mm 紧凑节点短边 USB-C+RJ45 溢出 2→0，确定性写入 .eprj3 骨架（4×M3 孔 + PROHIBIT + 限高 + 开窗 + TIM，format validate=True），串联 4 方案 Pareto 可行前沿 ['S2_CHIMNEY_VENTED', 'S3_AL6061_TIM_COLD']，回执 1412 B",
   "assertions": [
     {
       "name": "before_edge_overflow_equals_2",
@@ -81,7 +93,7 @@
     {
       "name": "epcb2_deterministic_sha256_match",
       "ok": true,
-      "detail": "sha256=06c86fb19ae6e04e"
+      "detail": "sha256=1e74270c4bdf463a"
     },
     {
       "name": "four_m3_holes_written_into_epcb2",
@@ -96,7 +108,7 @@
     {
       "name": "compact_receipt_under_2kb",
       "ok": true,
-      "detail": "receipt_bytes=1303"
+      "detail": "receipt_bytes=1412"
     },
     {
       "name": "feasible_pareto_frontier_and_hdt_gate",
@@ -106,12 +118,17 @@
     {
       "name": "html_contains_assumed_badge_and_pareto",
       "ok": true,
-      "detail": "html_bytes=109328"
+      "detail": "html_bytes=110332"
     },
     {
       "name": "real_brep_4_shells_built_when_build123d_available",
       "ok": true,
       "detail": "has_build123d=True, built=4/4, clashes=[None, None, None, None]"
+    },
+    {
+      "name": "ecad_thermal_vias_and_3d_fem_vtu_coupled",
+      "ok": true,
+      "detail": "vias=89, via_drop_c=9.62, e_res=1.386e-14, vtu=(compact_edge_node_fdm_thermal_3d.vtu, compact_edge_node_fdm_structural_3d.vtu)"
     }
   ]
 }

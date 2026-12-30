@@ -1,0 +1,66 @@
+{
+  "schema": "shell2eprj.fem_cosim.v1",
+  "board_name": "02_rhodesepass",
+  "process": "cnc",
+  "thermal_3d_fem": {
+    "schema": "shell2eprj.fem_thermal.v1",
+    "solver": "Hex8_Q1_BoundaryFitted_Galerkin_SciPy_SPSOLVE",
+    "process": "cnc",
+    "elapsed_s": 0.259,
+    "grid_shape": [
+      22,
+      19,
+      14
+    ],
+    "node_count": 6900,
+    "element_count": 5852,
+    "ambient_c": 25.0,
+    "heat_in_w": 1.8,
+    "heat_out_robin_w": 1.8,
+    "energy_balance_residual": 2.862e-13,
+    "energy_conserved": true,
+    "max_temp_c": 46.88,
+    "max_pcb_c": 46.25,
+    "max_shell_wall_c": 34.36,
+    "hdt_c": 200.0,
+    "hdt_pass": true,
+    "pcb_base_k": {
+      "k_xy_w_mk": 15.433,
+      "k_z_w_mk": 0.3,
+      "via_copper_area_fraction": 0.0,
+      "via_count": 0
+    },
+    "thermal_via_patches_applied": 0,
+    "component_temps_c": {
+      "L2": 46.8,
+      "L1": 46.88,
+      "L3": 46.81,
+      "L4": 44.82
+    },
+    "vtu_path": "C:\\Users\\LHS\\.gemini\\antigravity\\scratch\\shell2eprj\\tests\\cases\\v40_6board_benchmark\\02_rhodesepass\\02_rhodesepass_cnc_thermal_3d.vtu"
+  },
+  "structural_3d_fem": {
+    "schema": "shell2eprj.fem_structural.v1",
+    "solver": "Hex8_Q1_BoundaryFitted_3D_LinearElasticity_SciPy_SPSOLVE",
+    "process": "cnc",
+    "elapsed_s": 0.057,
+    "grid_shape": [
+      14,
+      10,
+      7
+    ],
+    "node_count": 1012,
+    "element_count": 500,
+    "dof_count": 3036,
+    "lid_load_n": 30.0,
+    "cutouts_punched": 0,
+    "ribs_added": 0,
+    "equilibrium_residual": 9.37e-13,
+    "max_deflection_mm": 0.0043,
+    "max_von_mises_mpa": 0.878,
+    "yield_strength_mpa": 276.0,
+    "safety_factor": 314.459,
+    "vtu_path": "C:\\Users\\LHS\\.gemini\\antigravity\\scratch\\shell2eprj\\tests\\cases\\v40_6board_benchmark\\02_rhodesepass\\02_rhodesepass_cnc_structural_3d.vtu"
+  },
+  "passed_physics_gates": true
+}

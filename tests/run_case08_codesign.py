@@ -35,10 +35,14 @@ SPEC = {
         {"id": "U1", "w": 2.4, "size": [10.0, 10.0, 2.2], "tjmax": 105.0},
         {"id": "U2", "w": 0.9, "size": [6.0, 6.0, 1.8], "tjmax": 105.0},
     ],
+    "tall_components": [
+        {"id": "C_BULK1", "type": "CAP_ELEC_D8", "size": [8.0, 8.0, 9.5]},
+    ],
     "connectors": [
         {"id": "J1", "type": "USB-C", "edge": "W", "size": [9.0, 7.5, 3.4]},
         {"id": "J2", "type": "RJ45", "edge": "W", "size": [16.0, 15.5, 11.5]},
     ],
+    "enable_thermal_vias": True,
 }
 
 
@@ -82,14 +86,28 @@ def main() -> int:
 
     doc = EpcbDocument.load(Path(after["epcb2_path"]))
     holes = doc.list_mounting_holes_mm()
+    vias = doc.list_thermal_vias_mm()
     rec = after["receipt"]
+    fem = after.get("fem_cosim") or {}
 
-    # Copy top-level receipt & 3D HTML into CASE_DIR for clean tracking & Studio Gallery display
+    # Copy top-level receipt, 3D HTML, and ParaView .vtu 3D FEM field files into CASE_DIR for clone-ready inspection
     shutil.copy2(Path(after["receipt_path"]), CASE_DIR / "codesign_receipt.json")
     html_src = Path(after["pareto"]["paths"]["html_3d"])
     html_dst = CASE_DIR / "compact_edge_node_pareto_3d_report.html"
     shutil.copy2(html_src, html_dst)
     html_txt = html_dst.read_text(encoding="utf-8")
+    vtu_th_name = None
+    vtu_st_name = None
+    if isinstance(fem.get("thermal_3d_fem"), dict) and fem["thermal_3d_fem"].get("vtu_path"):
+        src_v = Path(fem["thermal_3d_fem"]["vtu_path"])
+        if src_v.is_file():
+            shutil.copy2(src_v, CASE_DIR / src_v.name)
+            vtu_th_name = src_v.name
+    if isinstance(fem.get("structural_3d_fem"), dict) and fem["structural_3d_fem"].get("vtu_path"):
+        src_s = Path(fem["structural_3d_fem"]["vtu_path"])
+        if src_s.is_file():
+            shutil.copy2(src_s, CASE_DIR / src_s.name)
+            vtu_st_name = src_s.name
 
     built_cnt = sum(1 for s in after["pareto"]["schemes"] if s.get("geometry_built"))
     clashes_list = [s.get("shell_collision_count") for s in after["pareto"]["schemes"]]
@@ -140,6 +158,17 @@ def main() -> int:
             "ok": (built_cnt == 4) if has_b3d else True,
             "detail": f"has_build123d={has_b3d}, built={built_cnt}/4, clashes={clashes_list}",
         },
+        {
+            "name": "ecad_thermal_vias_and_3d_fem_vtu_coupled",
+            "ok": (
+                len(vias) >= 20
+                and bool(fem.get("passed_physics_gates"))
+                and float((fem.get("via_ablation") or {}).get("temp_drop_c", 0.0)) > 0.5
+                and vtu_th_name is not None
+                and vtu_st_name is not None
+            ),
+            "detail": f"vias={len(vias)}, via_drop_c={(fem.get('via_ablation') or {}).get('temp_drop_c')}, e_res={(fem.get('thermal_3d_fem') or {}).get('energy_balance_residual')}, vtu=({vtu_th_name}, {vtu_st_name})",
+        },
     ]
 
     all_passed = all(a["ok"] for a in assertions)
@@ -157,6 +186,9 @@ def main() -> int:
         "receipt_bytes": rec["receipt_bytes"],
         "pareto_frontier": rec["pareto_frontier"],
         "infeasible": rec["infeasible"],
+        "thermal_vias": len(vias),
+        "fem_3d": rec.get("fem_3d"),
+        "vtu_files": [vtu_th_name, vtu_st_name],
         "shells": rec["shells"],
         "summary": (
             f"80×45×22 mm 紧凑节点短边 USB-C+RJ45 溢出 {rec['overflow_before']}→{rec['overflow_after']}，"

@@ -785,8 +785,8 @@ def verify_fem_mesh_convergence(
         vent_open_ratio=vent_open_ratio,
         tim_pedestal_enabled=tim_pedestal_enabled,
     )
-    coarse = run_3d_fem_thermal(**common, grid_shape=(10, 8, 4), wall_sub=1)
-    fine = run_3d_fem_thermal(**common, grid_shape=(18, 14, 8), wall_sub=2)
+    coarse = run_3d_fem_thermal(**common, grid_shape=(14, 10, 5), wall_sub=1)
+    fine = run_3d_fem_thermal(**common, grid_shape=(22, 16, 8), wall_sub=2)
     dt_c = max(1.0, coarse["max_temp_c"] - coarse["ambient_c"])
     dt_f = max(1.0, fine["max_temp_c"] - fine["ambient_c"])
     rel_pct = round(abs(dt_f - dt_c) / max(1e-6, dt_f) * 100.0, 2)

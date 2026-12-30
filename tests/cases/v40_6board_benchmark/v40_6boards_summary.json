@@ -1,0 +1,253 @@
+{
+  "schema": "shell2eprj.v40_6boards_summary.v1",
+  "offline_reproducible": true,
+  "elapsed_s": 115.45,
+  "board_count": 6,
+  "total_components": 813,
+  "slider_drop_boards": 6,
+  "all_passed": true,
+  "boards": [
+    {
+      "id": "01_YHorizon-JM",
+      "label": "YHorizon-JM 圆形机器人",
+      "upstream_url": "https://github.com/YHorizon-Robot/YHorizon-JM",
+      "epcb2_sha256": "9bc6caff07338abdede2832e1273a7209e3f778827c44da4692ad1db22940e87",
+      "component_count": 126,
+      "pcb_layers": 4,
+      "total_power_w": 6.06,
+      "shrink_s2_vol_cm3": [
+        22.838,
+        20.422
+      ],
+      "power2x_s3_tj_c": [
+        98.09,
+        154.49
+      ],
+      "rearrange_sliders": [
+        2,
+        0
+      ],
+      "rearrange_mold_saved_cny": 4301.07,
+      "slider_reduced": true,
+      "nsga2_front_size": 219,
+      "nsga2_evaluations": 887,
+      "nsga2_hv": [
+        0.40385,
+        0.47705,
+        18.13
+      ],
+      "fem_cnc_max_temp_c": 55.63,
+      "fem_energy_residual": 9.904e-13,
+      "fem_von_mises_mpa": 1.022,
+      "fem_defl_mm": 0.0036,
+      "fem_sf": 270.155,
+      "mesh_convergence": null,
+      "passed": true
+    },
+    {
+      "id": "02_rhodesepass",
+      "label": "rhodesepass 开源硬件",
+      "upstream_url": "https://github.com/rhodesepass/hardware",
+      "epcb2_sha256": "1647ab69bf0560e928b014c276ea0772c16b5cd1f861fac901a5438bb6db9123",
+      "component_count": 147,
+      "pcb_layers": 4,
+      "total_power_w": 4.35,
+      "shrink_s2_vol_cm3": [
+        66.132,
+        59.353
+      ],
+      "power2x_s3_tj_c": [
+        67.02,
+        102.21
+      ],
+      "rearrange_sliders": [
+        2,
+        0
+      ],
+      "rearrange_mold_saved_cny": 4214.93,
+      "slider_reduced": true,
+      "nsga2_front_size": 206,
+      "nsga2_evaluations": 889,
+      "nsga2_hv": [
+        0.45265,
+        0.51366,
+        13.48
+      ],
+      "fem_cnc_max_temp_c": 46.88,
+      "fem_energy_residual": 2.862e-13,
+      "fem_von_mises_mpa": 0.878,
+      "fem_defl_mm": 0.0043,
+      "fem_sf": 314.459,
+      "mesh_convergence": null,
+      "passed": true
+    },
+    {
+      "id": "03_YUAXI",
+      "label": "YUAXI 四路 PWM 风扇控制",
+      "upstream_url": "https://github.com/YUAXI/HomeAssistant-PWM-Fan-Controlx4",
+      "epcb2_sha256": "4ae5a9717dd6aab436168be19eaabd5ce03160b441e8b6f2c229bf40f9f67a49",
+      "component_count": 64,
+      "pcb_layers": 2,
+      "total_power_w": 5.16,
+      "shrink_s2_vol_cm3": [
+        36.066,
+        32.296
+      ],
+      "power2x_s3_tj_c": [
+        108.04,
+        174.87
+      ],
+      "rearrange_sliders": [
+        2,
+        1
+      ],
+      "rearrange_mold_saved_cny": 2079.67,
+      "slider_reduced": true,
+      "nsga2_front_size": 229,
+      "nsga2_evaluations": 887,
+      "nsga2_hv": [
+        0.44899,
+        0.5283,
+        17.66
+      ],
+      "fem_cnc_max_temp_c": 48.46,
+      "fem_energy_residual": 2.111e-13,
+      "fem_von_mises_mpa": 1.005,
+      "fem_defl_mm": 0.003,
+      "fem_sf": 274.547,
+      "mesh_convergence": null,
+      "passed": true
+    },
+    {
+      "id": "04_STM32_FC",
+      "label": "STM32 飞控 36×36",
+      "upstream_url": "https://github.com/PrashantHalai-212/STM32-FLIGHT-CONTROLLER",
+      "epcb2_sha256": "e472359d865affeff63d5814b92c3476726d694bf3b1d6c514966b259fe36fee",
+      "component_count": 86,
+      "pcb_layers": 4,
+      "total_power_w": 2.61,
+      "shrink_s2_vol_cm3": [
+        18.652,
+        16.66
+      ],
+      "power2x_s3_tj_c": [
+        79.99,
+        124.84
+      ],
+      "rearrange_sliders": [
+        2,
+        1
+      ],
+      "rearrange_mold_saved_cny": 2124.0,
+      "slider_reduced": true,
+      "nsga2_front_size": 213,
+      "nsga2_evaluations": 893,
+      "nsga2_hv": [
+        0.40995,
+        0.46851,
+        14.28
+      ],
+      "fem_cnc_max_temp_c": 51.7,
+      "fem_energy_residual": 7.756e-14,
+      "fem_von_mises_mpa": 0.911,
+      "fem_defl_mm": 0.0026,
+      "fem_sf": 302.845,
+      "mesh_convergence": {
+        "schema": "shell2eprj.fem_convergence.v1",
+        "coarse_grid": [
+          21,
+          17,
+          14
+        ],
+        "fine_grid": [
+          34,
+          28,
+          19
+        ],
+        "coarse_elements": 4998,
+        "fine_elements": 18088,
+        "coarse_max_temp_c": 51.99,
+        "fine_max_temp_c": 52.38,
+        "peak_rise_delta_pct": 1.42,
+        "converged_within_5pct": true,
+        "coarse_energy_residual": 8.313e-13,
+        "fine_energy_residual": 9.897e-12
+      },
+      "passed": true
+    },
+    {
+      "id": "05_BLDC_ESC",
+      "label": "BLDC 无刷电调",
+      "upstream_url": "https://github.com/Prateek-elec/single-channel-bldc-esc",
+      "epcb2_sha256": "403bd388d957bf74a771d1f3f041bdafc6b0339963e592fab491dcb0653c344a",
+      "component_count": 131,
+      "pcb_layers": 4,
+      "total_power_w": 18.19,
+      "shrink_s2_vol_cm3": [
+        23.208,
+        20.745
+      ],
+      "power2x_s3_tj_c": [
+        203.75,
+        324.74
+      ],
+      "rearrange_sliders": [
+        2,
+        0
+      ],
+      "rearrange_mold_saved_cny": 4310.98,
+      "slider_reduced": true,
+      "nsga2_front_size": 269,
+      "nsga2_evaluations": 890,
+      "nsga2_hv": [
+        0.30014,
+        0.33918,
+        13.01
+      ],
+      "fem_cnc_max_temp_c": 93.42,
+      "fem_energy_residual": 3.428e-14,
+      "fem_von_mises_mpa": 0.95,
+      "fem_defl_mm": 0.0024,
+      "fem_sf": 290.412,
+      "mesh_convergence": null,
+      "passed": true
+    },
+    {
+      "id": "06_Aurora_6Layer",
+      "label": "Aurora 6 层高密主板",
+      "upstream_url": "https://oshwhub.com (AuroraOS 6L Open-Source PCB)",
+      "epcb2_sha256": "d9194612b89b069c6936ba626d70f3325537a91fbd689328cef74b63de93d789",
+      "component_count": 259,
+      "pcb_layers": 6,
+      "total_power_w": 8.83,
+      "shrink_s2_vol_cm3": [
+        61.304,
+        54.95
+      ],
+      "power2x_s3_tj_c": [
+        68.46,
+        104.6
+      ],
+      "rearrange_sliders": [
+        2,
+        0
+      ],
+      "rearrange_mold_saved_cny": 4070.33,
+      "slider_reduced": true,
+      "nsga2_front_size": 191,
+      "nsga2_evaluations": 890,
+      "nsga2_hv": [
+        0.45143,
+        0.53196,
+        17.84
+      ],
+      "fem_cnc_max_temp_c": 43.93,
+      "fem_energy_residual": 6.007e-12,
+      "fem_von_mises_mpa": 0.933,
+      "fem_defl_mm": 0.0072,
+      "fem_sf": 295.848,
+      "mesh_convergence": null,
+      "passed": true
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "schema": "shell2eprj.oss_board_snapshots.v1",
+  "boards": [
+    {
+      "id": "01_YHorizon-JM",
+      "label": "YHorizon-JM 圆形机器人",
+      "upstream_url": "https://github.com/YHorizon-Robot/YHorizon-JM",
+      "epcb2_sha256": "9bc6caff07338abdede2832e1273a7209e3f778827c44da4692ad1db22940e87",
+      "component_count": 126,
+      "pcb_layers": 4,
+      "snapshot_file": "01_YHorizon-JM.board_snapshot.json"
+    },
+    {
+      "id": "02_rhodesepass",
+      "label": "rhodesepass 开源硬件",
+      "upstream_url": "https://github.com/rhodesepass/hardware",
+      "epcb2_sha256": "1647ab69bf0560e928b014c276ea0772c16b5cd1f861fac901a5438bb6db9123",
+      "component_count": 147,
+      "pcb_layers": 4,
+      "snapshot_file": "02_rhodesepass.board_snapshot.json"
+    },
+    {
+      "id": "03_YUAXI",
+      "label": "YUAXI 四路 PWM 风扇控制",
+      "upstream_url": "https://github.com/YUAXI/HomeAssistant-PWM-Fan-Controlx4",
+      "epcb2_sha256": "4ae5a9717dd6aab436168be19eaabd5ce03160b441e8b6f2c229bf40f9f67a49",
+      "component_count": 64,
+      "pcb_layers": 2,
+      "snapshot_file": "03_YUAXI.board_snapshot.json"
+    },
+    {
+      "id": "04_STM32_FC",
+      "label": "STM32 飞控 36×36",
+      "upstream_url": "https://github.com/PrashantHalai-212/STM32-FLIGHT-CONTROLLER",
+      "epcb2_sha256": "e472359d865affeff63d5814b92c3476726d694bf3b1d6c514966b259fe36fee",
+      "component_count": 86,
+      "pcb_layers": 4,
+      "snapshot_file": "04_STM32_FC.board_snapshot.json"
+    },
+    {
+      "id": "05_BLDC_ESC",
+      "label": "BLDC 无刷电调",
+      "upstream_url": "https://github.com/Prateek-elec/single-channel-bldc-esc",
+      "epcb2_sha256": "403bd388d957bf74a771d1f3f041bdafc6b0339963e592fab491dcb0653c344a",
+      "component_count": 131,
+      "pcb_layers": 4,
+      "snapshot_file": "05_BLDC_ESC.board_snapshot.json"
+    },
+    {
+      "id": "06_Aurora_6Layer",
+      "label": "Aurora 6 层高密主板",
+      "upstream_url": "https://oshwhub.com (AuroraOS 6L Open-Source PCB)",
+      "epcb2_sha256": "d9194612b89b069c6936ba626d70f3325537a91fbd689328cef74b63de93d789",
+      "component_count": 259,
+      "pcb_layers": 6,
+      "snapshot_file": "06_Aurora_6Layer.board_snapshot.json"
+    }
+  ]
+}

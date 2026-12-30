@@ -35,6 +35,17 @@
       "tjmax": 105.0
     }
   ],
+  "tall_components": [
+    {
+      "id": "C_BULK1",
+      "type": "CAP_ELEC_D8",
+      "size": [
+        8.0,
+        8.0,
+        9.5
+      ]
+    }
+  ],
   "connectors": [
     {
       "id": "J1",
@@ -56,5 +67,6 @@
         11.5
       ]
     }
-  ]
+  ],
+  "enable_thermal_vias": true
 }
