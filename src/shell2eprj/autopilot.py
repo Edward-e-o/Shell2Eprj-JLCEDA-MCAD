@@ -500,13 +500,20 @@ def run_autopilot(
             shell_step_path=Path(s_res["assembly_step"]),
             pcb_thickness_mm=pcb_thickness,
         )
+        cur_ports_info = {
+            "side_ports": spec_d.get("side_ports_mm") or [],
+            "top_cutouts": spec_d.get("top_cutouts_mm") or [],
+        }
+        m_res = _optional_mating_check(cur_ports_info, s_res, grouped, float(s_res["wall_thickness_mm"]))
         last_holder["shell_res"] = s_res
         last_holder["audit_res"] = a_res
+        last_holder["mating_res"] = m_res
         last_holder["spec_dict"] = spec_d
         return {
             "audit_res": a_res,
             "shell_res": s_res,
-            "ports_info": {"side_ports": spec_d.get("side_ports_mm") or [], "top_cutouts": spec_d.get("top_cutouts_mm") or []},
+            "ports_info": cur_ports_info,
+            "mating_res": m_res,
             "mounting_holes_mm": spec_d.get("mounting_holes_mm") or [],
             "outline_mm": effective_outline,
         }
@@ -516,8 +523,16 @@ def run_autopilot(
     audit_res = last_holder["audit_res"]
     auto_retry_used = bool(heal_res.get("applied_patches"))
 
-    # WP7 Dynamic Mating-Stroke & Cable Bend-Radius Envelopes (optional if module present)
-    mating_res = _optional_mating_check(ports_info, shell_res, grouped, float(shell_res["wall_thickness_mm"]))
+    # WP7 Dynamic Mating-Stroke & Cable Bend-Radius Envelopes (reuse latest post-heal evaluation!)
+    final_spec_d = last_holder["spec_dict"]
+    final_ports_info = {
+        "side_ports": final_spec_d.get("side_ports_mm") or [],
+        "top_cutouts": final_spec_d.get("top_cutouts_mm") or [],
+    }
+    mating_res = last_holder.get("mating_res")
+    if mating_res is None:
+        mating_res = _optional_mating_check(final_ports_info, shell_res, grouped, float(shell_res["wall_thickness_mm"]))
+    mating_clashes = int((mating_res or {}).get("collision_count") or 0)
     if mating_res is not None:
         (out_root / "mating_envelopes.json").write_text(json.dumps(mating_res, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -527,10 +542,9 @@ def run_autopilot(
         prev_quote_path.write_text(json.dumps(dfam_quote_res, ensure_ascii=False, indent=2), encoding="utf-8")
 
     # WP5 Write / update shell.lock.json (preserving any existing MCAD locks + exact base_spec for bit-exact .brep cache!)
-    final_spec_d = last_holder["spec_dict"]
     proposed_nodes = build_feature_nodes(
         shell_res,
-        {"side_ports": final_spec_d.get("side_ports_mm") or [], "top_cutouts": final_spec_d.get("top_cutouts_mm") or []},
+        final_ports_info,
         final_spec_d.get("mounting_holes_mm") or [],
         effective_outline,
     )
@@ -595,7 +609,14 @@ def run_autopilot(
 
     # 9. Red/Yellow/Green Preorder Card PNG
     card_payload = {
-        "status": "PASS" if (audit_res["shell_collision_count"] == 0 and sem_cov["semantic_gate_pass"]) else "BLOCKED",
+        "status": "PASS"
+        if (
+            audit_res["shell_collision_count"] == 0
+            and audit_res["substrate_collision_count"] == 0
+            and mating_clashes == 0
+            and sem_cov["semantic_gate_pass"]
+        )
+        else "BLOCKED",
         "project_name": f"{proj_name} ({proc_key.upper()} · {shell_res['shell_shape_kind']})",
         "coverage": {
             **cov_raw,
@@ -606,6 +627,7 @@ def run_autopilot(
         },
         "shell_collision_count": audit_res["shell_collision_count"],
         "substrate_collision_count": audit_res["substrate_collision_count"],
+        "mating_collision_count": mating_clashes,
         "total_collision_volume_mm3": audit_res["total_interference_volume_mm3"],
         "final_collision_volume_mm3": audit_res["total_interference_volume_mm3"],
         "shell_collisions": audit_res["shell_collisions"],
@@ -646,8 +668,18 @@ def run_autopilot(
         blockers.append(f"UNKNOWN_NO_3D:{blk['designator']}({blk['footprint']})")
     for col in audit_res.get("shell_collisions") or []:
         blockers.append(f"CLASH:{col['designator']}({col['intersection_volume_mm3']}mm3)")
+    if mating_clashes > 0:
+        mc_items = (mating_res or {}).get("mating_collisions") or (mating_res or {}).get("collisions") or []
+        if mc_items:
+            for mc in mc_items:
+                des_m = mc.get("designator") or mc.get("port") or "?"
+                vol_m = mc.get("intersection_volume_mm3", mc.get("volume_mm3", "?"))
+                blockers.append(f"MATING_CLASH:{des_m}({vol_m}mm3)")
+        else:
+            blockers.append(f"MATING_CLASH:count({mating_clashes})")
 
-    zero_clash = (audit_res["shell_collision_count"] == 0 and audit_res["substrate_collision_count"] == 0)
+    zero_shell_clash = (audit_res["shell_collision_count"] == 0 and audit_res["substrate_collision_count"] == 0)
+    zero_clash = (zero_shell_clash and mating_clashes == 0)
     lite_hint = (
         "（大板彩色装配 STEP 已精简为板框厚板，如需全量器件实模请加 --full）"
         if shell_res.get("colored_step_mode") == "lite_envelope"
@@ -655,13 +687,16 @@ def run_autopilot(
     )
     if zero_clash and not blockers:
         status = "PASS"
-        next_act = f"零干涉且无高危缺模阻断，可直接将 3MF 拖入切片软件打印或将彩色装配 STEP 导入 SolidWorks 复核。{lite_hint}"
+        next_act = f"零干涉且无高危缺模与插拔阻断，可直接将 3MF 拖入切片软件打印或将彩色装配 STEP 导入 SolidWorks 复核。{lite_hint}"
     elif zero_clash and blockers:
         status = "PASS_SHELL_WITH_HIGH_RISK_MODEL_BLOCKERS"
-        next_act = f"外壳 3D 干涉已归零，但存在 {len(blockers)} 颗高危缺模器件（{', '.join(blockers[:3])}），请补充 3D 模型或 height_override 后复跑。{lite_hint}"
-    else:
+        next_act = f"外壳 3D 干涉与插拔包络均已归零，但存在 {len(blockers)} 颗高危缺模器件（{', '.join(blockers[:3])}），请补充 3D 模型或 height_override 后复跑。{lite_hint}"
+    elif not zero_shell_clash:
         status = "BLOCKED_CLASH"
         next_act = "仍存在外壳干涉，请调用 heal 工具或查看 HTML 剖面报告调整外壳净高/开窗。"
+    else:
+        status = "BLOCKED_MATING_CLASH"
+        next_act = f"外壳静态干涉为 0，但检测到 {mating_clashes} 处插拔/线缆包络撞壳，请扩大侧壁开窗或检查接口避让后再复跑。"
 
     z_b = shell_res["z_bounds_mm"]
     inferred_clearances: list[float] = []
