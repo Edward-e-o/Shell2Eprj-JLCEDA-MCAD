@@ -1,14 +1,14 @@
-# Shell2Eprj（嘉立创板壳防废板）目标验收表（v4.0-rc）
+# Shell2Eprj（嘉立创板壳防废板）目标验收表（v4.1-rc）
 
-#嘉立创EDA AI生态热身赛 · 赛道方向：**板壳结构协同助手**
+#嘉立创EDA AI生态热身赛 · 赛道：**工具生态赛道** · 方向：**板壳结构协同助手**
 
 > **诚实口径与边界总声明（评审必读）**
-> 1. **双层物理求解口径**：
->    - **快速寻优层（WP9/WP10/WP14）**：一维集总热阻网络（Churchill-Chu 自然对流 + 浮力烟囱经验关联式）+ Roark/BASF 解析力学，用于支撑 1.8 s 内完成 880–1,300 次 NSGA-II 混合变量进化评估。考虑到实际装机中接触热阻离散、局部气流绕流与铜箔分布差异，1D 快速估算统一预留 `±25%` 温升工程余量（且最低 `±2.0°C`），并提供 `calibrate` 校准接口供导入实测温升数据将误差带收窄至 `≤±10%`。
->    - **三维有限元精算层（WP15/WP16）**：纯 NumPy/SciPy **边界贴合三维 8 节点六面体有限元（3D Hex8 Q1 FEM）**，求解三维各向异性固体导热 PDE（含 Robin 对流+辐射边界）与 30 N 顶盖三维线弹性力学（Von Mises 应力 + 挠度场），离散能量守恒残差全部 `< 10⁻¹¹`，真板网格加密收敛偏差 `1.42% ≤ 5.0%`，导出标准 ParaView `.vtu` 三维物理场。*口径边界：WP15 属于三维固体热传导 + 线弹性有限元，不构成三维 Navier-Stokes CFD 流动仿真。*
-> 2. **ECAD 编译口径**：正向 `co-design` 确定性生成可制造 `.eprj3` 布局骨架（板框、安装孔、`PROHIBIT` 禁布区、限高规则、接插件开窗、TIM 区域以及原生 **`VIA` 导热过孔阵列**与顶/底层 **`POUR` 实心散热铺铜**，经实机 `lceda-pro format validate` 实测 0 新增错），**不做铜线自动布线，也不生成原理图**。
-> 3. **跨平台验证降级口径**：在无 Windows 嘉立创客户端（`lceda-pro`）或无 `build123d` 的纯 Linux/macOS CI 环境下，全部 WP5–WP16 单测、NSGA-II 寻优、3D Hex8 FEM 求解与 `.vtu` 导出及 6 板离线基准均可一键离线运行；缺失 `lceda-pro` 时格式校验项显式标注 `SKIPPED`，绝不伪造通过。
-> 4. **成本、开模与视频计划透明**：工艺报价与 5000 件注塑开模摊销曲线均标明一手来源（[docs/SOURCES.md](docs/SOURCES.md)）或外置至 [config/materials_override.json](config/materials_override.json) / [config/pricing_override.json](config/pricing_override.json)（标 `ASSUMED`）。现有「全民传播有礼」视频将按活动规则保持公开至 2027-01-22 核验与发奖完成；最终主赛 `150–180s` 演示视频将在 2027-01-15 之后、2027-02-12 终版截止前独立发布提交。
+> 1. **零安装快速体验与双层几何内核**：WP18 新增纯 NumPy 零 `build123d` 水密 2-流形内核（`lite-shell`）及零外链单文件浏览器沙盒（[docs/index.html](docs/index.html)），6 块真板在屏蔽 `build123d`/`OCP` 下 `0.23 s` 即可全部生成二进制 STL / OBJ / 3MF 与交互 WebGL 预览（开放边=0，`χ=2-2g`，体积偏差 `<0.01%`）；本机安装 `build123d` 时自动启用精确 B-Rep STEP/3MF 布尔内核。
+> 2. **双层物理求解与经典解析解 V&V 口径**：
+>    - **快速寻优层（WP9/WP10/WP14）**：一维集总热阻网络 + 解析力学，用于秒级千次 NSGA-II 搜索；因接触热阻离散、局部气流绕流与铜箔分布差异预留 `±25%` 工程余量（配 `calibrate` 校准接口收窄至 `≤±10%`）。
+>    - **三维有限元精算层（WP15/WP16/WP19）**：纯 NumPy/SciPy **边界贴合 3D Hex8 Q1 FEM**，通过 5 项经典连续介质解析解验证（平壁导热 `2.06e-13°C`、三层复合墙 `4.26e-14°C`、非均匀网格线弹性分片检验 `5.20e-18 mm`、3D MMS 收敛阶 `p = 2.0014`、悬臂梁挠度/弯曲应力偏差 `1.22% / 1.21%`）与 6 板 18 构型 1D/3D 排序一致性检验（Kendall `τ = 0.8039`），详见 [docs/FEM_VV_REPORT.md](docs/FEM_VV_REPORT.md)。*口径边界：WP15 属于三维固体热传导 + 线弹性有限元，不构成三维 Navier-Stokes CFD 流动仿真。*
+> 3. **生态下游基础设施与合规声明**：提供 `shell-intent.v1` 与 `jlc-order-manifest.v1` JSON Schema（经 MCP `resources/list` 与 `tools/list` `$id` 暴露，共 16 工具）、复合 GitHub Action（[action.yml](action.yml)）、`lceda-pro` 后处理钩子（[lceda_post_export_hook.py](tools/lceda_post_export_hook.py)）、OASIS SARIF 2.1.0 扫描报告与嘉立创制造下单包 `jlc_order.zip`；6 块开源基准板已逐板注明上游许可证（[MANIFEST.json](benchmarks/oss_boards_snapshots/MANIFEST.json) / [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)），全部成本/省模数字均明确标注为参数化模型估算。
+> 4. **视频与边界透明**：正向 `co-design` 生成可制造 PCB 布局骨架与导热 VIA/POUR 约束（不做自动布线/原理图）。现有「全民传播有礼」视频保持公开至 2027-01-22 核验发奖后；最终主赛 `150–180s` 演示视频将在 2027-01-15 后、2027-02-12 截止前独立发布提交。
 
 ---
 
@@ -25,7 +25,7 @@
 | **动态约束（极限缩体 / 功耗倍增 / 接口重排）下多组机电热耦合方案求解** | **WP14 混合变量 NSGA-II + 模具滑块最小化重排**：`pareto --nsga2` 在连续几何参数与离散工艺/材料/TIM/通风空间内真实进化寻优，支持 `--shrink-pct 20`、`--power-mult 2.0`、`--port-rearrange`，并自动将分散于多侧壁的接口归并至同侧以消减注塑侧抽芯滑块 | [nsga2_optimizer.py](src/shell2eprj/nsga2_optimizer.py)、[pareto_coopt.py](src/shell2eprj/pareto_coopt.py)、[test_wp14_nsga2_and_sliders.py](tests/test_wp14_nsga2_and_sliders.py)、[V40 6 板基准](docs/V40_6BOARDS_FULL_BENCHMARK.md) | `python -m shell2eprj.cli pareto --eprj3 tests/fixtures/industrial_controller_board/industrial_controller_board.eprj3 --nsga2 --shrink-pct 20 --power-mult 2.0`<br>`python tests/run_v40_6boards_offline_benchmark.py` | **6 块开源真板（813 件，100% 离线 `115.45 s` 复现）**：`6/6` 缩体 `-20%` 单调减容、`6/6` 功耗 `×2` 热预警、**`6/6` 接口重排成功消减侧滑块**（4 板 `2→0` 省 `¥4,070–¥4,311`，2 板 `2→1` 省 `¥2,080–¥2,124`）；**Case 08** 短边实测溢出 **`2 → 0`** | ✅ **6/6 真板滑块降本 + 离线一键复现全绿** |
 | **量化体积、稳态温升、结构强度与 BOM/开模成本的取舍（Pareto）** | **真实进化 Pareto 前沿（WP14 NSGA-II + WP11 硬门禁）**：4 目标同步优化（体积、结温、结构安全系数、批量摊销单价），追踪 **4D Hypervolume 单调收敛**，严格剔除超 HDT 或碰撞不可行解；塑料 5000 件标明「转注塑」，CNC 保持金属批价，内置单模侧滑块成本（`+¥2,200/向`）与量产拐点 | [nsga2_optimizer.py](src/shell2eprj/nsga2_optimizer.py)、[pareto_coopt.py](src/shell2eprj/pareto_coopt.py)、[dfam_quote.py](src/shell2eprj/dfam_quote.py)、[docs/SOURCES.md](docs/SOURCES.md) | `python -m unittest tests/test_wp14_nsga2_and_sliders.py tests/test_wp11_pareto_coopt.py` | 6 块开源真板 NSGA-II 各自收敛出 **191–269 个可行非支配解**（每板 `887–893` 次评估），**4D Hypervolume 单调增长 `+13.0% ~ +18.1%`**；4 方案代表点 + `<1 KB` AI 压缩回执（`758 B`）同步输出 | ✅ **NSGA-II 前沿 + 4D HV 收敛 + 硬门禁全绿** |
 | **交付经验证的可编辑工程与联合仿真可视化产物** | ① `.epcb2` 原生板框/限高/`PROHIBIT`/`TIM`/`VIA`/`POUR` 回写（实机 `lceda-pro format validate` 0 错）+ 原生 3D 壳 + 可编辑 `STEP`/`3MF` + 紧固件/TIM BOM CSV；② 标准 ParaView **`.vtu`** 三维温度/Von Mises 应力场文件；③ WP12 离线单文件 3D HTML（嵌入真 STL 网格、三轴剖切、热力场、3D FEM 指标卡与 Pareto 矩阵） | [report_3d_html.py](src/shell2eprj/report_3d_html.py)、[Case 08 热场 .vtu](tests/cases/case08_codesign_overflow/compact_edge_node_fdm_thermal_3d.vtu)、[Case 08 力学场 .vtu](tests/cases/case08_codesign_overflow/compact_edge_node_fdm_structural_3d.vtu)、[Case 08 3D HTML](tests/cases/case08_codesign_overflow/compact_edge_node_pareto_3d_report.html) | `python -m unittest tests/test_wp12_html_mesh_thermal.py tests/test_wp15_3d_fem.py` | Case 07/08 共 8 组真 B-Rep 壳体 3D 静态干涉全为 `0`；Case 08 `.vtu` 经 VTK XML 结构检验（`cell_type=12` Hex8）且 `≤305 KB` 直接随仓交付；3D HTML 经 `node --check` 0 语法错 | ✅ **可编辑工程 + ParaView `.vtu` + 离线 3D HTML 全绿** |
-| **多模型厂商兼容、中文工作台与插件包（生态加分）** | 13 工具标准 stdio MCP Server（新增 `sim_fem` / `pareto --nsga2`）+ `model_compat.py` 跨模型参数别名护栏 + 中文桌面工作台 `ui_studio.html`（v4.0 分组）+ 嘉立创 `.eext` 原生插件包（离线零遥测） | [mcp_server.py](src/shell2eprj/mcp_server.py)、[model_compat.py](src/shell2eprj/model_compat.py)、[ui_studio.html](src/shell2eprj/ui_studio.html)、[docs/MULTI_MODEL_COMPATIBILITY.md](docs/MULTI_MODEL_COMPATIBILITY.md) | `python tests/test_model_compat.py`<br>`python tools/package_eext.py` | 12 家模型厂商 21/21 有效池 3/3 通过 + 11 家 63 件真板活体 MCP 2/2 通过；13 工具参数别名全量单测绿；`.eext` 通过 8 项隐私与结构门禁（0 隐私违规） | ✅ **已实测通过** |
+| **多模型兼容、零安装体验与生态标准下游（工具生态核心优势）** | ① **WP18 Lite 零 `build123d` 水密内核 + 零安装浏览器沙盒**（[docs/index.html](docs/index.html)）；② **WP20 `shell-intent.v1` Schema + OASIS SARIF 2.1.0 + 复合 GitHub Action (`action.yml`) + `lceda-pro` 钩子 + `jlc_order.zip` 下单包**；③ **WP21 ECO 外壳影响叠影 Diff**；④ 16 工具标准 stdio MCP Server（含 `resources/list` 与 `$id`，12 厂商实测兼容）+ 中文工作台 + `.eext` 原生插件包 | [lite_kernel.py](src/shell2eprj/lite_kernel.py)、[ecosystem_gate.py](src/shell2eprj/ecosystem_gate.py)、[eco_shell_diff.py](src/shell2eprj/eco_shell_diff.py)、[action.yml](action.yml)、[docs/index.html](docs/index.html)、[docs/FEM_VV_REPORT.md](docs/FEM_VV_REPORT.md) | `python -m unittest -v tests/test_wp18_lite_kernel.py tests/test_wp19_fem_vv.py tests/test_wp20_ecosystem_sarif_jlc_bundle.py tests/test_wp21_eco_shell_diff.py`<br>`python tests/test_model_compat.py` | 屏蔽 `build123d` 6 板 `0.23 s` 100% 水密出 STL/OBJ/3MF/WebGL；6/6 FEM V&V 全绿（`p=2.0014`、`1.22%`、`τ=0.8039`）；SARIF 2.1.0 + `jlc_order.zip` 4/4 通过；USB 移 `2.00 mm` 零误报；16 MCP 工具 + `resources/list` 全绿 | ✅ **工具生态下游基础设施全绿** |
 | **最终主赛演示视频（终版提交前）** | 2027-01-15 之后独立录制 `150–180s` 正式赛道实操演示视频（完整覆盖整机正向 `.eprj3`+导热过孔生成 → NSGA-II 寻优与滑块降本 → 3D FEM `.vtu` 场 → 嘉立创 EDA 专业版实机打开复核） | 现有「全民传播有礼」视频保留公开至 2027-01-22 核验发奖后；正式赛道提交独立新版视频链接 | — | 计划 2027-01-15 后、2027-02-12 截止前完成发布并挂入主赛表单与 README | ⬜ **排期中（2027-01-15 后录制）** |
 
 ---
@@ -33,7 +33,7 @@
 ## 二、一键复现命令与八大案例索引
 
 ```powershell
-# 1. 全量快速自动化验证（全部单元测试 WP2/WP5–WP16 + MCP 13 工具 + 8 案例与 v4.0 6 板基准审计，纯 Python+NumPy/SciPy，无私有文件依赖）
+# 1. 全量快速自动化验证（全部单元测试 WP2/WP5–WP21 + MCP 16 工具与 resources/list + 8 案例与 v4.0/v4.1 基准审计，纯 Python+NumPy/SciPy，无私有文件依赖）
 python tests/run_full_verification.py --fast
 
 # 2. 离线一键复现 6 块开源真板（813 器件）v4.0 全量基准（NSGA-II + 6/6 滑块降本 + 3D Hex8 FEM + 1.42% 网格收敛，~115 s）

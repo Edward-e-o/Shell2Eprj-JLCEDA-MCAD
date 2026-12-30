@@ -284,7 +284,7 @@ def main() -> int:
     results.append(("export-step self-check unit tests", _run([sys.executable, "tests/test_export_self_check.py"], "Export Self-Check Tests")))
     results.append(("WP2 semantic footprint inference tests", _run([sys.executable, "tests/test_footprint_infer.py"], "Footprint Inference Tests")))
     results.append(("v2.0 WP5-WP8 unit tests (ECO/ECIP/Mating/DfAM)", _run([sys.executable, "-m", "unittest", "tests/test_wp5_eco_diff.py", "tests/test_wp6_ecip_heal.py", "tests/test_wp7_mating_envelope.py", "tests/test_wp8_dfam_quote.py"], "v2.0 WP5-WP8 Tests")))
-    results.append(("v2.1-v4.0 unit tests (Mating Gate / WP9 Thermal / WP10 Struct / WP11 Pareto / WP12 HTML / WP13 Co-Design / WP14 NSGA-II / WP15 3D FEM / WP16 Thermal Vias)", _run([sys.executable, "-m", "unittest", "tests/test_autopilot_mating_gate.py", "tests/test_wp9_wp10_physics.py", "tests/test_wp11_pareto_coopt.py", "tests/test_wp12_html_mesh_thermal.py", "tests/test_wp13_calibrate_and_overrides.py", "tests/test_wp13_co_design.py", "tests/test_wp14_nsga2_and_sliders.py", "tests/test_wp15_3d_fem.py", "tests/test_wp16_ecad_vias_fem_coupling.py"], "v2.1-v4.0 Tests")))
+    results.append(("v2.1-v4.1 unit tests (Mating Gate / WP9-WP16 / WP18 Lite Kernel / WP19 FEM V&V / WP20 SARIF & JLC Bundle / WP21 ECO Diff)", _run([sys.executable, "-m", "unittest", "tests/test_autopilot_mating_gate.py", "tests/test_wp9_wp10_physics.py", "tests/test_wp11_pareto_coopt.py", "tests/test_wp12_html_mesh_thermal.py", "tests/test_wp13_calibrate_and_overrides.py", "tests/test_wp13_co_design.py", "tests/test_wp14_nsga2_and_sliders.py", "tests/test_wp15_3d_fem.py", "tests/test_wp16_ecad_vias_fem_coupling.py", "tests/test_wp18_lite_kernel.py", "tests/test_wp19_fem_vv.py", "tests/test_wp20_ecosystem_sarif_jlc_bundle.py", "tests/test_wp21_eco_shell_diff.py"], "v2.1-v4.1 Tests")))
 
     if not args.fast:
         results.append(("Cases 01-03 end-to-end JLCEDA+build123d", _run([sys.executable, "tests/run_all_cases.py"], "Cases 01-03")))
@@ -317,6 +317,12 @@ def main() -> int:
             ROOT / "benchmarks/oss_boards_snapshots/MANIFEST.json",
             ROOT / "docs/V30_6BOARDS_PARETO_BASELINE.md",
             ROOT / "docs/V40_6BOARDS_FULL_BENCHMARK.md",
+            ROOT / "docs/FEM_VV_REPORT.md",
+            ROOT / "docs/index.html",
+            ROOT / "action.yml",
+            ROOT / "schemas/shell-intent.v1.schema.json",
+            ROOT / "schemas/jlc-order-manifest.v1.schema.json",
+            ROOT / "tools/lceda_post_export_hook.py",
             ROOT / "config/materials_override.json",
             ROOT / "config/pricing_override.json",
             ROOT / "extension/dist/eext-shell2eprj-studio_v1.1.1.eext",

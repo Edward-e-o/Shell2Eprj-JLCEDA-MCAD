@@ -73,7 +73,17 @@ assert names == ["shell2eprj_audit_3d", "shell2eprj_import_shell",
                  "shell2eprj_build_enclosure", "shell2eprj_resolve_conflict",
                  "shell2eprj_inspect_eprj3", "shell2eprj_gate_check",
                  "shell2eprj_export_step", "design_enclosure",
-                 "heal", "eco_update", "pareto", "co_design", "sim_fem"], names
+                 "heal", "eco_update", "pareto", "co_design", "sim_fem",
+                 "lite_shell", "ci_gate", "eco_impact"], names
+ci_gate_schema = [t for t in listing["result"]["tools"] if t["name"] == "ci_gate"][0]["inputSchema"]
+assert ci_gate_schema.get("$id") == "https://shell2eprj.dev/schemas/shell-intent.v1.schema.json", ci_gate_schema
+
+res_list = mcp_server.handle_request({"jsonrpc": "2.0", "id": 20, "method": "resources/list"})
+res_uris = [r["uri"] for r in res_list["result"]["resources"]]
+assert "shell2eprj://schemas/shell-intent.v1" in res_uris, res_uris
+res_read = mcp_server.handle_request({"jsonrpc": "2.0", "id": 21, "method": "resources/read", "params": {"uri": "shell2eprj://schemas/shell-intent.v1"}})
+schema_obj = json.loads(res_read["result"]["contents"][0]["text"])
+assert schema_obj["$id"] == "https://shell2eprj.dev/schemas/shell-intent.v1.schema.json", schema_obj
 resolve_schema = [t for t in listing["result"]["tools"]
                   if t["name"] == "shell2eprj_resolve_conflict"][0]["inputSchema"]
 assert "shell_step_path" in resolve_schema["properties"]

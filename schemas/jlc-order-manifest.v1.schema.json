@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shell2eprj.dev/schemas/jlc-order-manifest.v1.schema.json",
+  "title": "Shell2Eprj JLC Manufacturing Order Bundle Manifest (jlc-order-manifest.v1)",
+  "type": "object",
+  "required": [
+    "schema",
+    "board_id",
+    "process",
+    "material",
+    "color",
+    "quantity",
+    "wall_thickness_mm",
+    "min_wall_allowed_mm",
+    "watertight_manifold",
+    "volume_cm3",
+    "fastener_spec",
+    "files"
+  ],
+  "properties": {
+    "schema": { "type": "string", "enum": ["jlc-order-manifest.v1"] },
+    "board_id": { "type": "string" },
+    "process": { "type": "string", "enum": ["fdm", "sla", "mjf", "cnc", "injection"] },
+    "material": { "type": "string" },
+    "color": { "type": "string" },
+    "quantity": { "type": "integer", "minimum": 1 },
+    "wall_thickness_mm": { "type": "number", "minimum": 0.8 },
+    "min_wall_allowed_mm": { "type": "number", "minimum": 0.8 },
+    "watertight_manifold": { "type": "boolean" },
+    "volume_cm3": { "type": "number", "minimum": 0.01 },
+    "pricing_basis": { "type": "string" },
+    "estimated_unit_price_cny": { "type": "number", "minimum": 0.0 },
+    "fastener_spec": {
+      "type": "object",
+      "required": ["screw_size", "screw_length_mm", "pcb_thickness_mm", "standoff_height_mm", "thread_engagement_mm", "length_check_passed"],
+      "properties": {
+        "screw_size": { "type": "string" },
+        "screw_length_mm": { "type": "number", "minimum": 2.0 },
+        "pcb_thickness_mm": { "type": "number", "minimum": 0.4 },
+        "standoff_height_mm": { "type": "number", "minimum": 1.0 },
+        "thread_engagement_mm": { "type": "number", "minimum": 1.5 },
+        "length_check_passed": { "type": "boolean" }
+      }
+    },
+    "files": {
+      "type": "object",
+      "required": ["stl", "threemf", "assembly_bom_csv", "dfam_report_json"],
+      "properties": {
+        "stl": { "type": "string" },
+        "threemf": { "type": "string" },
+        "assembly_bom_csv": { "type": "string" },
+        "dfam_report_json": { "type": "string" }
+      }
+    }
+  }
+}

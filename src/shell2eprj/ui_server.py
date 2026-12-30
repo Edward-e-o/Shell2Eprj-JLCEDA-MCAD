@@ -541,6 +541,26 @@ class JobManager:
                 ]
                 if payload.get("tim_pedestal_enabled") is True:
                     cli_args.append("--tim")
+            elif task == "lite-shell":
+                assert proj_path is not None
+                lite_out = out_dir / "lite_out"
+                report_json = lite_out / f"{proj_path.stem}_lite_receipt.json"
+                cli_args += [
+                    "--eprj3", str(proj_path),
+                    "--out-dir", str(lite_out),
+                    "--process", str(payload.get("process") or "fdm"),
+                    "--wall-mm", str(payload.get("wall_thickness_mm", 2.0)),
+                ]
+            elif task == "ci-gate":
+                assert proj_path is not None
+                ci_out = out_dir / "ci_gate_out"
+                report_json = ci_out / "ci_gate_receipt.json"
+                cli_args += [
+                    "--project", str(proj_path),
+                    "--out-dir", str(ci_out),
+                    "--process", str(payload.get("process") or "fdm"),
+                    "--wall-mm", str(payload.get("wall_thickness_mm", 2.0)),
+                ]
             elif task == "audit-3d":
                 cli_args += ["--eprj3", str(proj_path), "--out-report", str(report_json), "--exe", str(self.exe_path)]
                 if payload.get("shell_step_path"):

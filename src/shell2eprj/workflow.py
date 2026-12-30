@@ -2829,7 +2829,11 @@ def sim_fem_project(
             loaded["components"], b_size, inner_height_mm=h_in, wall_thickness_mm=float(wall_thickness_mm),
             process=process, pcb_layers=int(pcb_layers),
         )
-        pmap = p_est.get("component_powers_w") or {}
+        pmap = {
+            str(d.get("designator")): float(d.get("power_w") or 0.0)
+            for d in (p_est.get("component_details") or [])
+            if d.get("designator")
+        }
         heat_sources = [
             {
                 "designator": str(c.get("designator") or "U1"),
@@ -2896,3 +2900,71 @@ def calibrate_thermal_project(
         wall_thickness_mm=float(wall_thickness_mm),
         out_dir=out_dir,
     )
+
+
+def lite_shell_project(
+    eprj3_path: str | Path,
+    out_dir: str | Path,
+    *,
+    process: str = "fdm",
+    wall_thickness_mm: float = 2.0,
+    clearance_mm: float = 1.0,
+) -> dict[str, Any]:
+    """WP18 zero-build123d NumPy watertight STL/OBJ/3MF + native WebGL 3D viewer."""
+    from .lite_kernel import build_lite_enclosure_from_eprj3, build_lite_enclosure_from_snapshot
+
+    p = Path(eprj3_path)
+    if p.is_file() and p.suffix.lower() == ".json":
+        return build_lite_enclosure_from_snapshot(
+            p, Path(out_dir), process=process, wall_mm=float(wall_thickness_mm), clearance_mm=float(clearance_mm)
+        )
+    return build_lite_enclosure_from_eprj3(
+        p, Path(out_dir), process=process, wall_mm=float(wall_thickness_mm), clearance_mm=float(clearance_mm)
+    )
+
+
+def ci_gate_project(
+    project_path: str | Path | None = None,
+    eprj3_path: str | Path | None = None,
+    out_dir: str | Path = "shell2eprj_ci_out",
+    *,
+    process: str = "fdm",
+    wall_thickness_mm: float = 2.0,
+    clearance_mm: float = 1.0,
+    batch_qty: int = 1,
+    emit_sarif: bool = True,
+    emit_jlc_bundle: bool = True,
+) -> dict[str, Any]:
+    """WP20 zero-build123d downstream CI/Agent gate -> SARIF 2.1.0 + jlc_order.zip + WebGL."""
+    from .ecosystem_gate import run_ci_gate
+
+    target = Path(project_path or eprj3_path or "")
+    return run_ci_gate(
+        target,
+        Path(out_dir),
+        process=process,
+        wall_thickness_mm=float(wall_thickness_mm),
+        clearance_mm=float(clearance_mm),
+        batch_qty=int(batch_qty),
+        emit_sarif=bool(emit_sarif),
+        emit_jlc_bundle=bool(emit_jlc_bundle),
+    )
+
+
+def eco_impact_project(
+    old_project: str | Path,
+    new_project: str | Path,
+    out_dir: str | Path | None = None,
+) -> dict[str, Any]:
+    """WP21 compare two PCB revisions -> cutout shift list, mold rework estimate & ghost HTML."""
+    from .eco_shell_diff import compute_eco_shell_impact
+
+    return compute_eco_shell_impact(Path(old_project), Path(new_project), out_dir=Path(out_dir) if out_dir else None)
+
+
+def fem_vv_project(report_path: str | Path | None = None) -> dict[str, Any]:
+    """WP19 run all 6 textbook 3D Hex8 FEM V&V analytical benchmarks + 1D/3D ranking consistency."""
+    from .sim_fem.vv_benchmarks import run_all_fem_vv_benchmarks
+
+    root = Path(__file__).resolve().parents[2]
+    return run_all_fem_vv_benchmarks(root, report_path=Path(report_path) if report_path else None)

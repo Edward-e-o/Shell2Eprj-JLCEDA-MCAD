@@ -269,6 +269,42 @@ def build_parser() -> argparse.ArgumentParser:
     cal_p.add_argument("--process", choices=("fdm", "sla", "mjf", "cnc"), default="fdm", help="实测外壳工艺（默认 fdm）")
     cal_p.add_argument("--wall-thickness", type=float, default=2.0, help="实测外壳壁厚 mm（默认 2.0）")
 
+    lite_p = subs.add_parser(
+        "lite-shell",
+        help="v4.1 WP18 零 build123d 依赖纯 NumPy 水密 2-流形外壳编译（导出 STL/OBJ/3MF + 零外链原生 WebGL 预览）",
+    )
+    lite_p.add_argument("--eprj3", "--project", dest="eprj3", type=Path, required=True, help=".eprj3 工程或离线 board_snapshot.json")
+    lite_p.add_argument("--out-dir", type=Path, required=True, help="输出目录")
+    lite_p.add_argument("--process", choices=("fdm", "sla", "mjf", "cnc", "injection"), default="fdm", help="工艺预设（默认 fdm）")
+    lite_p.add_argument("--wall-mm", "--wall-thickness", dest="wall_mm", type=float, default=2.0, help="壁厚 mm（默认 2.0）")
+    lite_p.add_argument("--clearance-mm", type=float, default=1.0, help="板边间隙 mm（默认 1.0）")
+
+    cig_p = subs.add_parser(
+        "ci-gate",
+        help="v4.1 WP20 生态下游门禁（零 build123d 输出 OASIS SARIF 2.1.0 + 嘉立创制造下单包 jlc_order.zip + WebGL）",
+    )
+    cig_p.add_argument("--project", "--eprj3", dest="project", type=Path, required=True, help=".eprj3 工程或离线 board_snapshot.json")
+    cig_p.add_argument("--out-dir", type=Path, required=True, help="产物输出目录")
+    cig_p.add_argument("--process", choices=("fdm", "sla", "mjf", "cnc", "injection"), default="fdm", help="工艺预设（默认 fdm）")
+    cig_p.add_argument("--wall-mm", type=float, default=2.0, help="壁厚 mm（默认 2.0）")
+    cig_p.add_argument("--batch-qty", type=int, default=1, help="BOM 批量数（默认 1）")
+    cig_p.add_argument("--no-sarif", action="store_true", help="跳过 SARIF 2.1.0 报告生成")
+    cig_p.add_argument("--no-bundle", action="store_true", help="跳过 jlc_order.zip 制造包生成")
+
+    vv_p = subs.add_parser(
+        "fem-vv",
+        help="v4.1 WP19 运行 3D Hex8 FEM 六项经典解析解 V&V 基准 + 6 板 1D/3D 排序一致性并输出报告",
+    )
+    vv_p.add_argument("--report", type=Path, default=None, help="Markdown 报告输出路径（可选，如 docs/FEM_VV_REPORT.md）")
+
+    eimp_p = subs.add_parser(
+        "eco-impact",
+        help="v4.1 WP21 对比两版 .eprj3/.epcb2 输出开孔位移、改模风险、参数化估价差与前后叠影 HTML",
+    )
+    eimp_p.add_argument("--old", type=Path, required=True, help="旧版 .eprj3 / .epcb2 / snapshot.json")
+    eimp_p.add_argument("--new", type=Path, required=True, help="新版 .eprj3 / .epcb2 / snapshot.json")
+    eimp_p.add_argument("--out-dir", type=Path, default=None, help="输出目录（写出 JSON 与前后叠影 HTML）")
+
     return parser
 
 
@@ -338,6 +374,48 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(_pretty(res))
         return 0 if res.get("status") == "CALIBRATED_PASS" else 2
+
+    if args.command == "lite-shell":
+        from .workflow import lite_shell_project
+
+        res = lite_shell_project(
+            eprj3_path=args.eprj3,
+            out_dir=args.out_dir,
+            process=args.process,
+            wall_thickness_mm=float(args.wall_mm),
+            clearance_mm=float(args.clearance_mm),
+        )
+        print(_pretty(res))
+        return 0 if res.get("tray", {}).get("topology", {}).get("is_watertight_manifold") else 2
+
+    if args.command == "ci-gate":
+        from .workflow import ci_gate_project
+
+        res = ci_gate_project(
+            project_path=args.project,
+            out_dir=args.out_dir,
+            process=args.process,
+            wall_thickness_mm=float(args.wall_mm),
+            batch_qty=int(args.batch_qty),
+            emit_sarif=not bool(args.no_sarif),
+            emit_jlc_bundle=not bool(args.no_bundle),
+        )
+        print(_pretty(res))
+        return int(res.get("exit_code", 2))
+
+    if args.command == "fem-vv":
+        from .workflow import fem_vv_project
+
+        res = fem_vv_project(report_path=args.report)
+        print(_pretty(res))
+        return 0 if res.get("all_passed") else 2
+
+    if args.command == "eco-impact":
+        from .workflow import eco_impact_project
+
+        res = eco_impact_project(old_project=args.old, new_project=args.new, out_dir=args.out_dir)
+        print(_pretty(res))
+        return 0
 
     if args.command == "eco":
         from .autopilot import run_eco_update

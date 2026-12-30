@@ -20,8 +20,28 @@ import traceback
 from shell2eprj.model_compat import normalize_tool_call
 
 SERVER_NAME = "shell2eprj"
-SERVER_VERSION = "4.0.0-rc"
+SERVER_VERSION = "4.1.0-rc"
 PROTOCOL_VERSION = "2024-11-05"
+
+from pathlib import Path
+
+_SCHEMAS_DIR = Path(__file__).resolve().parents[2] / "schemas"
+MCP_RESOURCES = [
+    {
+        "uri": "shell2eprj://schemas/shell-intent.v1",
+        "name": "shell-intent.v1 JSON Schema",
+        "description": "Standard JSON Schema ($id: https://shell2eprj.dev/schemas/shell-intent.v1.schema.json) for upstream AI PCB agents (easyeda-agent / jlcmcp / lceda-pro CLI) calling Shell2Eprj.",
+        "mimeType": "application/schema+json",
+        "file": _SCHEMAS_DIR / "shell-intent.v1.schema.json",
+    },
+    {
+        "uri": "shell2eprj://schemas/jlc-order-manifest.v1",
+        "name": "jlc-order-manifest.v1 JSON Schema",
+        "description": "Manifest JSON Schema ($id: https://shell2eprj.dev/schemas/jlc-order-manifest.v1.schema.json) for jlc_order.zip manufacturing bundles.",
+        "mimeType": "application/schema+json",
+        "file": _SCHEMAS_DIR / "jlc-order-manifest.v1.schema.json",
+    },
+]
 
 # --------------------------------------------------------------------------- #
 # Tool schemas (bilingual, boundary + enum hints)
@@ -412,6 +432,69 @@ TOOLS = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "lite_shell",
+        "description": (
+            "v4.1 WP18 零 build123d 依赖纯 NumPy 水密 2-流形外壳编译：输出二进制 STL/OBJ/3MF + 零外链原生 WebGL 3D 检视器。"
+            " Zero-build123d watertight 2-manifold enclosure compiler (STL/OBJ/3MF + native WebGL HTML)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "eprj3_path": {"type": "string", "description": "Path to .eprj3 project or offline board_snapshot.json."},
+                "out_dir": {"type": "string", "description": "Output directory for STL, OBJ, 3MF, and WebGL HTML."},
+                "process": {
+                    "type": "string",
+                    "enum": ["fdm", "sla", "mjf", "cnc", "injection"],
+                    "default": "fdm",
+                },
+                "wall_thickness_mm": {"type": "number", "default": 2.0},
+            },
+            "required": ["eprj3_path", "out_dir"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "ci_gate",
+        "description": (
+            "v4.1 WP20 生态标准下游门禁（遵循 shell-intent.v1 Schema）：一键运行零 build123d 水密外壳编译 + "
+            "OASIS SARIF 2.1.0 代码扫描报告 + 嘉立创制造下单包 jlc_order.zip（含合并装配 BOM 与螺丝/壁厚硬校验）。"
+            " Downstream CI/Agent mechanical-thermal gate emitting SARIF 2.1.0 and jlc_order.zip."
+        ),
+        "inputSchema": {
+            "$id": "https://shell2eprj.dev/schemas/shell-intent.v1.schema.json",
+            "type": "object",
+            "properties": {
+                "project_path": {"type": "string", "description": "Path to .eprj3 project or offline board_snapshot.json."},
+                "out_dir": {"type": "string", "description": "Output directory for SARIF 2.1.0, jlc_order.zip, and WebGL HTML."},
+                "process": {
+                    "type": "string",
+                    "enum": ["fdm", "sla", "mjf", "cnc", "injection"],
+                    "default": "fdm",
+                },
+                "wall_thickness_mm": {"type": "number", "default": 2.0},
+            },
+            "required": ["project_path", "out_dir"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "eco_impact",
+        "description": (
+            "v4.1 WP21 两版 PCB 改版外壳影响 Diff：精确列出移位接插件开孔（mm）、是否需改模与参数化估价差，并生成前后叠影对比 HTML。"
+            " Compare two PCB revisions for enclosure cutout shifts, mold rework risk, and ghost-overlay HTML."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "old_project": {"type": "string", "description": "Previous revision .eprj3 / .epcb2 / snapshot.json."},
+                "new_project": {"type": "string", "description": "New revision .eprj3 / .epcb2 / snapshot.json."},
+                "out_dir": {"type": "string", "description": "Optional output directory for diff JSON & ghost HTML."},
+            },
+            "required": ["old_project", "new_project"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 # MCP tool name -> shell2eprj.workflow function name
@@ -429,6 +512,9 @@ TOOL_FUNCTIONS = {
     "pareto": "pareto_coopt_project",
     "co_design": "co_design_project",
     "sim_fem": "sim_fem_project",
+    "lite_shell": "lite_shell_project",
+    "ci_gate": "ci_gate_project",
+    "eco_impact": "eco_impact_project",
 }
 
 _SCHEMA_BY_TOOL = {tool["name"]: tool["inputSchema"] for tool in TOOLS}
@@ -524,7 +610,7 @@ def handle_request(req: dict) -> dict | None:
     if method == "initialize":
         return _result(req_id, {
             "protocolVersion": PROTOCOL_VERSION,
-            "capabilities": {"tools": {}},
+            "capabilities": {"tools": {}, "resources": {}},
             "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
         })
 
@@ -533,6 +619,41 @@ def handle_request(req: dict) -> dict | None:
 
     if method == "tools/list":
         return _result(req_id, {"tools": TOOLS})
+
+    if method == "resources/list":
+        return _result(
+            req_id,
+            {
+                "resources": [
+                    {
+                        "uri": r["uri"],
+                        "name": r["name"],
+                        "description": r["description"],
+                        "mimeType": r["mimeType"],
+                    }
+                    for r in MCP_RESOURCES
+                ]
+            },
+        )
+
+    if method == "resources/read":
+        params = req.get("params") or {}
+        uri = str(params.get("uri") or "")
+        match = next((r for r in MCP_RESOURCES if r["uri"] == uri), None)
+        if match is None or not Path(match["file"]).is_file():
+            return _error(req_id, -32602, f"Unknown resource URI: {uri}")
+        return _result(
+            req_id,
+            {
+                "contents": [
+                    {
+                        "uri": match["uri"],
+                        "mimeType": match["mimeType"],
+                        "text": Path(match["file"]).read_text(encoding="utf-8"),
+                    }
+                ]
+            },
+        )
 
     if method == "tools/call":
         params = req.get("params") or {}
