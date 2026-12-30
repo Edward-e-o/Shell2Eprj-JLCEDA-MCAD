@@ -1264,3 +1264,167 @@ class EpcbDocument:
             "designator": des,
             "layer_id": DOCUMENT_LAYER,
         }
+
+    # ---------- v4.0 WP16 原生导热过孔阵列（VIA）与双面散热铜皮（POUR） ----------
+    def list_thermal_vias_mm(self, id_prefix: str = "s2e_v4_tvia_") -> list[dict[str, Any]]:
+        """Return thermal VIA records (optionally filtered by id_prefix) in mm."""
+        out: list[dict[str, Any]] = []
+        for _i, h, b in self._recs(self.pcb_start_idx):
+            if h.get("type") != "VIA" or not isinstance(b, dict):
+                continue
+            vid = str(h.get("id") or "")
+            if id_prefix and not vid.startswith(id_prefix):
+                continue
+            cx_raw = b.get("centerX")
+            cy_raw = b.get("centerY")
+            if cx_raw is None or cy_raw is None:
+                continue
+            out.append(
+                {
+                    "id": vid,
+                    "net": str(b.get("netName") or ""),
+                    "x_mm": mil_to_mm(float(cx_raw)),
+                    "y_mm": mil_to_mm(float(cy_raw)),
+                    "drill_mm": mil_to_mm(float(b.get("holeDiameter") or 0.0)),
+                    "od_mm": mil_to_mm(float(b.get("viaDiameter") or 0.0)),
+                }
+            )
+        return out
+
+    def add_thermal_via_array_mm(
+        self,
+        designator: str,
+        cx_mm: float,
+        cy_mm: float,
+        width_mm: float,
+        length_mm: float,
+        *,
+        pitch_mm: float = 1.2,
+        drill_mm: float = 0.30,
+        via_od_mm: float = 0.60,
+        net_name: str = "GND",
+        id_prefix: str = "s2e_v4_tvia_",
+    ) -> dict[str, Any]:
+        """Write an idempotent, deterministic grid of native JLCEDA VIA records under a heat-source pad."""
+        des = str(designator).strip() or "U1"
+        slug = re.sub(r"[^0-9A-Za-z_]+", "_", des).strip("_")[:12] or "U1"
+        pfx = f"{id_prefix}{slug}_"
+
+        # Idempotent cleanup for this designator
+        start = self.pcb_start_idx
+        self.records = [
+            it
+            for i, it in enumerate(self.records)
+            if not (i > start and it[0] == "rec" and str(it[1].get("id") or "").startswith(pfx))
+        ]
+
+        pitch = max(0.8, float(pitch_mm))
+        usable_w = max(0.5, float(width_mm) - 1.2)
+        usable_l = max(0.5, float(length_mm) - 1.2)
+        nx = max(2, min(8, int(math.floor(usable_w / pitch)) + 1))
+        ny = max(2, min(8, int(math.floor(usable_l / pitch)) + 1))
+
+        span_x = (nx - 1) * pitch
+        span_y = (ny - 1) * pitch
+        x0 = float(cx_mm) - 0.5 * span_x
+        y0 = float(cy_mm) - 0.5 * span_y
+        drill_mil = mm_to_mil(max(0.2, float(drill_mm)))
+        od_mil = mm_to_mil(max(float(drill_mm) + 0.2, float(via_od_mm)))
+
+        via_ids: list[str] = []
+        for ix in range(nx):
+            for iy in range(ny):
+                vx = round(x0 + ix * pitch, 3)
+                vy = round(y0 + iy * pitch, 3)
+                vid = f"{pfx}{ix}_{iy}"
+                self._add(
+                    "VIA",
+                    {
+                        "partitionId": "",
+                        "groupId": 0,
+                        "netName": str(net_name),
+                        "ruleName": "",
+                        "centerX": mm_to_mil(vx),
+                        "centerY": mm_to_mil(vy),
+                        "holeDiameter": drill_mil,
+                        "viaDiameter": od_mil,
+                        "viaType": "NORMAL",
+                        "topSolderExpansion": None,
+                        "bottomSolderExpansion": None,
+                        "locked": False,
+                        "zIndex": -1,
+                        "unusedInnerLayers": [],
+                    },
+                    ident=vid,
+                )
+                via_ids.append(vid)
+
+        return {
+            "designator": des,
+            "via_count": len(via_ids),
+            "grid": [nx, ny],
+            "pitch_mm": round(pitch, 3),
+            "drill_mm": round(float(drill_mm), 3),
+            "od_mm": round(float(via_od_mm), 3),
+            "cx_mm": round(float(cx_mm), 3),
+            "cy_mm": round(float(cy_mm), 3),
+            "width_mm": round(float(width_mm), 3),
+            "length_mm": round(float(length_mm), 3),
+        }
+
+    def add_thermal_copper_pour_mm(
+        self,
+        designator: str,
+        cx_mm: float,
+        cy_mm: float,
+        width_mm: float,
+        length_mm: float,
+        *,
+        layer_ids: tuple[int, ...] = (1, 2),
+        net_name: str = "GND",
+        id_prefix: str = "s2e_v4_tpour_",
+    ) -> dict[str, Any]:
+        """Write idempotent native JLCEDA solid copper POUR heat-spreading patches on Top/Bottom layers."""
+        des = str(designator).strip() or "U1"
+        slug = re.sub(r"[^0-9A-Za-z_]+", "_", des).strip("_")[:12] or "U1"
+        pfx = f"{id_prefix}{slug}_"
+
+        start = self.pcb_start_idx
+        self.records = [
+            it
+            for i, it in enumerate(self.records)
+            if not (i > start and it[0] == "rec" and str(it[1].get("id") or "").startswith(pfx))
+        ]
+
+        hw = 0.5 * max(2.0, float(width_mm))
+        hl = 0.5 * max(2.0, float(length_mm))
+        x0 = float(cx_mm) - hw
+        y1 = float(cy_mm) + hl
+        w_mil = mm_to_mil(2.0 * hw)
+        h_mil = mm_to_mil(2.0 * hl)
+        rect_path = [["R", mm_to_mil(x0), mm_to_mil(y1), w_mil, h_mil, 0, 0]]
+
+        pour_ids: list[str] = []
+        for lid in layer_ids:
+            pid = f"{pfx}L{int(lid)}"
+            self._add(
+                "POUR",
+                {
+                    "partitionId": "",
+                    "groupId": 0,
+                    "netName": str(net_name),
+                    "layerId": int(lid),
+                    "width": 0.2,
+                    "name": f"TH_POUR_{slug}_L{int(lid)}",
+                    "order": 0,
+                    "path": rect_path,
+                    "pourType": {"pourType": "SOLID", "fineness": 0},
+                    "keepIsland": False,
+                    "locked": False,
+                    "zIndex": -1,
+                },
+                ident=pid,
+            )
+            pour_ids.append(pid)
+
+        return {"designator": des, "pour_ids": pour_ids, "layer_ids": list(layer_ids)}

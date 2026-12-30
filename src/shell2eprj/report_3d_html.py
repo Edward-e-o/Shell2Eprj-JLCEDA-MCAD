@@ -669,6 +669,45 @@ def _render_thermal_structural_html(
     return '<h2>热流与结构力学指标</h2><div class="cards">' + "".join(cards) + "</div>"
 
 
+def _render_fem_html(fem_report: dict[str, Any] | None) -> str:
+    if not isinstance(fem_report, dict) or not fem_report:
+        return ""
+    th = fem_report.get("thermal_3d_fem") if isinstance(fem_report.get("thermal_3d_fem"), dict) else {}
+    st = fem_report.get("structural_3d_fem") if isinstance(fem_report.get("structural_3d_fem"), dict) else {}
+    if not th and not st:
+        return ""
+    cards: list[str] = []
+    if th:
+        t_pk = _opt_f(th.get("max_temp_c"))
+        e_res = th.get("energy_balance_residual")
+        t_cls = "ok" if th.get("hdt_pass", True) else "bad"
+        cards.append(
+            f'<div class="card {t_cls}"><div class="k">3D FEM 稳态峰值温度</div>'
+            f'<div class="v">{(f"{t_pk:.1f}" if t_pk is not None else "—")}<small>°C</small></div></div>'
+        )
+        cards.append(
+            f'<div class="card ok"><div class="k">PDE 能量守恒残差</div>'
+            f'<div class="v" style="font-size:13px">{_escape(f"{float(e_res):.2e}" if e_res is not None else "—")}</div></div>'
+        )
+    if st:
+        vm = _opt_f(st.get("max_von_mises_mpa"))
+        df = _opt_f(st.get("max_deflection_mm"))
+        sf = _opt_f(st.get("safety_factor"))
+        cards.append(
+            f'<div class="card ok"><div class="k">3D FEM 峰值 Von Mises</div>'
+            f'<div class="v">{(f"{vm:.2f}" if vm is not None else "—")}<small>MPa</small></div></div>'
+        )
+        cards.append(
+            f'<div class="card ok"><div class="k">3D FEM 30N 挠度 / SF</div>'
+            f'<div class="v" style="font-size:13px">{(f"{df:.3f}" if df is not None else "—")}<small>mm</small> · {(f"{sf:.1f}×" if sf is not None else "—")}</div></div>'
+        )
+    vtu_note = ""
+    vtu_th = th.get("vtu_path")
+    if vtu_th:
+        vtu_note = f'<div class="pareto-note">ParaView 标准 3D 场文件：<code>{_escape(Path(str(vtu_th)).name)}</code>（{int(th.get("element_count") or 0)} Hex8 单元）</div>'
+    return '<h2>WP15 三维有限元（3D FEM）联合精算</h2><div class="cards">' + "".join(cards) + "</div>" + vtu_note
+
+
 def _render_pareto_html(pareto_norm: dict[str, Any] | None) -> str:
     if not pareto_norm or not pareto_norm.get("rows"):
         return ""
@@ -1004,6 +1043,7 @@ def generate_3d_collision_html(
     thermal_report: dict | None = None,
     structural_report: dict | None = None,
     pareto_summary: dict | None = None,
+    fem_report: dict | None = None,
 ) -> Path:
     """Render an interactive, fully offline 3D collision, STL mesh, thermal & Pareto report.
 
@@ -1024,6 +1064,9 @@ def generate_3d_collision_html(
     )
     eff_pareto = pareto_summary if pareto_summary is not None else (
         report.get("pareto_summary") if isinstance(report.get("pareto_summary"), dict) else None
+    )
+    eff_fem = fem_report if fem_report is not None else (
+        report.get("fem_cosim") if isinstance(report.get("fem_cosim"), dict) else None
     )
 
     shell_meshes = _extract_shell_meshes(eff_shell_stls, max_triangles=900)
@@ -1148,6 +1191,7 @@ def generate_3d_collision_html(
         )
 
     thermal_structural_html = _render_thermal_structural_html(thermal_norm, structural_norm)
+    fem_html = _render_fem_html(eff_fem)
     pareto_html = _render_pareto_html(pareto_norm)
 
     mesh_toggle_html = (
@@ -1176,6 +1220,7 @@ def generate_3d_collision_html(
     html = html.replace("__DATE__", payload["generated_at"])
     html = html.replace("__COV_ALERT__", cov_alert_html)
     html = html.replace("__THERMAL_STRUCTURAL__", thermal_structural_html)
+    html = html.replace("__FEM_COSIM__", fem_html)
     html = html.replace("__PARETO_MATRIX__", pareto_html)
     html = html.replace("__DFAM_QUOTE__", dfam_html)
     html = html.replace("__EVIDENCE__", evidence_html)
@@ -1201,6 +1246,7 @@ def generate_3d_html_report(
     thermal_report: dict | None = None,
     structural_report: dict | None = None,
     pareto_summary: dict | None = None,
+    fem_report: dict | None = None,
 ) -> Path:
     """Backward-compatible entry point delegating to generate_3d_collision_html."""
     return generate_3d_collision_html(
@@ -1212,6 +1258,7 @@ def generate_3d_html_report(
         thermal_report=thermal_report,
         structural_report=structural_report,
         pareto_summary=pareto_summary,
+        fem_report=fem_report,
     )
 
 
@@ -1388,6 +1435,7 @@ canvas:active{cursor:grabbing}
         <div class="card warn"><div class="k">客户端 DRC</div><div class="v" id="mDrc" style="font-size:13px">—</div></div>
       </div>
       __THERMAL_STRUCTURAL__
+      __FEM_COSIM__
       __PARETO_MATRIX__
       <h2>碰撞明细</h2>
       <div id="collisionList"></div>

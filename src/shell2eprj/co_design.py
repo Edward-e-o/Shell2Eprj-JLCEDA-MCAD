@@ -69,7 +69,9 @@ def _normalize_spec(raw: dict[str, Any]) -> dict[str, Any]:
         "t_amb": float(raw.get("t_amb", 25.0)),
         "mount": {"screw": screw, "count": m_cnt},
         "heat_sources": list(raw.get("heat_sources") or []),
+        "tall_components": list(raw.get("tall_components") or []),
         "connectors": list(raw.get("connectors") or []),
+        "enable_thermal_vias": bool(raw.get("enable_thermal_vias", True)),
     }
 
 
@@ -413,10 +415,94 @@ def solve_codesign_layout(
             }
         )
 
+    # 4b. Optional tall non-heat components clustered cleanly into a dedicated high-bay corner zone
+    # (enables stepped-roof cavity shrink-wrap while preventing overlap with heat sources, bosses & connectors)
+    placed_tall: list[dict[str, Any]] = []
+    for t_idx, tc in enumerate(spec.get("tall_components") or [], start=1):
+        tid = str(tc.get("id") or f"C_TALL{t_idx}")
+        tsz = tc.get("size") or [8.0, 8.0, 9.5]
+        tw, tl, th_z = max(2.0, float(tsz[0])), max(2.0, float(tsz[1])), max(2.0, float(tsz[2]))
+        if th_z > h_allow_mm:
+            errors.append({"code": "E_HEIGHT_EXCEEDED", "component_id": tid, "height_mm": th_z, "h_allow_mm": h_allow_mm})
+        # Deterministic high-bay candidate search anchored near upper-right quadrant (away from central TIM/vent zone)
+        best_t_xy = (round(inner_x1 - 0.5 * tw, 3), round(inner_y1 - 0.5 * tl, 3))
+        t_cands: list[tuple[float, float]] = []
+        for gx in (inner_x1 - 0.5 * tw, inner_x1 - 1.6 * tw, inner_x0 + 0.5 * tw, 0.72 * board_l):
+            for gy in (inner_y1 - 0.5 * tl, inner_y0 + 0.5 * tl, 0.5 * board_w):
+                px = min(inner_x1 - 0.5 * tw, max(inner_x0 + 0.5 * tw, gx))
+                py = min(inner_y1 - 0.5 * tl, max(inner_y0 + 0.5 * tl, gy))
+                t_cands.append((round(px, 3), round(py, 3)))
+
+        def _tall_score(pt: tuple[float, float]) -> tuple[int, float]:
+            px, py = pt
+            ok_sep = 1
+            for prev in placed_hs + placed_tall:
+                if (
+                    abs(px - prev["x_mm"]) < 0.5 * (tw + prev["width_mm"]) + 2.0
+                    and abs(py - prev["y_mm"]) < 0.5 * (tl + prev["length_mm"]) + 2.0
+                ):
+                    ok_sep = 0
+                    break
+            for pc in placed_conns:
+                cxy = pc["center_xy_mm"]
+                if (
+                    abs(px - cxy[0]) < 0.5 * (tw + pc["body_width_mm"]) + 1.5
+                    and abs(py - cxy[1]) < 0.5 * (tl + pc["body_length_mm"]) + 1.5
+                ):
+                    ok_sep = 0
+                    break
+            # Prefer clustering near upper-right high-bay corner to minimize stepped roof footprint
+            d_corner = math.hypot(px - (inner_x1 - 0.5 * tw), py - (inner_y1 - 0.5 * tl))
+            return (ok_sep, -round(d_corner, 3))
+
+        if t_cands:
+            best_t_xy = max(t_cands, key=_tall_score)
+        placed_tall.append(
+            {
+                "designator": tid,
+                "name": str(tc.get("type") or "TALL_CAP"),
+                "footprint": str(tc.get("type") or "TALL_RADIAL"),
+                "x_mm": best_t_xy[0],
+                "y_mm": best_t_xy[1],
+                "width_mm": round(tw, 3),
+                "length_mm": round(tl, 3),
+                "height_mm": round(th_z, 3),
+                "power_w": 0.0,
+            }
+        )
+
+    # Plan ECAD thermal via arrays & dual-side copper heat-spreading pours under every power IC (>= 0.8 W)
+    thermal_via_plans: list[dict[str, Any]] = []
+    if spec.get("enable_thermal_vias", True):
+        for hs in placed_hs:
+            if float(hs["power_w"]) >= 0.8:
+                pitch = 1.2
+                uw = max(0.5, float(hs["width_mm"]) - 1.2)
+                ul = max(0.5, float(hs["length_mm"]) - 1.2)
+                nx_v = max(2, min(8, int(math.floor(uw / pitch)) + 1))
+                ny_v = max(2, min(8, int(math.floor(ul / pitch)) + 1))
+                thermal_via_plans.append(
+                    {
+                        "designator": hs["designator"],
+                        "cx_mm": hs["x_mm"],
+                        "cy_mm": hs["y_mm"],
+                        "width_mm": round(float(hs["width_mm"]) + 2.0, 3),
+                        "length_mm": round(float(hs["length_mm"]) + 2.0, 3),
+                        "pad_width_mm": hs["width_mm"],
+                        "pad_length_mm": hs["length_mm"],
+                        "pitch_mm": pitch,
+                        "drill_mm": 0.30,
+                        "od_mm": 0.60,
+                        "via_count": nx_v * ny_v,
+                        "grid": [nx_v, ny_v],
+                    }
+                )
+
     # Check connector heights vs allowed height
     max_conn_h = max((c["height_mm"] - 0.6 for c in placed_conns), default=0.0)
     max_hs_h = max((h["height_mm"] for h in placed_hs), default=2.0)
-    max_comp_h = max(max_conn_h, max_hs_h, 2.0)
+    max_tall_h = max((t["height_mm"] for t in placed_tall), default=0.0)
+    max_comp_h = max(max_conn_h, max_hs_h, max_tall_h, 2.0)
     height_margin_mm = round(h_allow_mm - max_comp_h, 2)
     if height_margin_mm < 0.0:
         errors.append(
@@ -427,8 +513,8 @@ def solve_codesign_layout(
             }
         )
 
-    # Build combined synthetic components list for pareto_coopt (heat sources + connectors)
-    all_comps: list[dict[str, Any]] = list(placed_hs)
+    # Build combined synthetic components list for pareto_coopt (heat sources + tall parts + connectors)
+    all_comps: list[dict[str, Any]] = list(placed_hs) + list(placed_tall)
     for pc in placed_conns:
         all_comps.append(
             {
@@ -456,6 +542,8 @@ def solve_codesign_layout(
         "keepout_zones_mm": keepout_zones,
         "connectors": placed_conns,
         "heat_sources": placed_hs,
+        "tall_components": placed_tall,
+        "thermal_via_plans": thermal_via_plans,
         "components": all_comps,
         "overflow_before": overflow_before_count,
         "overflow_after": len(ov_after),
@@ -566,7 +654,7 @@ def _write_eprj3_skeleton(layout: dict[str, Any], out_root: Path) -> tuple[Path,
             label_text=f"{pc['designator']}:{pc['type']} {pc['width_mm']:.1f}x{pc['height_mm']:.1f}mm",
         )
 
-    # 5. Heat-source TIM / thermal zone annotations on Document layer (12)
+    # 5. Heat-source TIM / thermal zone annotations + WP16 native Thermal Via Arrays (VIA) & Copper Pours (POUR)
     for hs in layout["heat_sources"]:
         doc.add_thermal_tim_annotation_mm(
             designator=hs["designator"],
@@ -575,6 +663,27 @@ def _write_eprj3_skeleton(layout: dict[str, Any], out_root: Path) -> tuple[Path,
             width_mm=hs["width_mm"],
             length_mm=hs["length_mm"],
             tim_spec=f"P={hs['power_w']:.1f}W TIM 1.0mm",
+        )
+    for tv in layout.get("thermal_via_plans") or []:
+        doc.add_thermal_via_array_mm(
+            designator=tv["designator"],
+            cx_mm=tv["cx_mm"],
+            cy_mm=tv["cy_mm"],
+            width_mm=tv["pad_width_mm"],
+            length_mm=tv["pad_length_mm"],
+            pitch_mm=tv["pitch_mm"],
+            drill_mm=tv["drill_mm"],
+            via_od_mm=tv["od_mm"],
+            net_name="GND",
+        )
+        doc.add_thermal_copper_pour_mm(
+            designator=tv["designator"],
+            cx_mm=tv["cx_mm"],
+            cy_mm=tv["cy_mm"],
+            width_mm=tv["width_mm"],
+            length_mm=tv["length_mm"],
+            layer_ids=(1, 2),
+            net_name="GND",
         )
 
     doc.save()
@@ -589,6 +698,7 @@ def run_co_design(
     validate: bool = True,
     build_geometry: bool = False,
     auto_relocate_overflow: bool = False,
+    run_fem: bool = True,
     exe_path: Path = DEFAULT_EXE,
 ) -> dict[str, Any]:
     """End-to-end forward co-design: system indicators -> valid .eprj3 PCB skeleton + 4-scheme Pareto shells."""
@@ -664,6 +774,60 @@ def run_co_design(
         out_dir=pareto_dir,
     )
 
+    # Optional WP15+WP16 closed-loop 3D FEM verification (comparing with vs without ECAD thermal vias!)
+    fem_cosim: dict[str, Any] | None = None
+    via_cooling_delta_c: float | None = None
+    if run_fem:
+        try:
+            from .sim_fem import run_3d_fem_co_simulation, run_3d_fem_thermal
+
+            fem_dir = out_root / "fem_3d"
+            fem_proc = layout["spec"]["process"]
+            bl, bw = layout["board_size_mm"]
+            inner_h = max(8.0, float(layout["spec"]["envelope_mm"][2]) - 2.0 * float(layout["spec"]["wall_mm"]))
+            via_patches = layout.get("thermal_via_plans") or []
+            fem_cosim = run_3d_fem_co_simulation(
+                board_name=layout["spec"]["name"],
+                board_size_mm=(bl, bw),
+                inner_height_mm=inner_h,
+                wall_thickness_mm=layout["spec"]["wall_mm"],
+                process=fem_proc,
+                pcb_layers=layout["spec"]["pcb_layers"],
+                ambient_c=layout["spec"]["t_amb"],
+                heat_sources=layout["heat_sources"],
+                thermal_via_patches=via_patches,
+                side_ports_mm=layout["connectors"],
+                vent_open_ratio=0.12 if fem_proc != "cnc" else 0.0,
+                tim_pedestal_enabled=(fem_proc == "cnc"),
+                rib_height_mm=1.6 if fem_proc != "cnc" else 0.0,
+                out_dir=fem_dir,
+            )
+            if via_patches:
+                base_no_vias = run_3d_fem_thermal(
+                    board_size_mm=(bl, bw),
+                    inner_height_mm=inner_h,
+                    wall_thickness_mm=layout["spec"]["wall_mm"],
+                    process=fem_proc,
+                    pcb_layers=layout["spec"]["pcb_layers"],
+                    ambient_c=layout["spec"]["t_amb"],
+                    heat_sources=layout["heat_sources"],
+                    thermal_via_patches=[],
+                    vent_open_ratio=0.12 if fem_proc != "cnc" else 0.0,
+                    tim_pedestal_enabled=(fem_proc == "cnc"),
+                )
+                via_cooling_delta_c = round(
+                    float(base_no_vias["max_temp_c"]) - float(fem_cosim["thermal_3d_fem"]["max_temp_c"]),
+                    2,
+                )
+                fem_cosim["via_ablation"] = {
+                    "no_vias_max_temp_c": base_no_vias["max_temp_c"],
+                    "with_vias_max_temp_c": fem_cosim["thermal_3d_fem"]["max_temp_c"],
+                    "temp_drop_c": via_cooling_delta_c,
+                    "total_thermal_vias": sum(int(v["via_count"]) for v in via_patches),
+                }
+        except Exception:
+            fem_cosim = None
+
     # Compute thermal margin relative to tightest heat-source tjmax across feasible frontier schemes
     min_tjmax = min((float(h["tjmax_c"]) for h in layout["heat_sources"]), default=105.0)
     feasible_schemes = [s for s in pareto_res["schemes"] if s.get("feasible")]
@@ -707,6 +871,18 @@ def run_co_design(
         },
         "pareto_frontier": pareto_res["pareto_frontier_ids"],
         "infeasible": pareto_res.get("infeasible_ids", []),
+        "thermal_vias": sum(int(v["via_count"]) for v in (layout.get("thermal_via_plans") or [])),
+        "fem_3d": (
+            {
+                "max_c": fem_cosim["thermal_3d_fem"]["max_temp_c"],
+                "e_res": fem_cosim["thermal_3d_fem"]["energy_balance_residual"],
+                "vm_mpa": fem_cosim["structural_3d_fem"]["max_von_mises_mpa"],
+                "defl_mm": fem_cosim["structural_3d_fem"]["max_deflection_mm"],
+                "via_dt_c": via_cooling_delta_c,
+            }
+            if isinstance(fem_cosim, dict)
+            else None
+        ),
         "shells": compact_shells,
         "errors": [e.get("code") if isinstance(e, dict) else str(e) for e in all_errors[:6]],
     }
@@ -730,6 +906,7 @@ def run_co_design(
         "format_validate_detail": format_validate_detail,
         "layout": layout,
         "pareto": pareto_res,
+        "fem_cosim": fem_cosim,
         "receipt": receipt,
         "receipt_path": str(rec_path),
         "honest_scope": (

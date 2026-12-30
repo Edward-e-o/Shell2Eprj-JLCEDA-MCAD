@@ -1356,15 +1356,54 @@ def solve_mechatronic_pareto(
                 ],
             },
         }
+        # WP15 3D FEM Co-Simulation on showcase scheme (~0.1s, pure NumPy/SciPy + ParaView .vtu export)
+        show_fem_cosim = None
+        try:
+            from .sim_fem import run_3d_fem_co_simulation
+
+            show_sc = next((s for s in schemes_out if s["id"] == show_sid), schemes_out[0])
+            fem_hs = [
+                {
+                    "designator": str(c.get("designator") or "U1"),
+                    "x_mm": float(c.get("x_mm") if c.get("x_mm") is not None else 0.5 * board_w_mm) - bx0,
+                    "y_mm": float(c.get("y_mm") if c.get("y_mm") is not None else 0.5 * board_h_mm) - by0,
+                    "width_mm": float(c.get("width_mm") or 8.0),
+                    "length_mm": float(c.get("length_mm") or 8.0),
+                    "height_mm": float(c.get("height_mm") or 2.0),
+                    "power_w": float(show_th.get("component_powers_w", {}).get(str(c.get("designator")), 0.0)),
+                }
+                for c in comp_list
+                if float(show_th.get("component_powers_w", {}).get(str(c.get("designator")), 0.0)) >= 0.08
+            ]
+            show_fem_cosim = run_3d_fem_co_simulation(
+                board_name=board_name,
+                board_size_mm=(board_w_mm, board_h_mm),
+                inner_height_mm=max(8.0, float((show_sc.get("outer_dimensions_mm") or [60, 40, 18])[2]) - 2.0 * float(show_sc["wall_thickness_mm"])),
+                wall_thickness_mm=float(show_sc["wall_thickness_mm"]),
+                process=str(show_sc["process"]),
+                pcb_layers=int(pcb_layers),
+                ambient_c=float(ambient_c),
+                heat_sources=fem_hs or None,
+                side_ports_mm=eff_side_ports,
+                vent_open_ratio=0.15 if show_sc["process"] != "cnc" else 0.0,
+                tim_pedestal_enabled=(show_sc["process"] == "cnc"),
+                rib_height_mm=1.6 if show_sc["process"] != "cnc" else 0.0,
+                lid_load_n=float(lid_load_n),
+                out_dir=out_root / "fem_3d",
+            )
+        except Exception:
+            show_fem_cosim = None
+
         html_file = out_root / f"{board_name}_pareto_3d_report.html"
         generate_3d_html_report(
             report_payload,
             html_file,
-            title=f"Shell2Eprj v3.0 · {board_name} 四方案机电热 Pareto 协同报告",
+            title=f"Shell2Eprj v4.0 · {board_name} 四方案机电热 Pareto & 3D FEM 协同报告",
             shell_stls=shell_stls,
             thermal_report=thermal_for_html,
             structural_report=show_art["structural"],
             pareto_summary=pareto_for_html,
+            fem_report=show_fem_cosim,
         )
         html_3d_path = str(html_file)
 
