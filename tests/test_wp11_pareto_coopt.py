@@ -239,6 +239,37 @@ class TestWP11ParetoCoopt(unittest.TestCase):
         self.assertGreater(res["component_count"], 0)
         self.assertGreaterEqual(len(res["pareto_frontier_ids"]), 1)
 
+    def test_07_infeasible_hdt_scheme_strictly_excluded_from_pareto_frontier(self):
+        """Hard-constraint gate: any scheme exceeding HDT MUST NOT enter pareto_frontier_ids."""
+        mock = [
+            {"id": "S_INFEAS", "feasible": False, "outer_volume_cm3": 30.0, "max_tj_c": 90.0, "structural_safety_factor": 2.0, "batch_amortized_cny": 2.0, "unit_price_cny": 10.0},
+            {"id": "S_OK_1", "feasible": True, "outer_volume_cm3": 50.0, "max_tj_c": 75.0, "structural_safety_factor": 2.5, "batch_amortized_cny": 4.0, "unit_price_cny": 40.0},
+            {"id": "S_OK_2", "feasible": True, "outer_volume_cm3": 55.0, "max_tj_c": 50.0, "structural_safety_factor": 10.0, "batch_amortized_cny": 90.0, "unit_price_cny": 140.0},
+        ]
+        pf = compute_pareto_frontier(mock)
+        self.assertNotIn("S_INFEAS", pf["pareto_frontier_ids"])
+        self.assertEqual(pf["infeasible_ids"], ["S_INFEAS"])
+        self.assertEqual(set(pf["pareto_frontier_ids"]), {"S_OK_1", "S_OK_2"})
+
+        # End-to-end check: under power_multiplier=2.0 on sample board, any HDT-exceeded scheme is infeasible & excluded
+        outline, holes, comps, ports = _sample_power_board()
+        res = solve_mechatronic_pareto(
+            components=comps,
+            outline_points_mm=outline,
+            mounting_holes_mm=holes,
+            side_ports_mm=ports,
+            board_name="hdt_gate_check",
+            power_multiplier=2.0,
+            build_geometry=False,
+        )
+        for s in res["schemes"]:
+            if s["max_wall_c"] >= s["hdt_c"]:
+                self.assertFalse(s["feasible"])
+                self.assertFalse(s["pareto_non_dominated"])
+                self.assertIn(s["id"], res["infeasible_ids"])
+                self.assertNotIn(s["id"], res["pareto_frontier_ids"])
+                self.assertTrue(any(v.startswith("HDT_EXCEEDED:") for v in s["constraint_violations"]))
+
 
 if __name__ == "__main__":
     unittest.main()

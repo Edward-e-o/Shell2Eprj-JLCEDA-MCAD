@@ -6,17 +6,15 @@
   "board_name": "smart_knee_brace_v11",
   "component_count": 63,
   "pareto_frontier_ids": [
-    "S1_STEPPED_COMPACT",
     "S2_CHIMNEY_VENTED",
-    "S3_AL6061_TIM_COLD",
-    "S4_MOLD_READY_DFM"
+    "S3_AL6061_TIM_COLD"
   ],
   "axis_leaders": {
-    "min_volume": "S1_STEPPED_COMPACT",
+    "min_volume": "S3_AL6061_TIM_COLD",
     "min_max_tj_c": "S3_AL6061_TIM_COLD",
     "max_safety_factor": "S3_AL6061_TIM_COLD",
-    "min_batch_5000_cny": "S1_STEPPED_COMPACT",
-    "min_proto_1_cny": "S1_STEPPED_COMPACT"
+    "min_batch_5000_cny": "S2_CHIMNEY_VENTED",
+    "min_proto_1_cny": "S2_CHIMNEY_VENTED"
   },
   "checks": [
     {
@@ -25,9 +23,9 @@
       "detail": "schemes=4"
     },
     {
-      "name": "输出严格非支配 Pareto 前沿（不伪造单一最优）",
+      "name": "硬约束可行解隔离：超 HDT 不可行解严禁进入 Pareto 前沿",
       "ok": true,
-      "detail": "frontier=['S1_STEPPED_COMPACT', 'S2_CHIMNEY_VENTED', 'S3_AL6061_TIM_COLD', 'S4_MOLD_READY_DFM']"
+      "detail": "feasible_frontier=['S2_CHIMNEY_VENTED', 'S3_AL6061_TIM_COLD'], infeasible=['S1_STEPPED_COMPACT', 'S4_MOLD_READY_DFM']"
     },
     {
       "name": "全部热指标强制带 ±误差带与未标定声明",
@@ -57,7 +55,7 @@
     {
       "name": "紧凑 AI 回执严格 <= 2048 字节且生成离线 3D HTML 报告",
       "ok": true,
-      "detail": "receipt_bytes=1875, html=smart_knee_brace_v11_pareto_3d_report.html"
+      "detail": "receipt_bytes=1873, html=smart_knee_brace_v11_pareto_3d_report.html"
     },
     {
       "name": "4组方案均产出真实 B-Rep 装配体 STEP 与 3MF，且 3D 静态碰撞实测归零",

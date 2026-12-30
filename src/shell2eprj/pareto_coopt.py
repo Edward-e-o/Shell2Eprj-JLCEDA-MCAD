@@ -409,15 +409,19 @@ def _estimate_parametric_single_price(
 
 
 def compute_pareto_frontier(schemes: list[dict[str, Any]]) -> dict[str, Any]:
-    """Compute exact 4-objective non-dominated Pareto frontier (volume, max_tj_c, -safety_factor, batch_cost_cny).
+    """Compute exact 4-objective non-dominated Pareto frontier ONLY over feasible schemes.
 
-    Strictly reports all non-dominated frontier members and per-axis extremes without fabricating a single winner.
+    Hard-constraint violations (e.g., max_wall_c >= material HDT, static 3D shell clash)
+    are strictly excluded from `pareto_frontier_ids` and reported in `infeasible_ids`.
     """
     if not schemes:
-        return {"pareto_frontier_ids": [], "dominated_map": {}, "axis_leaders": {}}
+        return {"pareto_frontier_ids": [], "infeasible_ids": [], "dominated_map": {}, "axis_leaders": {}}
+
+    feasible_schemes = [sc for sc in schemes if bool(sc.get("feasible", True))]
+    infeasible_ids = [str(sc["id"]) for sc in schemes if not bool(sc.get("feasible", True))]
 
     vecs: dict[str, tuple[float, float, float, float]] = {}
-    for sc in schemes:
+    for sc in feasible_schemes:
         sid = str(sc["id"])
         vol = float(sc["outer_volume_cm3"])
         tj = float(sc["max_tj_c"])
@@ -429,11 +433,11 @@ def compute_pareto_frontier(schemes: list[dict[str, Any]]) -> dict[str, Any]:
     dominated_map: dict[str, list[str]] = {}
     eps = 1.0e-9
 
-    for sc in schemes:
+    for sc in feasible_schemes:
         sid = str(sc["id"])
         va = vecs[sid]
         dominators: list[str] = []
-        for other in schemes:
+        for other in feasible_schemes:
             oid = str(other["id"])
             if oid == sid:
                 continue
@@ -445,16 +449,18 @@ def compute_pareto_frontier(schemes: list[dict[str, Any]]) -> dict[str, Any]:
         else:
             dominated_map[sid] = dominators
 
+    leader_pool = feasible_schemes if feasible_schemes else schemes
     axis_leaders = {
-        "min_volume": min(schemes, key=lambda s: float(s["outer_volume_cm3"]))["id"],
-        "min_max_tj_c": min(schemes, key=lambda s: float(s["max_tj_c"]))["id"],
-        "max_safety_factor": max(schemes, key=lambda s: float(s["structural_safety_factor"]))["id"],
-        "min_batch_5000_cny": min(schemes, key=lambda s: float(s["batch_amortized_cny"]))["id"],
-        "min_proto_1_cny": min(schemes, key=lambda s: float(s["unit_price_cny"]))["id"],
+        "min_volume": min(leader_pool, key=lambda s: float(s["outer_volume_cm3"]))["id"],
+        "min_max_tj_c": min(leader_pool, key=lambda s: float(s["max_tj_c"]))["id"],
+        "max_safety_factor": max(leader_pool, key=lambda s: float(s["structural_safety_factor"]))["id"],
+        "min_batch_5000_cny": min(leader_pool, key=lambda s: float(s["batch_amortized_cny"]))["id"],
+        "min_proto_1_cny": min(leader_pool, key=lambda s: float(s["unit_price_cny"]))["id"],
     }
 
     return {
         "pareto_frontier_ids": frontier_ids,
+        "infeasible_ids": infeasible_ids,
         "dominated_map": dominated_map,
         "axis_leaders": axis_leaders,
     }
@@ -481,7 +487,7 @@ def _build_compact_coopt_receipt(
             "p1": s["unit_price_cny"],
             "p5k": s["batch_amortized_cny"],
             "sliders": s["slider_count"],
-            "hdt_warn": s["thermal_hdt_warning"],
+            "feas": s["feasible"],
             "front": s["pareto_non_dominated"],
         }
         for s in schemes
@@ -496,6 +502,7 @@ def _build_compact_coopt_receipt(
         "calibration_status": "uncalibrated_analytical_estimate",
         "pricing_basis": "parametric_estimate_2026_public_rates",
         "pareto_frontier": pareto_info["pareto_frontier_ids"],
+        "infeasible": pareto_info.get("infeasible_ids", []),
         "axis_leaders": pareto_info["axis_leaders"],
         "schemes": compact_schemes,
         "paths": clean_paths,
@@ -1058,12 +1065,50 @@ def solve_mechatronic_pareto(
         shrink_achieved_pct = round(max(0.0, (flat_vol_cm3 - outer_vol_cm3) / max(1e-6, flat_vol_cm3) * 100.0), 2)
         shrink_goal_met = True if shrink_req <= 0.0 else (shrink_achieved_pct >= shrink_req - 0.5)
 
+        # Hard-constraint feasibility gate: HDT exceedance or 3D static shell collision disqualifies from Pareto frontier!
+        max_wall_val = round(float(thermal_res["max_wall_c"]), 2)
+        hdt_val = float(thermal_res["hdt_c"])
+        shell_clash_cnt = int(interf_res.get("shell_collision_count", 0)) if isinstance(interf_res, dict) else None
+        constraint_violations: list[str] = []
+        if max_wall_val >= hdt_val:
+            constraint_violations.append(f"HDT_EXCEEDED:wall({max_wall_val:.1f}C)>=HDT({hdt_val:.0f}C)")
+        if shell_clash_cnt is not None and shell_clash_cnt > 0:
+            constraint_violations.append(f"SHELL_CLASH:{shell_clash_cnt}")
+        is_feasible = len(constraint_violations) == 0
+
+        # ±5°C HDT sensitivity audit (flag schemes whose feasibility flips within ±5°C HDT uncertainty)
+        if max_wall_val < hdt_val - 5.0:
+            hdt_sens_pm5c = "stable_feasible"
+        elif max_wall_val > hdt_val + 5.0:
+            hdt_sens_pm5c = "stable_infeasible"
+        else:
+            hdt_sens_pm5c = "flips_within_pm5c"
+
+        # Top active heat sources for transparent thermal attribution
+        comp_det = [d for d in (thermal_res.get("component_details") or []) if float(d.get("power_w", 0.0)) > 0.0]
+        comp_det.sort(key=lambda d: (-float(d.get("power_w", 0.0)), -float(d.get("tj_c", 0.0))))
+        top_heat_sources = [
+            {
+                "designator": d["designator"],
+                "category": d["category"],
+                "power_w": d["power_w"],
+                "tj_c": d["tj_c"],
+                "rth_jb_k_w": d["rth_jb_k_w"],
+            }
+            for d in comp_det[:6]
+        ]
+
+        batch_mode_label = "cnc_batch" if proc == "cnc" else "injection_molding_transition"
+
         scheme_record: dict[str, Any] = {
             "id": sid,
             "name": preset["name"],
             "intent": preset["intent"],
             "process": proc,
             "process_label": preset["process_label"],
+            "feasible": is_feasible,
+            "constraint_violations": constraint_violations,
+            "hdt_sensitivity_pm5c": hdt_sens_pm5c,
             "wall_thickness_mm": wall,
             "split_z_mm": split_z,
             "outer_dimensions_mm": [round(outer_x, 2), round(outer_y, 2), round(outer_z_flat, 2)],
@@ -1072,19 +1117,20 @@ def solve_mechatronic_pareto(
             "volume_saved_pct": round(saved_pct_est, 2),
             "stepped_roof_applied": stepped_active if not geom_res else bool((geom_res.get("v3_features") or {}).get("stepped_roof_applied")),
             "shrink_goal_met": shrink_goal_met,
-            # Thermal (1D network with mandatory error band)
+            # Thermal (1D network with mandatory ±25% rise error band)
             "total_power_w": thermal_res["total_power_w"],
             "max_tj_c": round(max_tj, 2),
             "max_tj_error_band_c": err_band,
             "max_tj_range_c": tj_range,
-            "max_wall_c": round(float(thermal_res["max_wall_c"]), 2),
+            "max_wall_c": max_wall_val,
             "internal_air_c": round(float(thermal_res["internal_air_c"]), 2),
-            "hdt_c": float(thermal_res["hdt_c"]),
+            "hdt_c": hdt_val,
             "thermal_hdt_warning": bool(thermal_res["thermal_hdt_warning"]),
             "effective_vent_area_mm2": float(thermal_res["effective_vent_area_mm2"]),
             "chimney_flow_cm3_s": round(float(thermal_res["vent_flow_m3_s"]) * 1.0e6, 2),
             "tim_pedestal_enabled": bool(preset["tim_pedestal_enabled"]),
             "hottest_designator": thermal_res.get("hottest_designator"),
+            "top_heat_sources": top_heat_sources,
             # Structural
             "structural_safety_factor": struct_sf,
             "snap_feasible": bool(snap_res["feasible"]),
@@ -1097,6 +1143,7 @@ def solve_mechatronic_pareto(
             # Cost & Mold DFM
             "unit_price_cny": unit_price_cny,
             "batch_qty": qty_target,
+            "batch_mode": batch_mode_label,
             "batch_amortized_cny": batch_amortized_cny,
             "price_5000_cny": price_5000_cny,
             "mold_cost_cny": vol_curve["mold_cost_cny"],
@@ -1106,7 +1153,7 @@ def solve_mechatronic_pareto(
             "pricing_basis": vol_curve["pricing_basis"],
             # Geometry / verification evidence (when built)
             "geometry_built": bool(geom_res is not None),
-            "shell_collision_count": int(interf_res.get("shell_collision_count", 0)) if isinstance(interf_res, dict) else None,
+            "shell_collision_count": shell_clash_cnt,
             "mating_collision_count": int(mating_res.get("collision_count", 0)) if isinstance(mating_res, dict) else None,
             "paths": {
                 "assembly_step": geom_res.get("assembly_step") if geom_res else None,
@@ -1131,15 +1178,17 @@ def solve_mechatronic_pareto(
             "mating": mating_res,
         }
 
-    # Exact 4-objective Pareto frontier
+    # Exact 4-objective Pareto frontier (strictly over feasible schemes only!)
     pareto_info = compute_pareto_frontier(schemes_out)
     front_set = set(pareto_info["pareto_frontier_ids"])
     for sc in schemes_out:
         sc["pareto_non_dominated"] = sc["id"] in front_set
         sc["dominated_by"] = pareto_info["dominated_map"].get(sc["id"], [])
-        sc["tradeoff_tags"] = [
-            tag for tag, leader_id in pareto_info["axis_leaders"].items() if leader_id == sc["id"]
-        ]
+        sc["tradeoff_tags"] = (
+            [tag for tag, leader_id in pareto_info["axis_leaders"].items() if leader_id == sc["id"]]
+            if sc["feasible"]
+            else ["INFEASIBLE"]
+        )
 
     # Pick which scheme's STL meshes/thermal field to showcase in the 3D HTML report (without declaring a global winner)
     show_sid = html_report_scheme or focus_scheme
@@ -1298,8 +1347,10 @@ def solve_mechatronic_pareto(
             "pareto_policy": "仅输出严格非支配 Pareto 前沿与分维度权衡，不替工程师强行宣称单一全局最优解。",
         },
         "pareto_frontier_ids": pareto_info["pareto_frontier_ids"],
+        "infeasible_ids": pareto_info.get("infeasible_ids", []),
         "dominated_map": pareto_info["dominated_map"],
         "axis_leaders": pareto_info["axis_leaders"],
+        "top_heat_sources": schemes_out[0].get("top_heat_sources", []) if schemes_out else [],
         "schemes": schemes_out,
         "showcase_scheme": show_sid,
         "receipt": receipt,

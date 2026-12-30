@@ -76,9 +76,11 @@ def main() -> int:
     checks: list[tuple[str, bool, str]] = [
         ("4组差异化机电热方案完整生成", len(base["schemes"]) == 4, f"schemes={len(base['schemes'])}"),
         (
-            "输出严格非支配 Pareto 前沿（不伪造单一最优）",
-            len(base["pareto_frontier_ids"]) >= 2,
-            f"frontier={base['pareto_frontier_ids']}",
+            "硬约束可行解隔离：超 HDT 不可行解严禁进入 Pareto 前沿",
+            len(base["pareto_frontier_ids"]) >= 2
+            and set(base.get("infeasible_ids") or []).isdisjoint(base["pareto_frontier_ids"])
+            and all(base_by[fid]["feasible"] for fid in base["pareto_frontier_ids"]),
+            f"feasible_frontier={base['pareto_frontier_ids']}, infeasible={base.get('infeasible_ids')}",
         ),
         (
             "全部热指标强制带 ±误差带与未标定声明",
@@ -141,27 +143,52 @@ def main() -> int:
         f"- **实测主板**：`{eprj3.relative_to(ROOT).as_posix()}`（真实量产大创板 `smart_knee_brace_v11`，{base['component_count']} 颗器件，尺寸 `{base['board_size_mm'][0]} × {base['board_size_mm'][1]} mm`，实测 3D STEP：`{'已加载' if use_step else '仅 epcb2'}`）",
         f"- **3D B-Rep 生成模式**：`{'实测 build123d B-Rep + STL/3MF + 3D 碰撞复验' if has_cad else '纯标准库解析估算'}`",
         f"- **验证结论**：**{passed}/{total} 项断言通过**",
-        f"- **非支配 Pareto 前沿方案**：`{', '.join(base['pareto_frontier_ids'])}`（仅展示前沿权衡，不伪造单一“全局最优”结论）",
+        f"- **可行非支配 Pareto 前沿**：`{', '.join(base['pareto_frontier_ids'])}`（超 HDT 不可行解 `{', '.join(base.get('infeasible_ids') or ['无'])}` 已严格移出前沿并灰显标注；不伪造单一“全局最优”结论）",
         "",
         "> **诚实口径与适用边界声明（必读）**",
-        "> 1. **热分析口径**：采用 WP9 **一维集总热阻网络 + 经验关联式估算**（稳态自然对流、单层外壳简化，不含风扇强迫对流与局部三维气流涡旋），**未经红外热像仪/热电偶实测标定，不构成三维 CFD 联合仿真**；下表全部结温均附保守误差带（`±25%` 温升且最低 `±2.0°C`）。",
-        "> 2. **成本口径**：单件工艺与 5000 件注塑开模摊销曲线均为**参数化参考估算（参考 2026 公开费率，参数溯源见 `docs/SOURCES.md`）**，实际开模与批量单价以工厂 DFM 核价为准。",
+        "> 1. **热分析口径**：采用 WP9 **一维集总热阻网络 + 经验关联式估算**（稳态自然对流、单层外壳简化，不含风扇强迫对流与局部三维气流涡旋），**未经红外热像仪/热电偶实测标定，不构成三维 CFD 联合仿真**；下表结温误差带按**温升 `(Tj - T_amb)` 的 ±25%（最低 ±2.0°C）**计算（非绝对温度 ±25%）。",
+        "> 2. **成本口径**：单件工艺与 5000 件摊销均为**参数化参考估算（参考 2026 公开费率，参数与待核项见 `docs/SOURCES.md`）**；塑料方案 5000 件为**转注塑开模摊销单价**，CNC Al6061 方案 5000 件保持**金属 CNC 批量单价**（不误切塑料注塑）。",
+        "> 3. **硬约束与敏感性**：凡壳壁最高温 `≥` 材料 HDT 者均判为**不可行解（INFEASIBLE）**并移出 Pareto 前沿；同步标注 `±5°C` HDT 敏感性以便评估默认参数波动影响。",
         "",
         "## 一、基线工况四方案 Pareto 实测数据表（25°C 环境，4 层 PCB）",
         "",
-        "| 方案 | 工艺 | 外包络体积 (cm³) | 1D 估算最高结温 (±误差带) | 壳壁最高温 / HDT | 结构安全系数 & 紧固方式 | 单件估算 (¥) | 5000件摊销 (¥) | 滑块数 / 开模估算 (¥) | 3D 碰撞数 | Pareto 前沿 |",
+        "| 方案 | 工艺 | 外包络体积 (cm³) | 1D 估算最高结温 (±25%温升误差带) | 壳壁温 / HDT (±5°C敏感性) | 结构安全系数 & 紧固方式 | 单件估算 (¥) | 5000件估算 (塑料转注塑/CNC金属) | 滑块数 / 模费估算 (¥) | 3D 碰撞数 | 可行性与 Pareto 前沿 |",
         "|---|---|---:|---:|---:|---|---:|---:|---:|---:|---|",
     ]
 
     for s in base["schemes"]:
         tj_str = f"{s['max_tj_c']:.1f} ±{s['max_tj_error_band_c']:.1f}°C ({s['max_tj_range_c'][0]:.1f}~{s['max_tj_range_c'][1]:.1f}°C)"
-        hdt_flag = "⚠超限" if s["thermal_hdt_warning"] else "安全"
-        wall_str = f"{s['max_wall_c']:.1f} / {s['hdt_c']:.0f}°C ({hdt_flag})"
+        sens_map = {"stable_feasible": "稳态安全", "flips_within_pm5c": "±5°C临界翻转", "stable_infeasible": "稳态超限"}
+        wall_str = f"{s['max_wall_c']:.1f} / {s['hdt_c']:.0f}°C ({sens_map.get(s.get('hdt_sensitivity_pm5c', ''), '—')})"
         sf_str = f"SF={s['structural_safety_factor']:.2f} ({s['fastener_mode']})"
         clash_str = str(s["shell_collision_count"]) if s["shell_collision_count"] is not None else "—"
-        pf_str = "**前沿非支配**" if s["pareto_non_dominated"] else f"被 {','.join(s['dominated_by'])} 支配"
+        p5k_tag = "CNC批价" if s.get("batch_mode") == "cnc_batch" else "转注塑"
+        if not s["feasible"]:
+            pf_str = f"~~不可行解~~ (`{'; '.join(s['constraint_violations'])}`)"
+        elif s["pareto_non_dominated"]:
+            pf_str = "**可行 · 前沿非支配**"
+        else:
+            pf_str = f"可行 · 被 {','.join(s['dominated_by'])} 支配"
         lines.append(
-            f"| **{s['name']}** (`{s['id']}`) | {s['process_label']} | {s['outer_volume_cm3']:.2f} | {tj_str} | {wall_str} | {sf_str} | ¥{s['unit_price_cny']:.1f} | ¥{s['price_5000_cny']:.2f} | {s['slider_count']} / ¥{s['mold_cost_cny']:.0f} | {clash_str} | {pf_str} |"
+            f"| **{s['name']}** (`{s['id']}`) | {s['process_label']} | {s['outer_volume_cm3']:.2f} | {tj_str} | {wall_str} | {sf_str} | ¥{s['unit_price_cny']:.1f} | ¥{s['price_5000_cny']:.2f} ({p5k_tag}) | {s['slider_count']} / ¥{s['mold_cost_cny']:.0f} | {clash_str} | {pf_str} |"
+        )
+
+    # Transparent per-component heat-source attribution table (answers Opus 5.5 audit item #2)
+    lines.extend(
+        [
+            "",
+            "## 一（附）、主要发热器件功耗拆分（基线 1.0× 总功耗透明归因）",
+            "",
+            "| 位号 | 语义类别 | 估算功耗 (W) | 封装结-板热阻 $R_{\\theta JB}$ (K/W) | S1 SLA 估算结温 (°C) | S3 CNC+TIM 估算结温 (°C) |",
+            "|---|---|---:|---:|---:|---:|",
+        ]
+    )
+    s3_hs = {h["designator"]: h["tj_c"] for h in (base_by["S3_AL6061_TIM_COLD"].get("top_heat_sources") or [])}
+    for hs in base_by["S1_STEPPED_COMPACT"].get("top_heat_sources") or []:
+        des_h = hs["designator"]
+        s3_t = f"{s3_hs[des_h]:.1f}" if des_h in s3_hs else "—"
+        lines.append(
+            f"| `{des_h}` | `{hs['category']}` | {hs['power_w']:.3f} | {hs['rth_jb_k_w']:.1f} | {hs['tj_c']:.1f} | {s3_t} |"
         )
 
     lines.extend(

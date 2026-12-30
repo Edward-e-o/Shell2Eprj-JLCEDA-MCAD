@@ -3,20 +3,32 @@
 - **实测主板**：`tests/cases/case05_smart_knee_brace/smart_knee_brace_v11_base/smart_knee_brace_v11.eprj3`（真实量产大创板 `smart_knee_brace_v11`，63 颗器件，尺寸 `44.45 × 49.5 mm`，实测 3D STEP：`已加载`）
 - **3D B-Rep 生成模式**：`实测 build123d B-Rep + STL/3MF + 3D 碰撞复验`
 - **验证结论**：**9/9 项断言通过**
-- **非支配 Pareto 前沿方案**：`S1_STEPPED_COMPACT, S2_CHIMNEY_VENTED, S3_AL6061_TIM_COLD, S4_MOLD_READY_DFM`（仅展示前沿权衡，不伪造单一“全局最优”结论）
+- **可行非支配 Pareto 前沿**：`S2_CHIMNEY_VENTED, S3_AL6061_TIM_COLD`（超 HDT 不可行解 `S1_STEPPED_COMPACT, S4_MOLD_READY_DFM` 已严格移出前沿并灰显标注；不伪造单一“全局最优”结论）
 
 > **诚实口径与适用边界声明（必读）**
-> 1. **热分析口径**：采用 WP9 **一维集总热阻网络 + 经验关联式估算**（稳态自然对流、单层外壳简化，不含风扇强迫对流与局部三维气流涡旋），**未经红外热像仪/热电偶实测标定，不构成三维 CFD 联合仿真**；下表全部结温均附保守误差带（`±25%` 温升且最低 `±2.0°C`）。
-> 2. **成本口径**：单件工艺与 5000 件注塑开模摊销曲线均为**参数化参考估算（参考 2026 公开费率，参数溯源见 `docs/SOURCES.md`）**，实际开模与批量单价以工厂 DFM 核价为准。
+> 1. **热分析口径**：采用 WP9 **一维集总热阻网络 + 经验关联式估算**（稳态自然对流、单层外壳简化，不含风扇强迫对流与局部三维气流涡旋），**未经红外热像仪/热电偶实测标定，不构成三维 CFD 联合仿真**；下表结温误差带按**温升 `(Tj - T_amb)` 的 ±25%（最低 ±2.0°C）**计算（非绝对温度 ±25%）。
+> 2. **成本口径**：单件工艺与 5000 件摊销均为**参数化参考估算（参考 2026 公开费率，参数与待核项见 `docs/SOURCES.md`）**；塑料方案 5000 件为**转注塑开模摊销单价**，CNC Al6061 方案 5000 件保持**金属 CNC 批量单价**（不误切塑料注塑）。
+> 3. **硬约束与敏感性**：凡壳壁最高温 `≥` 材料 HDT 者均判为**不可行解（INFEASIBLE）**并移出 Pareto 前沿；同步标注 `±5°C` HDT 敏感性以便评估默认参数波动影响。
 
 ## 一、基线工况四方案 Pareto 实测数据表（25°C 环境，4 层 PCB）
 
-| 方案 | 工艺 | 外包络体积 (cm³) | 1D 估算最高结温 (±误差带) | 壳壁最高温 / HDT | 结构安全系数 & 紧固方式 | 单件估算 (¥) | 5000件摊销 (¥) | 滑块数 / 开模估算 (¥) | 3D 碰撞数 | Pareto 前沿 |
+| 方案 | 工艺 | 外包络体积 (cm³) | 1D 估算最高结温 (±25%温升误差带) | 壳壁温 / HDT (±5°C敏感性) | 结构安全系数 & 紧固方式 | 单件估算 (¥) | 5000件估算 (塑料转注塑/CNC金属) | 滑块数 / 模费估算 (¥) | 3D 碰撞数 | 可行性与 Pareto 前沿 |
 |---|---|---:|---:|---:|---|---:|---:|---:|---:|---|
-| **S1 极简阶梯缩体** (`S1_STEPPED_COMPACT`) | SLA 9600 | 77.88 | 137.9 ±28.2°C (109.7~166.1°C) | 61.4 / 58°C (⚠超限) | SF=1.47 (u_slot_snap_plus_screw) | ¥12.3 | ¥3.45 | 0 / ¥9430 | 0 | **前沿非支配** |
-| **S2 浮力烟囱风冷** (`S2_CHIMNEY_VENTED`) | MJF PA12 | 83.18 | 125.8 ±25.2°C (100.6~151.0°C) | 54.6 / 95°C (安全) | SF=1.74 (u_slot_snap_plus_screw) | ¥56.6 | ¥3.49 | 0 / ¥9498 | 0 | **前沿非支配** |
-| **S3 金属导热凸台** (`S3_AL6061_TIM_COLD`) | CNC Al6061 | 79.17 | 73.6 ±12.2°C (61.5~85.8°C) | 50.3 / 200°C (安全) | SF=13.06 (screw_only) | ¥159.3 | ¥124.42 | 0 / ¥9428 | 0 | **前沿非支配** |
-| **S4 量产零滑块分型** (`S4_MOLD_READY_DFM`) | FDM / 注塑过渡 | 86.89 | 126.6 ±25.4°C (101.2~152.0°C) | 56.0 / 55°C (⚠超限) | SF=2.58 (screw_only) | ¥12.9 | ¥3.52 | 0 / ¥9577 | 0 | **前沿非支配** |
+| **S1 极简阶梯缩体** (`S1_STEPPED_COMPACT`) | SLA 9600 | 77.88 | 137.9 ±28.2°C (109.7~166.1°C) | 61.4 / 58°C (±5°C临界翻转) | SF=1.47 (u_slot_snap_plus_screw) | ¥12.3 | ¥3.45 (转注塑) | 0 / ¥9430 | 0 | ~~不可行解~~ (`HDT_EXCEEDED:wall(61.4C)>=HDT(58C)`) |
+| **S2 浮力烟囱风冷** (`S2_CHIMNEY_VENTED`) | MJF PA12 | 83.18 | 125.8 ±25.2°C (100.6~151.0°C) | 54.6 / 95°C (稳态安全) | SF=1.74 (u_slot_snap_plus_screw) | ¥56.6 | ¥3.49 (转注塑) | 0 / ¥9498 | 0 | **可行 · 前沿非支配** |
+| **S3 金属导热凸台** (`S3_AL6061_TIM_COLD`) | CNC Al6061 | 79.17 | 73.6 ±12.2°C (61.5~85.8°C) | 50.3 / 200°C (稳态安全) | SF=13.06 (screw_only) | ¥159.3 | ¥124.42 (CNC批价) | 0 / ¥9428 | 0 | **可行 · 前沿非支配** |
+| **S4 量产零滑块分型** (`S4_MOLD_READY_DFM`) | FDM / 注塑过渡 | 86.89 | 126.6 ±25.4°C (101.2~152.0°C) | 56.0 / 55°C (±5°C临界翻转) | SF=2.58 (screw_only) | ¥12.9 | ¥3.52 (转注塑) | 0 / ¥9577 | 0 | ~~不可行解~~ (`HDT_EXCEEDED:wall(56.0C)>=HDT(55C)`) |
+
+## 一（附）、主要发热器件功耗拆分（基线 1.0× 总功耗透明归因）
+
+| 位号 | 语义类别 | 估算功耗 (W) | 封装结-板热阻 $R_{\theta JB}$ (K/W) | S1 SLA 估算结温 (°C) | S3 CNC+TIM 估算结温 (°C) |
+|---|---|---:|---:|---:|---:|
+| `U18` | `dcdc_converter` | 0.950 | 16.0 | 137.9 | 73.4 |
+| `L2` | `power_inductor` | 0.450 | 18.0 | 119.7 | 65.2 |
+| `U17` | `ic_qfn` | 0.420 | 15.0 | 118.7 | 64.5 |
+| `U20` | `ic_lqfp` | 0.350 | 28.0 | 114.4 | 59.8 |
+| `U19` | `generic_ic` | 0.200 | 42.0 | 111.2 | 73.0 |
+| `U22` | `generic_ic` | 0.200 | 42.0 | 105.6 | 70.4 |
 
 ## 二、三种官方动态约束连续切换实测对比
 
@@ -30,17 +42,17 @@
 ## 三、自动化核验断言明细
 
 - [PASS] 4组差异化机电热方案完整生成 — `schemes=4`
-- [PASS] 输出严格非支配 Pareto 前沿（不伪造单一最优） — `frontier=['S1_STEPPED_COMPACT', 'S2_CHIMNEY_VENTED', 'S3_AL6061_TIM_COLD', 'S4_MOLD_READY_DFM']`
+- [PASS] 硬约束可行解隔离：超 HDT 不可行解严禁进入 Pareto 前沿 — `feasible_frontier=['S2_CHIMNEY_VENTED', 'S3_AL6061_TIM_COLD'], infeasible=['S1_STEPPED_COMPACT', 'S4_MOLD_READY_DFM']`
 - [PASS] 全部热指标强制带 ±误差带与未标定声明 — `bands=[28.23, 25.21, 12.16, 25.41]`
 - [PASS] S3 CNC Al6061+TIM 结温低于 S1/S4 塑料壳且禁用卡扣切纯螺钉 — `S3=73.64C vs S1=137.91C`
 - [PASS] 极限缩体 (-20%) 实测缩减 S2/S4 外包络体积 — `S2:83.178->80.345cm3`
 - [PASS] 功耗倍增 (×2) 全方案最高结温严格上升 — `S1:137.91->224.39C`
 - [PASS] 接口重排实时反映侧抽芯滑块与开模成本变化 — `rearranged=2, S1_sliders:0->2`
-- [PASS] 紧凑 AI 回执严格 <= 2048 字节且生成离线 3D HTML 报告 — `receipt_bytes=1875, html=smart_knee_brace_v11_pareto_3d_report.html`
+- [PASS] 紧凑 AI 回执严格 <= 2048 字节且生成离线 3D HTML 报告 — `receipt_bytes=1873, html=smart_knee_brace_v11_pareto_3d_report.html`
 - [PASS] 4组方案均产出真实 B-Rep 装配体 STEP 与 3MF，且 3D 静态碰撞实测归零 — `clashes=[0, 0, 0, 0]`
 
 ## 四、交付物索引
 
 - 离线交互式 3D 报告（含真 STL 网格 + 温度热力场 + Pareto 矩阵）：`tests/cases/case07_pareto_coopt/01_baseline/smart_knee_brace_v11_pareto_3d_report.html`
 - 动态约束总结果 JSON：`tests/cases/case07_pareto_coopt/smart_knee_brace_v11_dynamic_scenarios.json`
-- 紧凑 AI 回执（`1875 B <= 2048 B`）：`tests/cases/case07_pareto_coopt/01_baseline/smart_knee_brace_v11_coopt_receipt.json`
+- 紧凑 AI 回执（`1873 B <= 2048 B`）：`tests/cases/case07_pareto_coopt/01_baseline/smart_knee_brace_v11_coopt_receipt.json`
