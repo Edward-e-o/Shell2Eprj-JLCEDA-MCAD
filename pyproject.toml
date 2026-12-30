@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shell2eprj"
-version = "2.0.0rc1"
-description = "面向嘉立创 .eprj3 与 SolidWorks/STEP 的板壳双向编译与三维防废板核验引擎"
+version = "4.0.0rc1"
+description = "面向嘉立创 .eprj3 与 SolidWorks/STEP 的板壳机电热协同编译器（NSGA-II + 3D Hex8 FEM + 导热过孔 + 防废板核验）"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -13,6 +13,8 @@ authors = [
   { name = "Li Haosheng" }
 ]
 dependencies = [
+  "numpy>=1.26.0",
+  "scipy>=1.11.0",
   "build123d>=0.8.0",
 ]
 

@@ -77,6 +77,7 @@ __all__ = [
     "pareto_coopt_project",
     "co_design_project",
     "calibrate_thermal_project",
+    "sim_fem_project",
 ]
 
 DEFAULT_EXE = Path("D:/lceda-pro/lceda-pro.exe")
@@ -2725,9 +2726,12 @@ def pareto_coopt_project(
     power_multiplier: float = 1.0,
     pcb_layers: int = 4,
     build_geometry: bool = False,
+    run_nsga2: bool = False,
+    nsga2_pop_size: int = 36,
+    nsga2_generations: int = 24,
     return_compact: bool = True,
 ) -> dict[str, Any]:
-    """Run WP11 4-scheme electro-mechanical-thermal Pareto co-optimization on an .eprj3 project."""
+    """Run WP11/WP14 4-scheme + optional NSGA-II electro-mechanical-thermal Pareto co-optimization."""
     from .pareto_coopt import solve_mechatronic_pareto
 
     proj = Path(eprj3_path)
@@ -2739,10 +2743,20 @@ def pareto_coopt_project(
         power_multiplier=float(power_multiplier),
         pcb_layers=int(pcb_layers),
         build_geometry=bool(build_geometry),
+        run_nsga2=bool(run_nsga2),
+        nsga2_pop_size=int(nsga2_pop_size),
+        nsga2_generations=int(nsga2_generations),
         out_dir=target_dir,
     )
     if return_compact and isinstance(res, dict) and isinstance(res.get("receipt"), dict):
-        return res["receipt"]
+        rec = dict(res["receipt"])
+        if isinstance(res.get("nsga2"), dict):
+            rec["nsga2"] = {
+                "front_size": res["nsga2"].get("feasible_front_size"),
+                "hv_gain_pct": res["nsga2"].get("hv_gain_pct"),
+                "sliders_after": res["nsga2"].get("sliders_after_mode1"),
+            }
+        return rec
     return res
 
 
@@ -2754,9 +2768,10 @@ def co_design_project(
     validate: bool = True,
     build_geometry: bool = False,
     auto_relocate_overflow: bool = False,
+    run_fem: bool = True,
     exe_path: Path = DEFAULT_EXE,
 ) -> dict[str, Any]:
-    """Run WP13 forward system-spec -> .eprj3 PCB skeleton + 4-scheme Pareto co-design."""
+    """Run WP13+WP16 forward system-spec -> .eprj3 PCB skeleton (with thermal VIA/POUR) + 3D FEM + Pareto."""
     from .co_design import run_co_design
 
     res = run_co_design(
@@ -2766,10 +2781,102 @@ def co_design_project(
         validate=bool(validate),
         build_geometry=bool(build_geometry),
         auto_relocate_overflow=bool(auto_relocate_overflow),
+        run_fem=bool(run_fem),
         exe_path=Path(exe_path),
     )
     if isinstance(res, dict) and isinstance(res.get("receipt"), dict):
         return res["receipt"]
+    return res
+
+
+def sim_fem_project(
+    eprj3_path: str | Path | None = None,
+    out_dir: str | Path | None = None,
+    *,
+    process: str = "mjf",
+    tim_pedestal_enabled: bool = False,
+    wall_thickness_mm: float = 2.0,
+    rib_height_mm: float = 1.6,
+    pcb_layers: int = 4,
+    thermal_via_count: int = 16,
+    board_size_mm: tuple[float, float] = (64.0, 42.0),
+    inner_height_mm: float = 15.0,
+    check_convergence: bool = False,
+) -> dict[str, Any]:
+    """Run WP15 boundary-fitted 3D Hex8 FEM thermal-structural co-simulation + ParaView .vtu export."""
+    from .sim_fem import run_3d_fem_co_simulation, verify_fem_mesh_convergence
+
+    b_name = "fem_board"
+    b_size = (float(board_size_mm[0]), float(board_size_mm[1]))
+    h_in = float(inner_height_mm)
+    heat_sources: list[dict[str, Any]] | None = None
+    side_ports: list[dict[str, Any]] | None = None
+    via_patches: list[dict[str, Any]] = []
+
+    if eprj3_path is not None and Path(eprj3_path).is_file():
+        from .pareto_coopt import _load_board_from_eprj3
+        from .thermal_physics import solve_enclosure_thermal
+
+        loaded = _load_board_from_eprj3(eprj3_path)
+        b_name = loaded["board_name"]
+        pts = loaded["outline_points_mm"]
+        xs = [p[0] for p in pts]
+        ys = [p[1] for p in pts]
+        bx0, by0 = min(xs), min(ys)
+        b_size = (max(12.0, max(xs) - bx0), max(12.0, max(ys) - by0))
+        side_ports = loaded["side_ports_mm"]
+        p_est = solve_enclosure_thermal(
+            loaded["components"], b_size, inner_height_mm=h_in, wall_thickness_mm=float(wall_thickness_mm),
+            process=process, pcb_layers=int(pcb_layers),
+        )
+        pmap = p_est.get("component_powers_w") or {}
+        heat_sources = [
+            {
+                "designator": str(c.get("designator") or "U1"),
+                "x_mm": float(c.get("x_mm", bx0 + 0.5 * b_size[0])) - bx0,
+                "y_mm": float(c.get("y_mm", by0 + 0.5 * b_size[1])) - by0,
+                "width_mm": float(c.get("width_mm") or 8.0),
+                "length_mm": float(c.get("length_mm") or 8.0),
+                "height_mm": float(c.get("height_mm") or 2.0),
+                "power_w": float(pmap.get(str(c.get("designator")), 0.0)),
+            }
+            for c in loaded["components"]
+            if float(pmap.get(str(c.get("designator")), 0.0)) >= 0.08
+        ] or None
+
+    if int(thermal_via_count) > 0:
+        cx_v = heat_sources[0]["x_mm"] if heat_sources else 0.5 * b_size[0]
+        cy_v = heat_sources[0]["y_mm"] if heat_sources else 0.5 * b_size[1]
+        via_patches.append(
+            {"cx_mm": cx_v, "cy_mm": cy_v, "width_mm": 12.0, "length_mm": 12.0, "via_count": int(thermal_via_count)}
+        )
+
+    res = run_3d_fem_co_simulation(
+        board_name=b_name,
+        board_size_mm=b_size,
+        inner_height_mm=h_in,
+        wall_thickness_mm=float(wall_thickness_mm),
+        process=process,
+        pcb_layers=int(pcb_layers),
+        heat_sources=heat_sources,
+        thermal_via_patches=via_patches,
+        side_ports_mm=side_ports,
+        vent_open_ratio=0.15 if process != "cnc" else 0.0,
+        tim_pedestal_enabled=bool(tim_pedestal_enabled),
+        rib_height_mm=float(rib_height_mm),
+        out_dir=out_dir,
+    )
+    if check_convergence:
+        res["mesh_convergence"] = verify_fem_mesh_convergence(
+            board_size_mm=b_size,
+            inner_height_mm=h_in,
+            wall_thickness_mm=float(wall_thickness_mm),
+            process=process,
+            pcb_layers=int(pcb_layers),
+            heat_sources=heat_sources,
+            thermal_via_patches=via_patches,
+            tim_pedestal_enabled=bool(tim_pedestal_enabled),
+        )
     return res
 
 

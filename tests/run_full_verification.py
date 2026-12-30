@@ -284,7 +284,7 @@ def main() -> int:
     results.append(("export-step self-check unit tests", _run([sys.executable, "tests/test_export_self_check.py"], "Export Self-Check Tests")))
     results.append(("WP2 semantic footprint inference tests", _run([sys.executable, "tests/test_footprint_infer.py"], "Footprint Inference Tests")))
     results.append(("v2.0 WP5-WP8 unit tests (ECO/ECIP/Mating/DfAM)", _run([sys.executable, "-m", "unittest", "tests/test_wp5_eco_diff.py", "tests/test_wp6_ecip_heal.py", "tests/test_wp7_mating_envelope.py", "tests/test_wp8_dfam_quote.py"], "v2.0 WP5-WP8 Tests")))
-    results.append(("v2.1-v3.0 unit tests (Mating Gate / WP9 Thermal / WP10 Struct / WP11 Pareto / WP12 HTML / WP13 Co-Design & Calibrate)", _run([sys.executable, "-m", "unittest", "tests/test_autopilot_mating_gate.py", "tests/test_wp9_wp10_physics.py", "tests/test_wp11_pareto_coopt.py", "tests/test_wp12_html_mesh_thermal.py", "tests/test_wp13_calibrate_and_overrides.py", "tests/test_wp13_co_design.py"], "v2.1-v3.0 Tests")))
+    results.append(("v2.1-v4.0 unit tests (Mating Gate / WP9 Thermal / WP10 Struct / WP11 Pareto / WP12 HTML / WP13 Co-Design / WP14 NSGA-II / WP15 3D FEM / WP16 Thermal Vias)", _run([sys.executable, "-m", "unittest", "tests/test_autopilot_mating_gate.py", "tests/test_wp9_wp10_physics.py", "tests/test_wp11_pareto_coopt.py", "tests/test_wp12_html_mesh_thermal.py", "tests/test_wp13_calibrate_and_overrides.py", "tests/test_wp13_co_design.py", "tests/test_wp14_nsga2_and_sliders.py", "tests/test_wp15_3d_fem.py", "tests/test_wp16_ecad_vias_fem_coupling.py"], "v2.1-v4.0 Tests")))
 
     if not args.fast:
         results.append(("Cases 01-03 end-to-end JLCEDA+build123d", _run([sys.executable, "tests/run_all_cases.py"], "Cases 01-03")))
@@ -313,7 +313,10 @@ def main() -> int:
             ROOT / "tests/cases/case08_codesign_overflow/case08_report.md",
             ROOT / "tests/cases/case08_codesign_overflow/compact_edge_node_pareto_3d_report.html",
             ROOT / "tests/cases/v30_6board_baseline/v30_6boards_summary.json",
+            ROOT / "tests/cases/v40_6board_benchmark/v40_6boards_summary.json",
+            ROOT / "benchmarks/oss_boards_snapshots/MANIFEST.json",
             ROOT / "docs/V30_6BOARDS_PARETO_BASELINE.md",
+            ROOT / "docs/V40_6BOARDS_FULL_BENCHMARK.md",
             ROOT / "config/materials_override.json",
             ROOT / "config/pricing_override.json",
             ROOT / "extension/dist/eext-shell2eprj-studio_v1.1.1.eext",
@@ -336,6 +339,7 @@ def main() -> int:
         c7_ok = False
         c8_ok = False
         b6_ok = False
+        b6_v4_ok = False
         if not missing:
             c123_ok = bool(json.loads((ROOT / "tests/cases/all_cases_summary.json").read_text(encoding="utf-8")).get("all_passed"))
             c4_ok = bool(json.loads((ROOT / "tests/cases/case04_multistep_industrial/case04_report.json").read_text(encoding="utf-8")).get("passed"))
@@ -344,9 +348,10 @@ def main() -> int:
             c7_ok = bool(json.loads((ROOT / "tests/cases/case07_pareto_coopt/case07_summary.json").read_text(encoding="utf-8")).get("all_passed"))
             c8_ok = bool(json.loads((ROOT / "tests/cases/case08_codesign_overflow/case08_summary.json").read_text(encoding="utf-8")).get("all_passed"))
             b6_ok = bool(json.loads((ROOT / "tests/cases/v30_6board_baseline/v30_6boards_summary.json").read_text(encoding="utf-8")).get("all_passed"))
-        ok = (not missing) and c123_ok and c4_ok and c5_ok and c6_ok and c7_ok and c8_ok and b6_ok
-        print(f"\n>>> [Saved Artifacts & Reports Audit] missing={missing} c123_ok={c123_ok} c4_ok={c4_ok} c5_ok={c5_ok} c6_ok={c6_ok} c7_ok={c7_ok} c8_ok={c8_ok} b6_ok={b6_ok}")
-        results.append(("Saved 8-case + 6-board baseline reports, 3D HTML, overrides & .eext audit", ok))
+            b6_v4_ok = bool(json.loads((ROOT / "tests/cases/v40_6board_benchmark/v40_6boards_summary.json").read_text(encoding="utf-8")).get("all_passed"))
+        ok = (not missing) and c123_ok and c4_ok and c5_ok and c6_ok and c7_ok and c8_ok and b6_ok and b6_v4_ok
+        print(f"\n>>> [Saved Artifacts & Reports Audit] missing={missing} c123_ok={c123_ok} c4_ok={c4_ok} c5_ok={c5_ok} c6_ok={c6_ok} c7_ok={c7_ok} c8_ok={c8_ok} b6_ok={b6_ok} b6_v4_ok={b6_v4_ok}")
+        results.append(("Saved 8-case + v4.0 6-board offline benchmark, 3D HTML/VTU, overrides & .eext audit", ok))
 
     print("\n================ FULL VERIFICATION SUMMARY ================")
     for name, ok in results:

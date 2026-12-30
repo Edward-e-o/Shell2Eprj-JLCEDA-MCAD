@@ -317,12 +317,15 @@
 
       <div class="workbench-grid">
         <div class="task-rail" id="modeGrid">
-          <div class="rail-group">v3.0 机电热协同</div>
+          <div class="rail-group">v4.0 机电热仿真与协同</div>
           <button class="rail-item" data-task="co-design" onclick="selectTask('co-design')">
-            <span>整机指标正向协同</span><span class="rail-tag">codesign</span>
+            <span>整机正向协同与过孔耦合</span><span class="rail-tag">codesign</span>
           </button>
           <button class="rail-item" data-task="pareto" onclick="selectTask('pareto')">
-            <span>四方案机电热 Pareto</span><span class="rail-tag">pareto</span>
+            <span>NSGA-II 与四方案 Pareto</span><span class="rail-tag">pareto</span>
+          </button>
+          <button class="rail-item" data-task="sim-fem" onclick="selectTask('sim-fem')">
+            <span>3D 有限元热力联合精算</span><span class="rail-tag">sim-fem</span>
           </button>
           <div class="rail-group">v2.0 协同闭环</div>
           <button class="rail-item selected" data-task="autopilot" onclick="selectTask('autopilot')">
@@ -408,9 +411,14 @@
               </select>
             </div>
             <div class="form-row">
-              <label>3D 实体构建</label>
+              <label>3D 实体与进化寻优</label>
+              <label class="check-row"><input id="inParetoNsga2" type="checkbox" checked /> 启用 WP14 NSGA-II 混合变量多目标进化寻优（含 HV 收敛）</label>
               <label class="check-row"><input id="inParetoGeom" type="checkbox" /> 构建 4 方案真实 build123d B-Rep 几何（耗时约 8–15s）</label>
             </div>
+          </div>
+
+          <div class="form-row" id="rowFemOpts" style="display:none;">
+            <label class="check-row"><input id="inFemTim" type="checkbox" /> 启用 CNC/金属顶盖一体 TIM 导热凸台（同步导出 ParaView .vtu 场文件并校验网格收敛）</label>
           </div>
 
           <div class="form-row" id="rowShellStep">
@@ -572,7 +580,7 @@
     <div class="panel">
       <div class="panel-head">
         <h2>AI 客户端 MCP 接入配置与真板实测</h2>
-        <span class="muted">复制对应配置到 AI 客户端即可调用 12 个标准 MCP 工具（含 co_design / pareto / design_enclosure / eco_update / heal）</span>
+        <span class="muted">复制对应配置到 AI 客户端即可调用 13 个标准 MCP 工具（含 sim_fem / co_design / pareto / design_enclosure / eco_update / heal）</span>
       </div>
       <div id="realPcbE2eBox"></div>
       <hr class="divider" />
@@ -661,8 +669,9 @@ function readEdaPanelContext() {
 }
 
 const TASK_DESCRIPTIONS = {
-  'co-design': '从整机外包络、热源、接插件与安装孔指标正向编译 .eprj3 PCB 布局骨架（板框/孔/PROHIBIT/限高/开窗/TIM，零错校验）并串联输出 4 方案外壳 Pareto（不做自动铜线布线或原理图）。',
-  'pareto': '基于一维热阻网络估算（±25% 温升误差带，非 CFD）、Roark 顶盖挠度与参数化开模曲线，求解 4 方案机电热 Pareto 前沿并自动拦截超 HDT 不可行解。',
+  'co-design': '从整机外包络、热源、高器件与接插件指标正向编译 .eprj3 布局骨架（板框/M3孔/PROHIBIT/限高/导热过孔VIA/双面铜皮POUR，零错校验），并联动 WP15 3D FEM 过孔温降对比与 4 方案外壳。',
+  'pareto': '启用 WP14 混合变量 NSGA-II 进化寻优（含 4D Hypervolume 收敛）+ 滑块消减导向接口重排 + 四方案对比，并自动对展示方案执行 WP15 3D FEM 联合精算。',
+  'sim-fem': 'WP15 边界贴合三维 8 节点六面体有限元（3D Hex8 FEM）：求解三维各向异性热传导 PDE（能量守恒 <1e-4）与 30 N 顶盖 Von Mises 应力，执行网格加密收敛检验并导出标准 ParaView .vtu。',
   'autopilot': '一键生成圆形/圆角贴形双壳与自动开窗，同步执行 9 类接插件插拔包络、STL 工艺壁厚体检与 2026 立创五工艺报价，并初始化 shell.lock.json。',
   'eco': '对比 .eprj3 与已有 shell.lock.json 计算五类语义差分，复用 .brep 底壳缓存增量重建变更开窗，保护 MCAD 锁定特征并输出改版价格差值。',
   'heal': '将 3D 干涉与插拔包络碰撞转化为安全确定性补丁，最多迭代 3 轮归零碰撞并输出可回放 heal_trace.json。',
@@ -695,15 +704,16 @@ function selectTask(task) {
   document.getElementById('rowEprj3').style.display = task === 'co-design' ? 'none' : 'block';
   document.getElementById('rowCodesign').style.display = task === 'co-design' ? 'block' : 'none';
   document.getElementById('rowParetoOpts').style.display = task === 'pareto' ? 'grid' : 'none';
+  document.getElementById('rowFemOpts').style.display = task === 'sim-fem' ? 'block' : 'none';
   document.getElementById('rowClearance').style.display = task === 'import-shell' ? 'block' : 'none';
-  document.getElementById('rowWall').style.display = (task === 'build-enclosure' || task === 'autopilot') ? 'block' : 'none';
-  document.getElementById('rowProcess').style.display = (task === 'autopilot' || task === 'eco' || task === 'heal' || task === 'co-design') ? 'block' : 'none';
+  document.getElementById('rowWall').style.display = (task === 'build-enclosure' || task === 'autopilot' || task === 'sim-fem') ? 'block' : 'none';
+  document.getElementById('rowProcess').style.display = (task === 'autopilot' || task === 'eco' || task === 'heal' || task === 'co-design' || task === 'sim-fem') ? 'block' : 'none';
   document.getElementById('rowTopH').style.display = task === 'resolve-conflict' ? 'block' : 'none';
   document.getElementById('rowStrategy').style.display = task === 'resolve-conflict' ? 'block' : 'none';
   document.getElementById('rowEcoLock').style.display = task === 'eco' ? 'block' : 'none';
   document.getElementById('rowEcoDecisions').style.display = task === 'eco' ? 'block' : 'none';
   document.getElementById('rowHealOpts').style.display = task === 'heal' ? 'block' : 'none';
-  document.getElementById('rowShellStep').style.display = (task === 'build-enclosure' || task === 'autopilot' || task === 'eco' || task === 'heal' || task === 'co-design' || task === 'pareto') ? 'none' : 'block';
+  document.getElementById('rowShellStep').style.display = (task === 'build-enclosure' || task === 'autopilot' || task === 'eco' || task === 'heal' || task === 'co-design' || task === 'pareto' || task === 'sim-fem') ? 'none' : 'block';
   document.getElementById('rowOverride').style.display = (task === 'audit-3d' || task === 'build-enclosure' || task === 'gate-check' || task === 'export-step' || task === 'autopilot') ? 'block' : 'none';
   document.getElementById('lblShellStep').innerHTML = task === 'import-shell'
     ? '外部外壳模型（<code>.step</code> / <code>.stp</code>，<strong>必填</strong>）'
@@ -759,6 +769,11 @@ function renderEvidenceMetrics(m) {
   if (!m || typeof m !== 'object') { box.style.display = 'none'; return; }
   const items = [];
   if (m.pareto_frontier) items.push(['可行 Pareto 前沿', String(m.pareto_frontier)]);
+  if (m.fem_max_c !== undefined && m.fem_max_c !== null) items.push(['3D FEM 峰值温', Number(m.fem_max_c).toFixed(1) + ' °C']);
+  if (m.fem_e_res !== undefined && m.fem_e_res !== null) items.push(['PDE 能量残差', Number(m.fem_e_res).toExponential(2)]);
+  if (m.fem_vm_mpa !== undefined && m.fem_vm_mpa !== null) items.push(['3D Von Mises', Number(m.fem_vm_mpa).toFixed(2) + ' MPa']);
+  if (m.fem_defl_mm !== undefined && m.fem_defl_mm !== null) items.push(['3D 30N 挠度', Number(m.fem_defl_mm).toFixed(4) + ' mm']);
+  if (m.fem_conv_pct !== undefined && m.fem_conv_pct !== null) items.push(['网格收敛偏差', Number(m.fem_conv_pct).toFixed(2) + ' %']);
   if (m.overflow_before !== undefined && m.overflow_after !== undefined) items.push(['短边溢出', `${m.overflow_before} → ${m.overflow_after}`]);
   if (m.format_validated !== undefined) items.push(['format validate', m.format_validated === true ? '0 错误通过' : String(m.format_validated)]);
   if (m.thermal_margin_c !== undefined && m.thermal_margin_c !== null) items.push(['热余量', Number(m.thermal_margin_c).toFixed(1) + ' °C']);
@@ -823,6 +838,8 @@ async function runTask() {
     shrink_target_pct: document.getElementById('inShrinkPct') ? parseFloat(document.getElementById('inShrinkPct').value || '0') : 0,
     power_multiplier: document.getElementById('inPowerMult') ? parseFloat(document.getElementById('inPowerMult').value || '1') : 1,
     pcb_layers: document.getElementById('inPcbLayers') ? parseInt(document.getElementById('inPcbLayers').value || '4', 10) : 4,
+    run_nsga2: document.getElementById('inParetoNsga2') ? document.getElementById('inParetoNsga2').checked : false,
+    tim_pedestal_enabled: document.getElementById('inFemTim') ? document.getElementById('inFemTim').checked : false,
     build_geometry: currentTask === 'co-design'
       ? (document.getElementById('inCodesignGeom') ? document.getElementById('inCodesignGeom').checked : false)
       : (document.getElementById('inParetoGeom') ? document.getElementById('inParetoGeom').checked : false),

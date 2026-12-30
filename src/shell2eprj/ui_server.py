@@ -523,8 +523,24 @@ class JobManager:
                 ]
                 if payload.get("board_step_path"):
                     cli_args += ["--board-step", str(payload["board_step_path"])]
+                if payload.get("run_nsga2") is True:
+                    cli_args.append("--nsga2")
                 if payload.get("build_geometry") is True:
                     cli_args.append("--build-geometry")
+            elif task == "sim-fem":
+                assert proj_path is not None
+                fem_out = out_dir / "fem_out"
+                report_json = fem_out / f"{proj_path.stem}_{payload.get('process') or 'mjf'}_fem_summary.json"
+                cli_args += [
+                    "--eprj3", str(proj_path),
+                    "--out-dir", str(fem_out),
+                    "--process", str(payload.get("process") or "mjf"),
+                    "--wall-thickness", str(payload.get("wall_thickness_mm", 2.0)),
+                    "--pcb-layers", str(int(payload.get("pcb_layers", 4))),
+                    "--check-convergence",
+                ]
+                if payload.get("tim_pedestal_enabled") is True:
+                    cli_args.append("--tim")
             elif task == "audit-3d":
                 cli_args += ["--eprj3", str(proj_path), "--out-report", str(report_json), "--exe", str(self.exe_path)]
                 if payload.get("shell_step_path"):
@@ -691,6 +707,10 @@ class JobManager:
                 rec_hits = sorted(out_dir.rglob("*_coopt_receipt.json"))
                 if rec_hits:
                     report_json = rec_hits[0]
+            if not report_json.exists() and task == "sim-fem":
+                fem_hits = sorted(out_dir.rglob("*_fem_summary.json"))
+                if fem_hits:
+                    report_json = fem_hits[0]
             if report_json.exists():
                 try:
                     parsed_result = json.loads(report_json.read_text(encoding="utf-8"))
@@ -733,6 +753,15 @@ class JobManager:
                             v2_metrics["shells"] = parsed_result.get("shells") or []
                         else:
                             v2_metrics["shells"] = parsed_result.get("schemes") or []
+                    elif task == "sim-fem":
+                        th = parsed_result.get("thermal_3d_fem") or {}
+                        st = parsed_result.get("structural_3d_fem") or {}
+                        cv = parsed_result.get("mesh_convergence") or {}
+                        v2_metrics["fem_max_c"] = th.get("max_temp_c")
+                        v2_metrics["fem_e_res"] = th.get("energy_balance_residual")
+                        v2_metrics["fem_vm_mpa"] = st.get("max_von_mises_mpa")
+                        v2_metrics["fem_defl_mm"] = st.get("max_deflection_mm")
+                        v2_metrics["fem_conv_pct"] = cv.get("peak_rise_delta_pct")
                 for dq_hit in sorted(out_dir.rglob("dfam_quote.json")):
                     try:
                         dq = json.loads(dq_hit.read_text(encoding="utf-8"))
@@ -841,7 +870,7 @@ def make_handler(job_mgr: JobManager, exe_path: Path):
                 self._json({
                     "ok": True,
                     "service": "shell2eprj-studio",
-                    "version": "3.0.0-rc",
+                    "version": "4.0.0-rc",
                     "jlceda_exe": str(exe_path),
                     "jlceda_exists": exe_path.exists(),
                     "eext_exists": EXTENSION_EEXT.exists(),

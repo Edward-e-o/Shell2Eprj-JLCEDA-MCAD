@@ -7,8 +7,9 @@
     resolve-conflict ECO 冲突消解（改壳 / 挪件）
     gate-check       无壳一键出厂门禁（单工程文件，自动补默认壳并出三件套报告）
     export-step      带四重自检的 3D STEP 安全导出（防漏件/防高危接口缺失/防撞壳隔离拦截）
-    pareto           v3.0 WP11 四方案机电热 Pareto 协同求解（体积/温升/强度/开模成本权衡）
-    co-design        v3.0 WP13 整机指标正向联合生成 .eprj3 PCB 骨架与 4 方案外壳
+    pareto           v4.0 WP11/WP14 四方案与 NSGA-II 混合变量机电热 Pareto 协同求解
+    co-design        v4.0 WP13/WP16 整机指标正向生成 .eprj3 骨架（含导热过孔 VIA/铜皮 POUR）+ 3D FEM + 4 方案外壳
+    sim-fem          v4.0 WP15 纯开源边界贴合 3D Hex8 有限元热-力联合求解 + ParaView .vtu 导出
     calibrate        v3.0 WP13 单点实测热标定（标定误差 <=10% 门禁）
 """
 
@@ -227,19 +228,37 @@ def build_parser() -> argparse.ArgumentParser:
     par_p.add_argument("--power-mult", type=float, default=1.0, help="整板功耗倍率（如 2.0 功耗倍增，默认 1.0）")
     par_p.add_argument("--pcb-layers", type=int, default=4, help="PCB 层数（影响扩展热阻，默认 4）")
     par_p.add_argument("--build-geometry", action="store_true", help="生成 4 方案真实 build123d B-Rep STEP/STL/3MF")
+    par_p.add_argument("--nsga2", action="store_true", help="启用 WP14 NSGA-II 混合变量真多目标进化寻优与 Hypervolume 收敛日志")
+    par_p.add_argument("--pop-size", type=int, default=36, help="NSGA-II 种群大小（默认 36）")
+    par_p.add_argument("--generations", type=int, default=24, help="NSGA-II 迭代代数（默认 24）")
     par_p.add_argument("--full-json", action="store_true", help="输出完整 JSON（默认输出 <2KB 紧凑回执）")
 
     cd_p = subs.add_parser(
         "co-design",
-        help="v3.0 WP13 整机指标正向联合生成 .eprj3 PCB 布局骨架（板框/孔/PROHIBIT/限高/开窗/TIM）+ 4 方案外壳",
+        help="v4.0 WP13/WP16 整机指标正向联合生成 .eprj3 骨架（板框/孔/PROHIBIT/限高/导热过孔VIA/铜皮POUR）+ 3D FEM + 4 方案外壳",
     )
     cd_p.add_argument("--input", type=Path, required=True, help="整机指标 JSON 路径（codesign_input.json）")
     cd_p.add_argument("--out-dir", type=Path, required=True, help="输出目录")
     cd_p.add_argument("--process", choices=("fdm", "sla", "mjf", "cnc"), default=None, help="覆盖主工艺预设（可选）")
     cd_p.add_argument("--auto-relocate", action="store_true", help="短边接口溢出时确定性重排至相邻长边")
     cd_p.add_argument("--build-geometry", action="store_true", help="联动生成 4 方案真实 B-Rep STEP/STL/3MF")
+    cd_p.add_argument("--no-fem", action="store_true", help="跳过 WP15 3D FEM 热-力联合精算与过孔温降对比")
     cd_p.add_argument("--no-validate", action="store_true", help="跳过 lceda-pro format validate 校验")
     cd_p.add_argument("--exe", type=Path, default=DEFAULT_EXE, help="lceda-pro 可执行文件路径")
+
+    fem_p = subs.add_parser(
+        "sim-fem",
+        help="v4.0 WP15 边界贴合 3D Hex8 有限元热-力联合求解（PDE 能量守恒 <1e-4 + Von Mises + ParaView .vtu 导出）",
+    )
+    fem_p.add_argument("--eprj3", "--project", dest="eprj3", type=Path, default=None, help="输入 .eprj3 工程（可选，缺省使用 --board-size）")
+    fem_p.add_argument("--out-dir", type=Path, default=None, help="输出目录（写出 thermal_3d.vtu / structural_3d.vtu 与 JSON）")
+    fem_p.add_argument("--process", choices=("fdm", "sla", "mjf", "cnc"), default="mjf", help="壳体工艺材料（默认 mjf）")
+    fem_p.add_argument("--wall-thickness", type=float, default=2.0, help="外壳壁厚 mm（默认 2.0）")
+    fem_p.add_argument("--rib-height", type=float, default=1.6, help="顶盖内部加强筋高度 mm（默认 1.6）")
+    fem_p.add_argument("--pcb-layers", type=int, default=4, help="PCB 层数（默认 4）")
+    fem_p.add_argument("--vias", type=int, default=16, help="热源下方导热过孔数（耦合 PCB 法向导热率 kz，默认 16）")
+    fem_p.add_argument("--tim", action="store_true", help="启用 CNC/金属顶壳一体 TIM 导热凸台")
+    fem_p.add_argument("--check-convergence", action="store_true", help="同时执行粗/细网格加密收敛验证（<=5%% 门禁）")
 
     cal_p = subs.add_parser(
         "calibrate",
@@ -266,6 +285,9 @@ def main(argv: list[str] | None = None) -> int:
             power_multiplier=float(args.power_mult),
             pcb_layers=int(args.pcb_layers),
             build_geometry=bool(args.build_geometry),
+            run_nsga2=bool(args.nsga2),
+            nsga2_pop_size=int(args.pop_size),
+            nsga2_generations=int(args.generations),
             return_compact=not bool(args.full_json),
         )
         print(_pretty(res))
@@ -282,10 +304,28 @@ def main(argv: list[str] | None = None) -> int:
             validate=not bool(args.no_validate),
             build_geometry=bool(args.build_geometry),
             auto_relocate_overflow=bool(args.auto_relocate),
+            run_fem=not bool(args.no_fem),
             exe_path=Path(args.exe),
         )
         print(_pretty(res))
         return 0 if res.get("ok") else 2
+
+    if args.command == "sim-fem":
+        from .workflow import sim_fem_project
+
+        res = sim_fem_project(
+            eprj3_path=args.eprj3,
+            out_dir=args.out_dir,
+            process=args.process,
+            tim_pedestal_enabled=bool(args.tim),
+            wall_thickness_mm=float(args.wall_thickness),
+            rib_height_mm=float(args.rib_height),
+            pcb_layers=int(args.pcb_layers),
+            thermal_via_count=int(args.vias),
+            check_convergence=bool(args.check_convergence),
+        )
+        print(_pretty(res))
+        return 0 if res.get("passed_physics_gates") else 2
 
     if args.command == "calibrate":
         from .workflow import calibrate_thermal_project

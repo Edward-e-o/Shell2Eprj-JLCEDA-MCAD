@@ -84,6 +84,12 @@ TOOL_ALIASES = {
     "shell2eprj_co_design": "co_design",
     "正向协同": "co_design",
     "整机生成": "co_design",
+    "sim-fem": "sim_fem",
+    "3d_fem": "sim_fem",
+    "fem": "sim_fem",
+    "shell2eprj_sim_fem": "sim_fem",
+    "有限元仿真": "sim_fem",
+    "三维热力仿真": "sim_fem",
 }
 
 ARG_ALIASES = {

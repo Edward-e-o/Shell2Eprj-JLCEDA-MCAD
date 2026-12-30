@@ -73,7 +73,7 @@ assert names == ["shell2eprj_audit_3d", "shell2eprj_import_shell",
                  "shell2eprj_build_enclosure", "shell2eprj_resolve_conflict",
                  "shell2eprj_inspect_eprj3", "shell2eprj_gate_check",
                  "shell2eprj_export_step", "design_enclosure",
-                 "heal", "eco_update", "pareto", "co_design"], names
+                 "heal", "eco_update", "pareto", "co_design", "sim_fem"], names
 resolve_schema = [t for t in listing["result"]["tools"]
                   if t["name"] == "shell2eprj_resolve_conflict"][0]["inputSchema"]
 assert "shell_step_path" in resolve_schema["properties"]
@@ -214,5 +214,9 @@ assert cd_norm["arguments"]["auto_relocate_overflow"] is True
 
 cd_bad = normalize_tool_call("co-design", {"input": "C:/work/spec.json"}, TOOLS)
 assert cd_bad["compat_ok"] is False and "out_dir" in cd_bad["repair_hint"], cd_bad
+
+fem_norm = normalize_tool_call("三维热力仿真", {"project": "C:/work/b.eprj3", "output_dir": "C:/work/fem", "process": "铝壳"}, TOOLS)
+assert fem_norm["tool"] == "sim_fem" and fem_norm["compat_ok"] is True, fem_norm
+assert fem_norm["arguments"]["process"] == "cnc"
 
 print("MODEL_COMPAT_OK")

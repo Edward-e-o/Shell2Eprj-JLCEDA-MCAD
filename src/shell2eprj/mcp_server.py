@@ -20,7 +20,7 @@ import traceback
 from shell2eprj.model_compat import normalize_tool_call
 
 SERVER_NAME = "shell2eprj"
-SERVER_VERSION = "3.0.0-rc"
+SERVER_VERSION = "4.0.0-rc"
 PROTOCOL_VERSION = "2024-11-05"
 
 # --------------------------------------------------------------------------- #
@@ -384,6 +384,34 @@ TOOLS = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "sim_fem",
+        "description": (
+            "v4.0 WP15 边界贴合三维六面体有限元（3D Hex8 FEM）热-力联合精算工具（极简 <=4 参数）："
+            "联立求解三维各向异性热传导 PDE（含导热过孔 kz 耦合、离散能量守恒残差 <1e-4）与 30 N 顶盖三维线弹性 Von Mises 应力，"
+            "导出标准 ParaView .vtu 物理场文件。3D Hex8 FEM thermal-structural co-simulation + .vtu export."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "eprj3_path": {"type": "string", "description": "Optional .eprj3 project file path."},
+                "out_dir": {"type": "string", "description": "Output directory for .vtu 3D fields and JSON summary."},
+                "process": {
+                    "type": "string",
+                    "enum": ["fdm", "sla", "mjf", "cnc"],
+                    "description": "Enclosure material process (fdm/sla/mjf/cnc).",
+                    "default": "mjf",
+                },
+                "tim_pedestal_enabled": {
+                    "type": "boolean",
+                    "description": "Enable integral TIM thermal pedestal coupling hot IC to top lid.",
+                    "default": False,
+                },
+            },
+            "required": ["out_dir"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 # MCP tool name -> shell2eprj.workflow function name
@@ -400,6 +428,7 @@ TOOL_FUNCTIONS = {
     "eco_update": "run_eco_update",
     "pareto": "pareto_coopt_project",
     "co_design": "co_design_project",
+    "sim_fem": "sim_fem_project",
 }
 
 _SCHEMA_BY_TOOL = {tool["name"]: tool["inputSchema"] for tool in TOOLS}

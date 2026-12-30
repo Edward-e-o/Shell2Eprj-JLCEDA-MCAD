@@ -1,60 +1,73 @@
 # Shell2Eprj：嘉立创板壳防废板
 
-MIT License · Python 3.11+ · 当前版本 `v3.0-rc` · 仓库 `Edward-e-o/Shell2Eprj-JLCEDA-MCAD`
+MIT License · Python 3.11+ · 当前版本 `v4.0-rc` · 仓库 `Edward-e-o/Shell2Eprj-JLCEDA-MCAD`
 
 #嘉立创EDA AI生态热身赛 · 赛道方向：**板壳结构协同助手**
 
-> **诚实边界声明**：本工具编译的是机、电、热、结构约束和可制造 PCB 布局骨架，不做铜线自动布线，也不生成原理图；产出的 `.eprj3` 可直接在嘉立创 EDA 专业版中打开继续手工或 AI 辅助布线。温升采用一维集总热阻网络估算（默认温升误差带 `±25%` 且最低 `±2.0°C`，经单点实测标定后可收窄至 `≤10%`，不构成三维 CFD 联合仿真）。每项能力均配一条可复现命令，每个参数均标注一手来源（[docs/SOURCES.md](docs/SOURCES.md)）或标为外置可覆盖项（[config/materials_override.json](config/materials_override.json) / [config/pricing_override.json](config/pricing_override.json)）。
+> **诚实边界声明**：本工具编译的是机、电、热、结构约束与可制造 PCB 布局骨架（含板框、M3 安装孔、`PROHIBIT` 禁布区、限高规则、接插件开窗、TIM 散热区以及 **ECAD 原生 `VIA` 导热过孔阵列与双面 `POUR` 散热铺铜**），不做铜线自动布线，也不生成原理图；产出的 `.eprj3` 经嘉立创官方 `lceda-pro format validate` 实测 0 错，可直接在嘉立创 EDA 专业版中打开继续手工或 AI 辅助布线。物理求解采用**双层保真度架构**：快速寻优层（WP9/WP10/WP14）使用 1D 热阻网络与解析力学支撑秒级千次 NSGA-II 进化搜索（因接触热阻离散、局部气流绕流与铜箔分布差异，1D 估算预留 `±25%` 温升工程余量，并配 `calibrate` 接口支持实测导入收窄至 `≤10%`）；三维精算层（WP15/WP16）使用纯 NumPy/SciPy **边界贴合三维 8 节点六面体有限元（3D Hex8 FEM）**求解各向异性三维固体导热 PDE 与 30 N 线弹性 Von Mises 应力并导出 ParaView `.vtu`（属三维固体传热+对流边界有限元，不构成三维 CFD 流体仿真）。每项能力均配一条可复现命令，每个参数均标注一手来源（[docs/SOURCES.md](docs/SOURCES.md)）或标为外置可覆盖项（[config/materials_override.json](config/materials_override.json) / [config/pricing_override.json](config/pricing_override.json)）。
 
-`Shell2Eprj` 是面向嘉立创 EDA 专业版 `.eprj3`/`.epro2` 明文工程的机电热板壳协同编译器与防废板回写插件。与嘉立创官方正向造壳扩展 `eext-pcb-enclosure-generator`（“壳作”）互补，覆盖**整机指标正向骨架生成**、**4 方案机电热 Pareto 权衡（超 HDT 硬约束门禁）**、**持续改版增量 ECO 与 MCAD 归属锁**、**3D 干涉与插拔包络自动自愈**以及**外部外壳反推 PCB 限高 DRC**。
+`Shell2Eprj` 是面向嘉立创 EDA 专业版 `.eprj3`/`.epro2` 明文工程的机电热板壳协同编译器与防废板回写插件。与嘉立创官方正向造壳扩展 `eext-pcb-enclosure-generator`（“壳作”）互补，覆盖**整机指标正向骨架 + 导热过孔/铺铜协同生成**、**混合变量 NSGA-II 多目标寻优与滑块降本重排**、**边界贴合 3D Hex8 FEM 热-力联合求解（`.vtu`）**、**持续改版增量 ECO 与 MCAD 归属锁**、**3D 干涉与插拔包络自动自愈**以及**外部外壳反推 PCB 限高 DRC**。
 
 ![Shell2Eprj v2.0 实测总览](docs/screenshots/v20_compiler_overview.png)
 
 ## 30 秒快速上手
 
 ```powershell
-# [v3.0] 1. 整机指标正向生成可制造 .eprj3 PCB 骨架（板框/M3孔/PROHIBIT/限高/开窗/TIM）+ 4 方案外壳与 2→0 溢出重排
+# [v4.0] 1. 整机指标正向协同编译 .eprj3（板框/M3孔/PROHIBIT/限高/89颗导热VIA+双面铜皮POUR）+ 3D FEM(.vtu) + 2→0 溢出重排
 python -m shell2eprj.cli co-design --input tests/cases/case08_codesign_overflow/codesign_input.json --out-dir out_codesign --auto-relocate
 
-# [v3.0] 2. 对任意 .eprj3 求解 4 方案机电热 Pareto 前沿（支持极限缩体 --shrink-pct 20 与功耗倍增 --power-mult 2.0）
-python -m shell2eprj.cli pareto --eprj3 tests/fixtures/industrial_controller_board/industrial_controller_board.eprj3 --out-dir out_pareto
+# [v4.0] 2. 边界贴合 3D Hex8 FEM 热-力联合求解 + 网格加密收敛校验（≤5%）+ 导出 ParaView .vtu 三维场
+python -m shell2eprj.cli sim-fem --eprj3 tests/fixtures/industrial_controller_board/industrial_controller_board.eprj3 --process cnc --check-convergence --out-dir out_fem
 
-# [v3.0] 3. 单点热电偶实测标定（5Ω/4V≈3W 电阻实测 T_src/T_case/T_amb，计算 k_cal 并校验标定后误差 ≤10%）
+# [v4.0] 3. 混合变量 NSGA-II 多目标进化寻优（4D Hypervolume 追踪 + 模具滑块降本重排 + 缩体/2×功耗压测）
+python -m shell2eprj.cli pareto --eprj3 tests/fixtures/industrial_controller_board/industrial_controller_board.eprj3 --nsga2 --out-dir out_pareto
+
+# [v4.0] 4. 一键离线复现 6 块开源真板（813 器件）全量基准（NSGA-II + 6/6 滑块降本 + 3D FEM + 网格收敛，无需外网/私有板）
+python tests/run_v40_6boards_offline_benchmark.py
+
+# 5. 单点热电偶校准接口（导入实测 T_src/T_case/T_amb 计算 k_cal，并将 1D 快速模型误差带收窄至 ≤10%）
 python -m shell2eprj.cli calibrate --input <thermal_calibration.json> --out-dir out_cal
 
-# 4. 一键造壳与全量体检（贴形/圆形双壳 + 插拔包络 + DfAM 与报价 + shell.lock.json + <2 KB 回执）
+# 6. 一键造壳与全量体检（贴形/圆形双壳 + 插拔包络 + DfAM 与报价 + shell.lock.json + <2 KB 回执）
 python -m shell2eprj.cli autopilot --eprj3 <your_board.eprj3> --process fdm
 
-# 5. WP5 增量改版编译与 MCAD 特征锁审批（命中 .brep 缓存，保护锁定特征）
+# 7. WP5 增量改版编译与 MCAD 特征锁审批（命中 .brep 缓存，保护锁定特征）
 python -m shell2eprj.cli eco --eprj3 <your_board.eprj3> --out-dir <out_dir>
 
-# 6. WP6 ECIP 撞壳自动自愈（最多 3 轮确定性归零干涉，输出可回放 heal_trace.json）
+# 8. WP6 ECIP 撞壳自动自愈（最多 3 轮确定性归零干涉，输出可回放 heal_trace.json）
 python -m shell2eprj.cli heal --eprj3 <your_board.eprj3> --process fdm
 
-# 7. 带四重自检导出 3D STEP（缺高危开关/接口或覆盖率不足自动隔离拦截）
+# 9. 带四重自检导出 3D STEP / 下单前无壳体检门禁
 python -m shell2eprj.cli export-step --project <your_board.eprj3>
-
-# 8. 下单前无壳体检门禁（仅需单个工程文件，适合人工出厂检查或 CI 集成）
 python -m shell2eprj.cli gate-check --project <your_board.eprj3>
 
-# 9. 打开中文图形化插件工作台（Windows 可直接双击根目录 启动_Shell2Eprj插件工作台.bat）
+# 10. 打开中文图形化插件工作台（Windows 可直接双击根目录 启动_Shell2Eprj插件工作台.bat）
 python -m shell2eprj.cli ui
 
-# 10. 运行快速自动化验收套件（全部单元测试 + WP5–WP13 + MCP 容错 + 8 案例与基线复核）
+# 11. 运行全量快速自动化验收套件（全部单元测试 + WP5–WP16 + MCP 13 工具容错 + 8 案例与 6 板离线基准复核）
 python tests/run_full_verification.py --fast
 ```
 
-> 目标验收表与逐项运行证据见 [ACCEPTANCE_MATRIX.md](ACCEPTANCE_MATRIX.md)；6 块开源大板 813 器件全量 v3.0 Pareto 实测基线见 [docs/V30_6BOARDS_PARETO_BASELINE.md](docs/V30_6BOARDS_PARETO_BASELINE.md)；5 分钟复现步骤见 [docs/QUICKSTART_5MIN.md](docs/QUICKSTART_5MIN.md)。
+> 目标验收表与逐项运行证据见 [ACCEPTANCE_MATRIX.md](ACCEPTANCE_MATRIX.md)；**v4.0 6 块开源真板（813 器件）离线一键全量基准**见 [docs/V40_6BOARDS_FULL_BENCHMARK.md](docs/V40_6BOARDS_FULL_BENCHMARK.md)；v3.0 24 组真 B-Rep 壳体基线见 [docs/V30_6BOARDS_PARETO_BASELINE.md](docs/V30_6BOARDS_PARETO_BASELINE.md)；5 分钟复现步骤见 [docs/QUICKSTART_5MIN.md](docs/QUICKSTART_5MIN.md)。
 
-## v3.0 核心升级（WP9–WP13 机电热协同与正向骨架编译）
+## v4.0 核心突破（WP14–WP16 真实进化寻优 · 3D Hex8 有限元 · ECAD 导热过孔耦合）
 
 | 模块 | 实现文件与入口 | 核心能力与量化实测证据 |
 | --- | --- | --- |
-| **WP9 1D 热阻网络** | [thermal_physics.py](src/shell2eprj/thermal_physics.py) · [docs/SOURCES.md](docs/SOURCES.md) | 识别功率器件 + 多层 PCB 扩展热阻 + Churchill-Chu 自然对流 + 辐射 + 浮力烟囱双口通流 + CNC Al6061 一体 TIM 凸台并联导热；强制附带温升 `±25%`（`≥±2.0°C`）误差带与超 HDT 报警 |
+| **WP14 混合变量 NSGA-II 与滑块降本** | [nsga2_optimizer.py](src/shell2eprj/nsga2_optimizer.py) · CLI `pareto --nsga2` / MCP `pareto` | 纯 Python/NumPy 混合变量 NSGA-II（连续壁厚/间隙/通风比 + 离散工艺/TIM/开窗），内置非支配排序、拥挤距离与 **4D Hypervolume 单调增益追踪**；同步嵌入注塑侧抽芯滑块最小化端口重排。6 块开源真板实测每板产出 **191–269 个可行非支配前沿解**（HV 增益 **`+13.0%–+18.1%`**），**`6/6` 板成功消减模具侧滑块**（4 板 `2→0`、2 板 `2→1`，单模立省 **`¥2,080–¥4,311`**） |
+| **WP15 边界贴合 3D Hex8 FEM 联合求解** | [sim_fem/hex8_core.py](src/shell2eprj/sim_fem/hex8_core.py) · [coupled_solver.py](src/shell2eprj/sim_fem/coupled_solver.py) · CLI `sim-fem` / MCP `sim_fem` | 纯 NumPy/SciPy 边界贴合三维 8 节点六面体有限元（将壳壁、FR4 基板、功率芯片与 TIM 凸台精准嵌入节点向量，消除阶梯误差）：① 求解三维各向异性热传导 PDE（6 块开源真板离散能量守恒残差全部 **`< 10⁻¹¹`**，`3.4e-14 ~ 6.0e-12`）；② 求解 30 N 顶盖三维线弹性力学（输出真实 3D Von Mises 应力与挠度场，平衡残差 `1.8e-13`）；③ `04_STM32_FC` 4 热源真板粗/细网格加密收敛（`4,998 → 18,088` Hex8 单元）温升偏差 **`1.42% ≤ 5.0%`**；④ 导出标准 ParaView **`.vtu`** 三维场文件并集成至离线 3D HTML 报告 |
+| **WP16 ECAD 导热过孔/铺铜耦合 3D FEM** | [eprj3_io.py](src/shell2eprj/eprj3_io.py) · [co_design.py](src/shell2eprj/co_design.py) · CLI `co-design` / MCP `co_design` | 在正向 `.epcb2` 生成中新增**高器件高顶区协同摆位**、热点区原生 **`VIA` 导热过孔阵列**（`0.30 mm` 钻孔 / `0.60 mm` 盘径 / `GND`）及顶/底层 **`POUR` 实心散热铺铜**（`layerId=1, 2`），经实机 `lceda-pro format validate` **0 新增错**；过孔密度直连 WP15 3D FEM 的 PCB 法向有效导热率 $k_z$，Case 08 实测 **89 颗导热过孔使 3D FEM 芯片峰值温度真实下降 `9.62°C`**（附带仓内可直接打开的 [热场 .vtu](tests/cases/case08_codesign_overflow/compact_edge_node_fdm_thermal_3d.vtu) 与 [力学场 .vtu](tests/cases/case08_codesign_overflow/compact_edge_node_fdm_structural_3d.vtu)） |
+| **6 板 813 器件离线一键复现基准** | [benchmarks/oss_boards_snapshots/](benchmarks/oss_boards_snapshots/MANIFEST.json) · [run_v40_6boards_offline_benchmark.py](tests/run_v40_6boards_offline_benchmark.py) | 将 6 块开源真板的实测几何/功率拓扑提取为轻量离线快照（含原始 `.epcb2` SHA-256 与上游开源地址），评委克隆仓库后无需外网、无需私有板、无需 EDA 客户端，单条命令 **`115 s`** 即可完整复现 6 板缩体/2×功耗/滑块重排/NSGA-II/3D FEM 与网格收敛全套数字 |
+
+## v3.0 机电热物理与正向骨架底座（WP9–WP13）
+
+| 模块 | 实现文件与入口 | 核心能力与量化实测证据 |
+| --- | --- | --- |
+| **WP9 1D 快速热阻网络** | [thermal_physics.py](src/shell2eprj/thermal_physics.py) · [docs/SOURCES.md](docs/SOURCES.md) | 识别功率器件 + 多层 PCB 扩展热阻 + Churchill-Chu 自然对流 + 辐射 + 浮力烟囱双口通流 + CNC Al6061 一体 TIM 凸台并联导热；面向快速搜索预留 `±25%`（`≥±2.0°C`）工程余量与超 HDT 硬约束门禁 |
 | **WP10 结构力学与阶梯 B-Rep** | [structural_mechanics.py](src/shell2eprj/structural_mechanics.py) · [conformal_shell.py](src/shell2eprj/conformal_shell.py) | BASF 悬臂梁卡扣（含 FDM 各向异性折减 `k_aniso=0.65`，CNC 自动回退纯螺钉）+ Roark 30 N 顶盖挠度与避障加强筋 + 阶梯缩体屋顶 + `.epcb2` 原生 `PROHIBIT` / `TIM` 写回（5/5 B-Rep 单测通过） |
-| **WP11 四方案机电热 Pareto** | [pareto_coopt.py](src/shell2eprj/pareto_coopt.py) · CLI `pareto` / MCP `pareto` | 并行求解 `S1_ULTRA_COMPACT` / `S2_CHIMNEY_VENTED` / `S3_AL6061_TIM_COLD` / `S4_MOLD_READY_DFM`，严格剔除超 HDT 或撞壳不可行解；塑料 5000 件标「转注塑」，CNC 保持金属批价；已在 **6 块公开开源真板（813 器件，24 组真 B-Rep 壳体）** 完成基线 + 缩体 `-20%` / 功耗 `×2` / 接口重排实测（[基线报告](docs/V30_6BOARDS_PARETO_BASELINE.md)） |
-| **WP12 离线 STL 热力 3D HTML** | [report_3d_html.py](src/shell2eprj/report_3d_html.py) | 纯标准库解析降采样真实 STL 网格 + X/Y/Z 三轴剖切 + 器件稳态热力场 + Pareto 对比矩阵 + `ASSUMED` 外置参数黄色标注与 `±20%` 敏感度提示 |
-| **WP13 整机正向协同与热标定** | [co_design.py](src/shell2eprj/co_design.py) · [calibrate.py](src/shell2eprj/calibrate.py) · CLI `co-design` / `calibrate` | ① 确定性输入 `codesign_input.json` → 逐字节可复现 `.eprj3` 骨架（板框、安装孔、PROHIBIT 禁布区、限高、开窗与 TIM 标注，通过 `lceda-pro format validate` 0 错误）+ 短边溢出 `2 → 0` 自动重排 + 4 方案外壳（`<2 KB` 回执，详见公开 Case 08）；② 外置 `config/*_override.json` 与单点热电偶标定工具（`≤10%` 门禁） |
+| **WP11 机电热 Pareto 门禁** | [pareto_coopt.py](src/shell2eprj/pareto_coopt.py) · CLI `pareto` / MCP `pareto` | 并行对比 4 组基准构型（`S1–S4`，`S4` 内置滑块消减重排）并与 WP14 NSGA-II 联用，严格剔除超 HDT 或撞壳不可行解；塑料 5000 件标「转注塑」，CNC 保持金属批价；已在 **6 块公开开源真板（813 器件，24 组真 B-Rep 壳体）** 完成基线实测（[v3.0 基线](docs/V30_6BOARDS_PARETO_BASELINE.md) · [v4.0 离线基准](docs/V40_6BOARDS_FULL_BENCHMARK.md)） |
+| **WP12 离线 STL 热力 & FEM 3D HTML** | [report_3d_html.py](src/shell2eprj/report_3d_html.py) | 纯标准库解析降采样真实 STL 网格 + X/Y/Z 三轴剖切 + 器件稳态热力场 + 3D FEM 指标卡与 `.vtu` 链接 + Pareto 对比矩阵 + `ASSUMED` 外置参数黄色标注与 `±20%` 敏感度提示 |
+| **WP13 整机正向协同与热校准** | [co_design.py](src/shell2eprj/co_design.py) · [calibrate.py](src/shell2eprj/calibrate.py) · CLI `co-design` / `calibrate` | ① 确定性输入 `codesign_input.json` → 逐字节可复现 `.eprj3` 骨架（板框、安装孔、PROHIBIT 禁布区、限高、开窗、TIM、导热 VIA 与双面 POUR，通过 `lceda-pro format validate` 0 错）+ 短边溢出 `2 → 0` 自动重排 + 4 方案真 B-Rep 外壳（`<2 KB` 回执，详见公开 Case 08）；② 外置 `config/*_override.json` 与单点实测校准接口（`≤10%` 门禁） |
 
 ## 核心模块（v2.0 编译器管线）
 
@@ -104,7 +117,20 @@ python tests/run_full_verification.py --fast
 
 ## 6 块开源真板实测总览
 
-自动化验证基线：6 大真机工程案例 **46/46 断言全绿** + **32 项 v2.0（WP5–WP8）单元测试通过** + 跨模型参数容错护栏（一页式验收表见 [ACCEPTANCE_SUMMARY.html](ACCEPTANCE_SUMMARY.html) / [ACCEPTANCE_MATRIX.md](ACCEPTANCE_MATRIX.md)）。
+自动化验证基线：8 大工程案例（Case 01–08）+ **v4.0 6 块开源真板（813 器件）离线全量基准（`6/6` 滑块降本 + NSGA-II + 3D Hex8 FEM + `1.42%` 网格收敛）** + WP2/WP5–WP16 全量单元测试 + 13 工具 MCP 容错护栏（一页式验收表见 [ACCEPTANCE_SUMMARY.html](ACCEPTANCE_SUMMARY.html) / [ACCEPTANCE_MATRIX.md](ACCEPTANCE_MATRIX.md)）。
+
+### v4.0 机电热协同实测（离线一键复现：`python tests/run_v40_6boards_offline_benchmark.py`）
+
+| 开源板工程（器件 / 层数） | 缩体 -20% 体积 | 滑块重排 S1→S4（省模费） | NSGA-II 前沿 / HV 增益 | 3D FEM 峰值温（能量残差） | 3D FEM 30N 挠度 / Von Mises |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [01_YHorizon-JM](https://github.com/YHorizon-Robot/YHorizon-JM)（126 件 / 4L） | `22.8 → 20.4 cm³` | **`2 → 0`**（`-¥4,301`） | **219 解**（`+18.1%`） | `55.6°C`（`9.9e-13`） | `0.0036 mm` / `1.02 MPa` |
+| [02_rhodesepass](https://github.com/rhodesepass/hardware)（147 件 / 4L） | `66.1 → 59.4 cm³` | **`2 → 0`**（`-¥4,215`） | **206 解**（`+13.5%`） | `46.9°C`（`2.9e-13`） | `0.0043 mm` / `0.88 MPa` |
+| [03_YUAXI](https://github.com/YUAXI/HomeAssistant-PWM-Fan-Controlx4)（64 件 / 2L） | `36.1 → 32.3 cm³` | **`2 → 1`**（`-¥2,080`） | **229 解**（`+17.7%`） | `48.5°C`（`2.1e-13`） | `0.0030 mm` / `1.00 MPa` |
+| [04_STM32_FC](https://github.com/PrashantHalai-212/STM32-FLIGHT-CONTROLLER)（86 件 / 4L） | `18.7 → 16.7 cm³` | **`2 → 1`**（`-¥2,124`） | **213 解**（`+14.3%`） | `51.7°C`（`7.8e-14`，网格收敛 `1.42%`） | `0.0026 mm` / `0.91 MPa` |
+| [05_BLDC_ESC](https://github.com/Prateek-elec/single-channel-bldc-esc)（131 件 / 4L） | `23.2 → 20.7 cm³` | **`2 → 0`**（`-¥4,311`） | **269 解**（`+13.0%`） | `93.4°C`（`3.4e-14`） | `0.0024 mm` / `0.95 MPa` |
+| `06_Aurora_6Layer`（259 件 / 6L） | `61.3 → 55.0 cm³` | **`2 → 0`**（`-¥4,070`） | **191 解**（`+17.8%`） | `43.9°C`（`6.0e-12`） | `0.0072 mm` / `0.93 MPa` |
+
+### v2.0 3D 干涉、ECIP 自愈与 DfAM 基线
 
 | 开源板工程 | 实测耗时 | 3D 干涉 | ECIP 5 缺陷自愈 | 主壁厚 / 悬垂 | DfAM 风险 | FDM / SLA 9600 / CNC AL6061 参考估价 | 门禁结论 |
 | --- | ---: | ---: | ---: | ---: | :---: | ---: | --- |
@@ -138,7 +164,7 @@ python tests/run_full_verification.py --fast
 2. **WP6 自愈安全边界**：未显式开启允许改板参数前，ECIP 仅调整外壳开窗或特征偏移；对于原板自带的 FR4 基板沉件干涉（如 `02_rhodesepass` 的 `101.551 mm³`），引擎按规则阻断并输出 ECAD 整改建议，不静默修改 PCB 走线。
 3. **WP7 插拔与线束包络精度**：9 类内置模板标记为 `template_matched`，未命中模板的通用器件标记为 `generic_estimated`；线束弯折区采用保守 AABB 近似走廊（`conservative_aabb_approx`），用于提前暴露明显挡手或死弯问题，精细柔性线束仿真请结合专业 MCAD 复核。
 4. **WP8 报价估算口径**：5 工艺报价基于 2026 年立创三维猴 / CNC 公开费率模型在纯标准库环境下离线估算，适用于对比不同工艺与改版壁厚带来的相对成本变化，不替代官网下单实时核价。
-5. **运行环境要求**：无 CAD 内核环境（如普通 Linux/Windows CI）可直接运行 WP5 差分、WP6 策略单测、WP7 解析核验、WP8 DfAM 与报价、WP2 语义缺模及 MCP 护栏；需要生成三维 STEP/STL/3MF 或调用嘉立创原生 DRC 时，需 Windows 下的嘉立创 EDA 专业版 `v4.1.126+` 与 `build123d`。
+5. **运行环境要求**：无 CAD 内核与无嘉立创客户端环境（如普通 Linux/macOS/Windows CI，仅需 Python 3.11+ + NumPy/SciPy）可直接运行 WP5–WP9、WP11–WP16 全量单测、NSGA-II 寻优、3D Hex8 FEM 求解与 `.vtu` 导出、MCP 13 工具护栏及 6 板离线基准（缺少 `lceda-pro` 时 `format validate` 自动降级并显式标注 `SKIPPED`）；需要生成三维 B-Rep STEP/STL/3MF 或调用嘉立创原生 DRC / `format validate` 时，需 `build123d` 及 Windows 下嘉立创 EDA 专业版 `v4.1.126+`。
 
 ## AI 客户端接入与多模型兼容实测
 
@@ -168,7 +194,8 @@ python tests/run_full_verification.py --fast
 | [docs/COMPETITOR_DIFFERENTIATION.md](docs/COMPETITOR_DIFFERENTIATION.md) | 与官方 `eext-pcb-enclosure-generator` 的源码级互补对比 |
 | [docs/REAL_OPEN_SOURCE_BENCHMARK.md](docs/REAL_OPEN_SOURCE_BENCHMARK.md) | 第三方开源真板无壳出厂门禁实测明细（5 块板 554 颗器件） |
 | [ACCEPTANCE_SUMMARY.html](ACCEPTANCE_SUMMARY.html) / [ACCEPTANCE_MATRIX.md](ACCEPTANCE_MATRIX.md) | 8 大案例与官方赛道关键词逐项验收总表 |
-| [docs/V30_6BOARDS_PARETO_BASELINE.md](docs/V30_6BOARDS_PARETO_BASELINE.md) | 6 块开源真板 813 器件全量 v3.0 Pareto 实测基线 |
+| [docs/V40_6BOARDS_FULL_BENCHMARK.md](docs/V40_6BOARDS_FULL_BENCHMARK.md) | **v4.0 6 块开源真板 813 器件离线全量实测基准（NSGA-II + 6/6 滑块降本 + 3D FEM + 网格收敛）** |
+| [docs/V30_6BOARDS_PARETO_BASELINE.md](docs/V30_6BOARDS_PARETO_BASELINE.md) | v3.0 6 块开源真板 813 器件 24 组真 B-Rep 壳体 Pareto 基线 |
 | [docs/SOURCES.md](docs/SOURCES.md) | 工程公式、材料 TDS 与外置 `ASSUMED` 覆盖配置溯源 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 社区众测复现打卡与贡献流程 |
 
@@ -179,21 +206,27 @@ python tests/run_full_verification.py --fast
 shell2eprj/
 ├── 启动_Shell2Eprj插件工作台.bat          # Windows 中文插件工作台快捷入口
 ├── extension/                             # 嘉立创 EDA 专业版 .eext 插件源码与安装包（v2.0.0）
+├── benchmarks/oss_boards_snapshots/       # 6 块公开开源真板轻量离线几何快照（含原 .epcb2 SHA-256 与上游溯源）
+├── config/                                # 外置材料热力参数与加工费率覆盖配置（ASSUMED 溯源）
 ├── src/shell2eprj/
+│   ├── nsga2_optimizer.py                 # WP14 混合变量 NSGA-II 进化寻优（4D Hypervolume + 模具滑块最小化端口重排）
+│   ├── sim_fem/                           # WP15 边界贴合 3D Hex8 FEM 求解器（三维导热 PDE + 30N 线弹性 Von Mises + .vtu）
+│   ├── co_design.py & calibrate.py        # WP13/WP16 整机指标正向 .eprj3 编译（含导热 VIA/POUR 耦合 3D FEM）与热校准
+│   ├── pareto_coopt.py & thermal_physics.py & structural_mechanics.py # WP9–WP11 机电热快速建模与 Pareto 硬门禁
 │   ├── autopilot.py                       # 一键全量闭环与 <2 KB 回执
 │   ├── eco_diff.py                        # WP5 语义差分与 shell.lock.json 归属仲裁
 │   ├── ecip_heal.py                       # WP6 ECIP 碰撞确定性自愈与轨迹记录
 │   ├── mating_envelope.py                 # WP7 9 类接插件插拔与线束弯折包络
 │   ├── dfam_quote.py                      # WP8 纯标准库 STL DfAM 与立创五工艺参考估价
-│   ├── conformal_shell.py                 # 贴形/圆形双壳、.brep 增量缓存、彩色 STEP 与 3MF
-│   ├── eprj3_io.py & cli_bridge.py        # .eprj3/.epcb2 明文读写与嘉立创 CLI 桥接
+│   ├── conformal_shell.py                 # 贴形/圆形/阶梯双壳、卡扣/加强筋 B-Rep、.brep 增量缓存与彩色 STEP/3MF
+│   ├── eprj3_io.py & cli_bridge.py        # .eprj3/.epcb2 明文读写（含 VIA/POUR/PROHIBIT/RULE）与嘉立创 CLI 桥接
 │   ├── mcad_step.py & geom_cache.py       # 外部外壳反推、盘缓存与三维 B-Rep 干涉计算
 │   ├── footprint_infer.py & shell_openings.py # 缺模语义分级推断与侧壁开窗偏差校验
-│   ├── report_3d_html.py                  # 零外链离线 3D 报告（含三轴剖切与插拔包络图层）
-│   ├── ui_server.py & ui_studio.html      # 中文插件工作台与 .eext 伴侣服务
-│   ├── cli.py & mcp_server.py & model_compat.py # CLI、stdio MCP Server 与跨模型容错护栏
+│   ├── report_3d_html.py                  # 零外链离线 3D 报告（含 STL 网格、热力场、3D FEM 指标与插拔包络）
+│   ├── ui_server.py & ui_studio.html      # 中文插件工作台与 .eext 伴侣服务（v4.0）
+│   ├── cli.py & mcp_server.py & model_compat.py # CLI、13 工具 stdio MCP Server 与跨模型容错护栏
 ├── tools/                                 # .eext 打包器、AI 客户端配置生成与总览图渲染脚本
-├── tests/                                 # 6 大真机案例脚本与 WP1–WP8 自动化单元测试套件
+├── tests/                                 # 8 大案例脚本、6 板离线一键基准与 WP2/WP5–WP16 自动化单元测试套件
 └── docs/                                  # 安装手册、实测基准、多模型报告与竞品对比
 ```
 

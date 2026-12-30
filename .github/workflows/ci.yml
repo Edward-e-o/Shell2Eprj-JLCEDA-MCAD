@@ -24,6 +24,8 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install scientific solver dependencies (NumPy/SciPy for WP14 NSGA-II & WP15 3D Hex8 FEM)
+        run: python -m pip install "numpy>=1.26.0" "scipy>=1.11.0"
       - name: Run model compatibility tests
         run: python tests/test_model_compat.py
       - name: Run gate-check tests
