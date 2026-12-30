@@ -313,6 +313,7 @@ class EpcbDocument:
         points_mm: list[tuple[float, float]],
         width_mil: float = 10.0,
         locked: bool = True,
+        ident: str | None = None,
     ) -> str:
         pts = [(float(x), float(y)) for x, y in points_mm]
         if len(pts) >= 2:
@@ -342,8 +343,72 @@ class EpcbDocument:
             "specialColor": None,
             "polyType": "NORMAL",
         }
-        header = self._add("POLY", body)
+        header = self._add("POLY", body, ident=ident)
         return header["id"]
+
+    def add_mounting_hole_mm(
+        self,
+        x_mm: float,
+        y_mm: float,
+        diameter_mm: float = 3.2,
+        *,
+        pad_diameter_mm: float | None = None,
+        plated: bool = False,
+        num: str | None = None,
+        id_prefix: str = "s2e_v3_mh_",
+    ) -> dict[str, Any]:
+        """Write an idempotent native JLCEDA multi-layer mounting hole PAD record in mm."""
+        x_val = round(float(x_mm), 3)
+        y_val = round(float(y_mm), 3)
+        dia_val = max(0.5, float(diameter_mm))
+        pad_val = max(dia_val, float(pad_diameter_mm)) if pad_diameter_mm is not None else dia_val
+        dia_mil = mm_to_mil(dia_val)
+        pad_mil = mm_to_mil(pad_val)
+        tag = re.sub(r"[^0-9A-Za-z_]+", "_", str(num or "")).strip("_")[:10]
+        hshort = hashlib.sha1(f"{x_val:.3f}:{y_val:.3f}:{dia_val:.3f}".encode("utf-8")).hexdigest()[:6]
+        hole_id = f"{id_prefix}{tag}_{hshort}" if tag else f"{id_prefix}{hshort}"
+
+        start = self.pcb_start_idx
+        self.records = [
+            it
+            for i, it in enumerate(self.records)
+            if not (i > start and it[0] == "rec" and str(it[1].get("id") or "") == hole_id)
+        ]
+        self._add(
+            "PAD",
+            {
+                "partitionId": "",
+                "groupId": 0,
+                "netName": "",
+                "layerId": 12,
+                "num": str(num or "MH"),
+                "centerX": mm_to_mil(x_val),
+                "centerY": mm_to_mil(y_val),
+                "padAngle": 0,
+                "hole": {"holeType": "ROUND", "width": dia_mil, "height": dia_mil},
+                "defaultPad": {"padType": "ELLIPSE", "width": pad_mil, "height": pad_mil},
+                "specialPad": [],
+                "padOffsetX": 0,
+                "padOffsetY": 0,
+                "relativeAngle": 0,
+                "plated": bool(plated),
+                "padType": "NORMAL",
+                "topSolderExpansion": None,
+                "bottomSolderExpansion": None,
+                "topPasteExpansion": None,
+                "bottomPasteExpansion": None,
+                "locked": False,
+                "zIndex": -1,
+                "connectMode": None,
+                "spokeSpace": None,
+                "spokeWidth": None,
+                "spokeAngle": None,
+                "unusedInnerLayers": [],
+                "padLen": 0,
+            },
+            ident=hole_id,
+        )
+        return {"hole_id": hole_id, "x_mm": x_val, "y_mm": y_val, "diameter_mm": round(dia_val, 3)}
 
     # ---------- 缺口 ----------
     def _demote_conflicting_footprint_outlines(self) -> int:
@@ -714,11 +779,12 @@ class EpcbDocument:
         h_mm: float,
         max_height_mm: float,
         rule_name: str | None = None,
+        region_id: str | None = None,
     ) -> dict:
         rname = rule_name or f"H_{name}"
         self._drop_rule_and_region(name, rname)
         self._ensure_default_height_rule()
-        reg_id = self.new_id()
+        reg_id = str(region_id) if region_id else self.new_id()
 
         self._add(
             "RULE",

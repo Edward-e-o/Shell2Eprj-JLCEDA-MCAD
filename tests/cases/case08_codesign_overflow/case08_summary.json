@@ -1,0 +1,117 @@
+{
+  "schema": "shell2eprj.case08_summary.v1",
+  "case": "case08_codesign_overflow",
+  "passed": true,
+  "all_passed": true,
+  "has_build123d": true,
+  "overflow_before": 2,
+  "overflow_after": 0,
+  "relocated": [
+    {
+      "connector_id": "J2",
+      "from_edge": "W",
+      "to_edge": "S"
+    }
+  ],
+  "epcb2_sha256": "06c86fb19ae6e04eae5b22b0316f876d571d47c0561ef15c790f42926ceee6da",
+  "format_validated": true,
+  "receipt_bytes": 1303,
+  "pareto_frontier": [
+    "S2_CHIMNEY_VENTED",
+    "S3_AL6061_TIM_COLD"
+  ],
+  "infeasible": [
+    "S1_STEPPED_COMPACT",
+    "S4_MOLD_READY_DFM"
+  ],
+  "shells": [
+    {
+      "id": "S1_STEPPED_COMPACT",
+      "proc": "sla",
+      "vol_cm3": 65.004,
+      "tj_c": 150.1,
+      "tj_err_c": 31.28,
+      "feas": false,
+      "front": false,
+      "p5k": 3.25
+    },
+    {
+      "id": "S2_CHIMNEY_VENTED",
+      "proc": "mjf",
+      "vol_cm3": 69.259,
+      "tj_c": 138.44,
+      "tj_err_c": 28.36,
+      "feas": true,
+      "front": true,
+      "p5k": 3.28
+    },
+    {
+      "id": "S3_AL6061_TIM_COLD",
+      "proc": "cnc",
+      "vol_cm3": 65.832,
+      "tj_c": 72.59,
+      "tj_err_c": 11.9,
+      "feas": true,
+      "front": true,
+      "p5k": 111.84
+    },
+    {
+      "id": "S4_MOLD_READY_DFM",
+      "proc": "fdm",
+      "vol_cm3": 72.615,
+      "tj_c": 139.18,
+      "tj_err_c": 28.55,
+      "feas": false,
+      "front": false,
+      "p5k": 3.31
+    }
+  ],
+  "summary": "80×45×22 mm 紧凑节点短边 USB-C+RJ45 溢出 2→0，确定性写入 .eprj3 骨架（4×M3 孔 + PROHIBIT + 限高 + 开窗 + TIM，format validate=True），串联 4 方案 Pareto 可行前沿 ['S2_CHIMNEY_VENTED', 'S3_AL6061_TIM_COLD']，回执 1303 B",
+  "assertions": [
+    {
+      "name": "before_edge_overflow_equals_2",
+      "ok": true,
+      "detail": "overflow_before=2, overflow_after=2"
+    },
+    {
+      "name": "after_auto_relocate_equals_0",
+      "ok": true,
+      "detail": "relocated=[{'connector_id': 'J2', 'from_edge': 'W', 'to_edge': 'S'}]"
+    },
+    {
+      "name": "epcb2_deterministic_sha256_match",
+      "ok": true,
+      "detail": "sha256=06c86fb19ae6e04e"
+    },
+    {
+      "name": "four_m3_holes_written_into_epcb2",
+      "ok": true,
+      "detail": "holes=4"
+    },
+    {
+      "name": "lceda_format_validate_zero_authored_errors",
+      "ok": true,
+      "detail": "format_validated=True"
+    },
+    {
+      "name": "compact_receipt_under_2kb",
+      "ok": true,
+      "detail": "receipt_bytes=1303"
+    },
+    {
+      "name": "feasible_pareto_frontier_and_hdt_gate",
+      "ok": true,
+      "detail": "frontier=['S2_CHIMNEY_VENTED', 'S3_AL6061_TIM_COLD'], infeasible=['S1_STEPPED_COMPACT', 'S4_MOLD_READY_DFM']"
+    },
+    {
+      "name": "html_contains_assumed_badge_and_pareto",
+      "ok": true,
+      "detail": "html_bytes=109328"
+    },
+    {
+      "name": "real_brep_4_shells_built_when_build123d_available",
+      "ok": true,
+      "detail": "has_build123d=True, built=4/4, clashes=[None, None, None, None]"
+    }
+  ]
+}

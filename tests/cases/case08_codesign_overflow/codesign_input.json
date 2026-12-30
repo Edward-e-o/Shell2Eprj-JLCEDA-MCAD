@@ -1,0 +1,60 @@
+{
+  "name": "compact_edge_node",
+  "envelope_mm": [
+    80.0,
+    45.0,
+    22.0
+  ],
+  "wall_mm": 2.0,
+  "process": "fdm",
+  "pcb_layers": 4,
+  "t_amb": 25.0,
+  "mount": {
+    "screw": "M3",
+    "count": 4
+  },
+  "heat_sources": [
+    {
+      "id": "U1",
+      "w": 2.4,
+      "size": [
+        10.0,
+        10.0,
+        2.2
+      ],
+      "tjmax": 105.0
+    },
+    {
+      "id": "U2",
+      "w": 0.9,
+      "size": [
+        6.0,
+        6.0,
+        1.8
+      ],
+      "tjmax": 105.0
+    }
+  ],
+  "connectors": [
+    {
+      "id": "J1",
+      "type": "USB-C",
+      "edge": "W",
+      "size": [
+        9.0,
+        7.5,
+        3.4
+      ]
+    },
+    {
+      "id": "J2",
+      "type": "RJ45",
+      "edge": "W",
+      "size": [
+        16.0,
+        15.5,
+        11.5
+      ]
+    }
+  ]
+}
