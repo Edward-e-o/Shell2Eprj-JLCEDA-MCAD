@@ -1,0 +1,186 @@
+{
+  "schema": "shell2eprj.materials_override.v1",
+  "description": "外壳工艺材料热/力学参数外置配置。标为 ASSUMED 的参数为工程经验保守默认值，用户可按实际料号 TDS 覆盖。",
+  "materials": {
+    "fdm": {
+      "material": "PLA",
+      "e_mpa": {
+        "value": 2800.0,
+        "unit": "MPa",
+        "source": "https://www.lesscad.com/materials/compare/aluminum-6061-t6-vs-plastic-pla",
+        "date": "2026-12-30",
+        "note": "Ultimaker PLA XY 约 3250 MPa，代码取保守值 2800 MPa"
+      },
+      "eps_yield_bulk": {
+        "value": 0.022,
+        "unit": "mm/mm",
+        "source": "ASSUMED",
+        "date": "2026-12-30",
+        "note": "未查到统一 PLA 屈服应变标准值，保守取 2.2%"
+      },
+      "k_aniso": {
+        "value": 0.65,
+        "unit": "ratio",
+        "source": "ASSUMED",
+        "date": "2026-12-30",
+        "note": "Z 向层间结合强度折减经验值，受打印温度/层高影响显著，见 DOI 10.3390/polym13193368"
+      },
+      "hdt_c": {
+        "value": 55.0,
+        "unit": "degC",
+        "source": "https://www.lesscad.com/materials/compare/aluminum-6061-t6-vs-plastic-pla",
+        "date": "2026-12-30",
+        "note": "PLA HDT@0.455MPa 约 58.8°C，取保守值 55°C"
+      },
+      "k_w_mk": {
+        "value": 0.16,
+        "unit": "W/(m*K)",
+        "source": "ASSUMED",
+        "date": "2026-12-30",
+        "note": "PLA 典型热导率 0.13-0.19 W/mK 中位保守值"
+      },
+      "emissivity": {
+        "value": 0.92,
+        "unit": "1",
+        "source": "ASSUMED",
+        "date": "2026-12-30",
+        "note": "非金属哑光聚合物典型长波发射率"
+      }
+    },
+    "sla": {
+      "material": "SLA_9600",
+      "e_mpa": {
+        "value": 2350.0,
+        "unit": "MPa",
+        "source": "https://jlc3dp.com/help/article/photosensitive-9600-resin",
+        "date": "2025-04-16",
+        "note": "JLC3DP 9600 官方弯曲模量 2600 MPa (ASTM D790)，代码取保守折减 2350 MPa"
+      },
+      "eps_yield_bulk": {
+        "value": 0.025,
+        "unit": "mm/mm",
+        "source": "ASSUMED",
+        "date": "2026-12-30",
+        "note": "JLC3DP 9600 文档未列出屈服应变，保守估算 2.5%"
+      },
+      "k_aniso": {
+        "value": 0.9,
+        "unit": "ratio",
+        "source": "ASSUMED",
+        "date": "2026-12-30",
+        "note": "SLA 各向同性优于 FDM，取保守系数 0.90"
+      },
+      "hdt_c": {
+        "value": 58.0,
+        "unit": "degC",
+        "source": "https://jlc3dp.com/help/article/photosensitive-9600-resin",
+        "date": "2025-04-16",
+        "note": "JLC3DP 9600 官方 HDT@0.45MPa=59°C (HDT@1.82MPa=53°C)，保守取 58°C"
+      },
+      "k_w_mk": {
+        "value": 0.2,
+        "unit": "W/(m*K)",
+        "source": "ASSUMED",
+        "date": "2026-12-30",
+        "note": "光敏树脂典型热导率经验值"
+      },
+      "emissivity": {
+        "value": 0.92,
+        "unit": "1",
+        "source": "ASSUMED",
+        "date": "2026-12-30",
+        "note": "非金属光敏树脂长波发射率经验值"
+      }
+    },
+    "mjf": {
+      "material": "PA12",
+      "e_mpa": {
+        "value": 1750.0,
+        "unit": "MPa",
+        "source": "https://hlhrapid.com/wp-content/uploads/2026/09/MJF-PA12-Spec-Sheet.pdf",
+        "date": "2026-09-01",
+        "note": "MJF PA12 拉伸模量 1700(XY)/1800(Z) MPa，取中值 1750 MPa"
+      },
+      "eps_yield_bulk": {
+        "value": 0.04,
+        "unit": "mm/mm",
+        "source": "ASSUMED",
+        "date": "2026-12-30",
+        "note": "PA12 断裂伸长率 15-20%，弹性卡扣许用应变保守取 4.0%"
+      },
+      "k_aniso": {
+        "value": 0.85,
+        "unit": "ratio",
+        "source": "ASSUMED",
+        "date": "2026-12-30",
+        "note": "MJF 粉床熔融 Z 向折减保守值"
+      },
+      "hdt_c": {
+        "value": 95.0,
+        "unit": "degC",
+        "source": "https://hlhrapid.com/wp-content/uploads/2026/09/MJF-PA12-Spec-Sheet.pdf",
+        "date": "2026-09-01",
+        "note": "MJF PA12 HDT@1.82MPa=95°C(XY)/106°C(Z)，HDT@0.45MPa=175°C，取严苛 1.82MPa 档"
+      },
+      "k_w_mk": {
+        "value": 0.24,
+        "unit": "W/(m*K)",
+        "source": "ASSUMED",
+        "date": "2026-12-30",
+        "note": "尼龙 PA12 典型导热率经验值"
+      },
+      "emissivity": {
+        "value": 0.92,
+        "unit": "1",
+        "source": "ASSUMED",
+        "date": "2026-12-30",
+        "note": "黑色/深灰尼龙表面发射率经验值"
+      }
+    },
+    "cnc": {
+      "material": "AL6061",
+      "e_mpa": {
+        "value": 68900.0,
+        "unit": "MPa",
+        "source": "https://www.lesscad.com/materials/compare/aluminum-6061-t6-vs-plastic-pla",
+        "date": "2026-12-30",
+        "note": "6061-T6 铝合金弹性模量 68.3-69 GPa"
+      },
+      "eps_yield_bulk": {
+        "value": 0.004,
+        "unit": "mm/mm",
+        "source": "https://www.lesscad.com/materials/compare/aluminum-6061-t6-vs-plastic-pla",
+        "date": "2026-12-30",
+        "note": "276 MPa / 68900 MPa ≈ 0.0040"
+      },
+      "k_aniso": {
+        "value": 1.0,
+        "unit": "ratio",
+        "source": "https://www.lesscad.com/materials/compare/aluminum-6061-t6-vs-plastic-pla",
+        "date": "2026-12-30",
+        "note": "各向同性实心机加工铝合金"
+      },
+      "hdt_c": {
+        "value": 200.0,
+        "unit": "degC",
+        "source": "ASSUMED",
+        "date": "2026-12-30",
+        "note": "金属不以塑料 HDT 标定，200°C 仅作高温时效软化报警门槛"
+      },
+      "k_w_mk": {
+        "value": 167.0,
+        "unit": "W/(m*K)",
+        "source": "ASSUMED",
+        "date": "2026-12-30",
+        "note": "6061-T6 典型导热率（室温约 167 W/mK）"
+      },
+      "emissivity": {
+        "value": 0.8,
+        "unit": "1",
+        "source": "ASSUMED",
+        "date": "2026-12-30",
+        "note": "假设喷砂阳极氧化铝表面（未氧化抛光铝发射率远低，需按实际表面处理修改）"
+      }
+    }
+  }
+}

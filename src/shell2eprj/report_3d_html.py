@@ -612,6 +612,8 @@ def _normalize_pareto(raw: dict[str, Any] | None) -> dict[str, Any] | None:
     return {
         "rows": rows,
         "crossover_qty": crossover_qty,
+        "assumed_audit": raw.get("assumed_audit") if isinstance(raw.get("assumed_audit"), dict) else None,
+        "assumed_sensitivity": raw.get("assumed_sensitivity") if isinstance(raw.get("assumed_sensitivity"), dict) else None,
     }
 
 
@@ -689,9 +691,26 @@ def _render_pareto_html(pareto_norm: dict[str, Any] | None) -> str:
             f"<td>{_escape(p1_s)} / {_escape(p5k_s)}</td>"
             "</tr>"
         )
-    note = ""
+    note_parts: list[str] = []
     if pareto_norm.get("crossover_qty"):
-        note = f'<div class="pareto-note">量产开模盈亏拐点：约 {int(pareto_norm["crossover_qty"])} 件</div>'
+        note_parts.append(f'<div class="pareto-note">量产开模盈亏拐点：约 {int(pareto_norm["crossover_qty"])} 件</div>')
+    aa = pareto_norm.get("assumed_audit")
+    if isinstance(aa, dict):
+        m_a = int(aa.get("materials_assumed_count") or 0)
+        p_a = int(aa.get("pricing_assumed_count") or 0)
+        sens = pareto_norm.get("assumed_sensitivity") if isinstance(pareto_norm.get("assumed_sensitivity"), dict) else {}
+        sens_txt = ""
+        if sens:
+            changed = bool(sens.get("ranking_changed"))
+            sens_txt = f' · ±{int(sens.get("delta_pct") or 20)}% 敏感度({ _escape(sens.get("parameter") or "HDT") }): ' + (
+                "前沿发生变化" if changed else "Pareto 前沿不变"
+            )
+        note_parts.append(
+            '<div class="pareto-note">'
+            '<span class="tag-assumed">ASSUMED</span> '
+            f'外置可覆盖项：材料 {m_a} 项 / 费率 {p_a} 项（见 config/*_override.json）{sens_txt}'
+            '</div>'
+        )
     return (
         "<h2>机电热多方案 Pareto 矩阵</h2>"
         '<div class="pareto-wrap">'
@@ -701,7 +720,7 @@ def _render_pareto_html(pareto_norm: dict[str, Any] | None) -> str:
         "</tr></thead>"
         "<tbody>" + "".join(body_rows) + "</tbody>"
         "</table>"
-        + note
+        + "".join(note_parts)
         + "</div>"
     )
 
@@ -1278,6 +1297,7 @@ canvas:active{cursor:grabbing}
 .pareto-tbl tr.pareto-sel td{color:#f3f4f6;font-weight:600}
 .pareto-tbl tr.pareto-sel td:first-child{box-shadow:inset 3px 0 0 #1d4ed8}
 .p-rec{display:inline-block;margin-left:4px;padding:0 4px;font-size:10.5px;line-height:16px;border-radius:4px;background:#1d4ed8;color:#fff;font-weight:600;vertical-align:1px}
+.tag-assumed{display:inline-block;padding:0 5px;font-size:10.5px;line-height:16px;border-radius:4px;background:#292113;border:1px solid #b45309;color:#fbbf24;font-weight:600;font-family:Consolas,"Cascadia Mono",ui-monospace,monospace}
 .pareto-note{padding:4px 8px;border-top:1px solid #262f3f;font-size:11.5px;color:#9ca3af}
 .coll{background:#11151d;border:1px solid #262f3f;border-left:3px solid #dc2626;border-radius:4px;padding:8px 10px;margin-bottom:8px;cursor:pointer}
 .coll:hover,.coll.hot{border-color:#dc2626;background:#211419}

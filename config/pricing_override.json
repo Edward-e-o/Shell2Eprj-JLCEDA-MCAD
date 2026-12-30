@@ -1,0 +1,122 @@
+{
+  "schema": "shell2eprj.pricing_override.v1",
+  "description": "单件工艺与小批量注塑开模参数化估算费率。因嘉立创/模具厂实时核价动态调整，未获明文费率均标为 ASSUMED，用户可直接填入本地实测报价单覆盖。",
+  "currency": "CNY",
+  "processes": {
+    "fdm": {
+      "per_cm3": {
+        "value": 0.42,
+        "unit": "CNY/cm3",
+        "source": "ASSUMED",
+        "date": "2026-12-30",
+        "note": "参考 2026 公开 3D 打印估算模型，非官方锁定克重价"
+      },
+      "setup": {
+        "value": 12.0,
+        "unit": "CNY",
+        "source": "ASSUMED",
+        "date": "2026-12-30",
+        "note": "起步工装与后处理费参数化估算"
+      },
+      "min_order": {
+        "value": 22.0,
+        "unit": "CNY",
+        "source": "ASSUMED",
+        "date": "2026-12-30",
+        "note": "单件最小起订估算"
+      }
+    },
+    "sla": {
+      "per_cm3": {
+        "value": 0.68,
+        "unit": "CNY/cm3",
+        "source": "ASSUMED",
+        "date": "2026-12-30",
+        "note": "参考 JLC3DP 2026-07-24 调价公告后参数化估算，见 https://jlc3dp.com/news/materials-finishing-pricing-update-july2026"
+      },
+      "setup": {
+        "value": 15.0,
+        "unit": "CNY",
+        "source": "ASSUMED",
+        "date": "2026-12-30",
+        "note": "SLA 清洗与二次固化起步费估算"
+      },
+      "min_order": {
+        "value": 28.0,
+        "unit": "CNY",
+        "source": "ASSUMED",
+        "date": "2026-12-30",
+        "note": "单件最小起订估算"
+      }
+    },
+    "mjf": {
+      "per_cm3": {
+        "value": 1.15,
+        "unit": "CNY/cm3",
+        "source": "ASSUMED",
+        "date": "2026-12-30",
+        "note": "MJF PA12 尼龙参数化参考费率"
+      },
+      "setup": {
+        "value": 24.0,
+        "unit": "CNY",
+        "source": "ASSUMED",
+        "date": "2026-12-30",
+        "note": "MJF 喷砂染色起步估算"
+      },
+      "min_order": {
+        "value": 48.0,
+        "unit": "CNY",
+        "source": "ASSUMED",
+        "date": "2026-12-30",
+        "note": "单件最小起订估算"
+      }
+    },
+    "cnc": {
+      "per_cm3": {
+        "value": 3.4,
+        "unit": "CNY/cm3",
+        "source": "ASSUMED",
+        "date": "2026-12-30",
+        "note": "参考 JLCCNC 2026-05-08 调价公告后参数化估算，见 https://jlccnc.com/news/price-adjustment-in-may-2026"
+      },
+      "setup": {
+        "value": 115.0,
+        "unit": "CNY",
+        "source": "ASSUMED",
+        "date": "2026-12-30",
+        "note": "三轴装夹编程起步估算"
+      },
+      "min_order": {
+        "value": 165.0,
+        "unit": "CNY",
+        "source": "ASSUMED",
+        "date": "2026-12-30",
+        "note": "CNC 6061 单件起订估算"
+      }
+    }
+  },
+  "injection_mold": {
+    "base_mold_fixed_cny": {
+      "value": 6800.0,
+      "unit": "CNY",
+      "source": "ASSUMED",
+      "date": "2026-12-30",
+      "note": "快速铝模 / P20 模仁基础固定费经验估算"
+    },
+    "proj_area_rate_cny_cm2": {
+      "value": 45.0,
+      "unit": "CNY/cm2",
+      "source": "ASSUMED",
+      "date": "2026-12-30",
+      "note": "按投影面积线性增费估算"
+    },
+    "slider_surcharge_per_side_cny": {
+      "value": 2200.0,
+      "unit": "CNY/side",
+      "source": "ASSUMED",
+      "date": "2026-12-30",
+      "note": "每个侧抽芯滑块方向经验增费（0..4 向），实际以模具厂 DFM 核价为准"
+    }
+  }
+}
