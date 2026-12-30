@@ -28,6 +28,11 @@ tests/cases/case06_coverage_openings/knee_v11_p01_test/
 tests/cases/case06_coverage_openings/knee_v11_p02_openings/
 tests/cases/case07_pareto_coopt/01_baseline/S*/
 tests/cases/case07_pareto_coopt/*/*_pareto.json
+tests/cases/v30_6board_baseline/*/01_baseline/S*/
+tests/cases/v30_6board_baseline/*/*/*_pareto.json
+tests/cases/v30_6board_baseline/*/*_dynamic_scenarios.json
+# Keep Case 08 compact summary, receipt, input JSON & 3D HTML; ignore regenerated run_relocated CAD/eprj3 workdir
+tests/cases/case08_codesign_overflow/run_relocated/
 tests/cases/_studio_runs/
 tests/multi_model_logs/real_pcb_v11/_xdg_tmp/
 

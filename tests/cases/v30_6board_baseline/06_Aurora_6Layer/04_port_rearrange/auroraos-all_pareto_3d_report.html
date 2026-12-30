@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shell2Eprj v3.0 · auroraos-all 四方案机电热 Pareto 协同报告</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:#11151d;color:#e5e7eb;font-family:"Microsoft YaHei UI","Segoe UI",system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;overflow:hidden}
+.app{display:flex;flex-direction:column;height:100vh}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 16px;border-bottom:1px solid #262f3f;background:#171c26}
+.brand{display:flex;gap:8px;align-items:center;min-width:0}
+h1{font-size:15px;margin:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f3f4f6}
+.sub{font-size:11.5px;color:#9ca3af;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd-right{display:flex;align-items:center;gap:8px;flex:none}
+.badge{font-family:Consolas,"Cascadia Mono",ui-monospace,monospace;font-size:12px;color:#d1d5db;background:#11151d;border:1px solid #2e384b;padding:4px 8px;border-radius:4px;white-space:nowrap}
+.badge span{color:#9ca3af;margin:0 4px}
+.scene-switch{display:flex;gap:4px;align-items:center;background:#11151d;border:1px solid #2e384b;border-radius:4px;padding:2px}
+.scene-switch button{border:0;background:transparent;color:#9ca3af;font-size:12px;padding:4px 10px;border-radius:4px;cursor:pointer}
+.scene-switch button:hover{color:#f3f4f6}
+.scene-switch button.active{background:#1d4ed8;color:#fff}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 384px;min-height:0}
+.stage{position:relative;min-width:0;background:#11151d}
+.canvas-wrap{position:absolute;inset:0}
+canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+.toolbar{position:absolute;left:12px;top:12px;display:flex;gap:4px;flex-wrap:wrap;max-width:calc(100% - 24px)}
+.toolbar button{border:1px solid #2e384b;background:#171c26;color:#d1d5db;font-size:12px;padding:4px 8px;border-radius:4px;cursor:pointer}
+.toolbar button:hover{border-color:#4b5563;color:#fff}
+.toolbar button.active{border-color:#1d4ed8;background:#1d4ed8;color:#fff}
+.hud-bl{position:absolute;left:12px;bottom:12px;display:flex;flex-direction:column;gap:8px;z-index:5;max-width:calc(100% - 328px)}
+.therm-scale{background:#171c26;border:1px solid #262f3f;border-radius:4px;padding:6px 10px;width:224px;display:none}
+.therm-scale.show{display:block}
+.therm-scale-h{display:flex;justify-content:space-between;font-size:11px;color:#d1d5db;margin-bottom:4px}
+.therm-bar{height:8px;border-radius:4px;background:linear-gradient(90deg,#2563eb 0%,#10b981 38.5%,#f59e0b 69.2%,#dc2626 100%);border:1px solid #2e384b}
+.therm-ticks{display:flex;justify-content:space-between;font-family:Consolas,"Cascadia Mono",ui-monospace,monospace;font-size:11px;color:#9ca3af;margin-top:4px}
+.clip-panel{background:#171c26;border:1px solid #262f3f;border-radius:4px;padding:8px 10px;font-size:11.5px;color:#d1d5db;display:flex;flex-direction:column;gap:4px;width:224px}
+.clip-hd{font-weight:600;color:#f3f4f6;display:flex;justify-content:space-between;align-items:center}
+.clip-hd button{background:none;border:0;color:#9ca3af;cursor:pointer;font-size:11.5px;padding:0}
+.clip-hd button:hover{color:#f3f4f6}
+.clip-row{display:flex;align-items:center;gap:8px;font-family:Consolas,"Cascadia Mono",ui-monospace,monospace}
+.clip-row input{flex:1;accent-color:#1d4ed8}
+.clip-row span{width:36px;text-align:right;color:#d1d5db}
+.toggles{display:flex;gap:4px;flex-wrap:wrap}
+.toggles button{border:1px solid #2e384b;background:#171c26;color:#9ca3af;font-size:12px;padding:4px 8px;border-radius:4px;cursor:pointer}
+.toggles button.on{color:#f3f4f6;border-color:#1d4ed8;background:#172554}
+.legend{position:absolute;right:12px;top:12px;background:#171c26;border:1px solid #262f3f;border-radius:6px;padding:8px 10px;font-size:11.5px;color:#d1d5db;line-height:1.8}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:1px}
+.info{position:absolute;right:12px;bottom:12px;width:300px;max-width:calc(100% - 24px);background:#171c26;border:1px solid #262f3f;border-radius:6px;padding:8px 12px;font-size:12px;color:#d1d5db;min-height:48px}
+.info .hint{color:#9ca3af;line-height:1.55}
+.info-h{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.info-h b{font-family:Consolas,"Cascadia Mono",ui-monospace,monospace;font-size:13.5px;color:#f3f4f6}
+.kv{display:flex;justify-content:space-between;gap:8px;padding:2px 0;color:#9ca3af;line-height:1.5}
+.kv b{font-family:Consolas,"Cascadia Mono",ui-monospace,monospace;color:#e5e7eb;font-weight:500}
+.kv b.danger{color:#f87171}
+.kv b.warn{color:#fbbf24}
+.fix{margin-top:6px;padding:6px 8px;border-radius:4px;background:#292113;border:1px solid #59441d;color:#fcd34d;font-size:11.5px;line-height:1.5}
+.side{border-left:1px solid #262f3f;background:#171c26;overflow:auto;padding:12px 12px 20px}
+.side h2{font-size:12.5px;color:#d1d5db;margin:16px 0 8px;font-weight:600;padding-bottom:4px;border-bottom:1px solid #262f3f}
+.side h2:first-child{margin-top:0}
+.cov-alert{background:#2d1619;border:1px solid #7f1d1d;color:#fecaca;border-radius:4px;padding:8px 10px;font-size:12px;line-height:1.55;margin-bottom:12px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card{background:#11151d;border:1px solid #262f3f;border-radius:4px;padding:8px}
+.card .k{font-size:11.5px;color:#9ca3af;margin-bottom:4px}
+.card .v{font-size:15px;font-weight:600;font-family:Consolas,"Cascadia Mono",ui-monospace,monospace;color:#f3f4f6;line-height:1.25}
+.card .v small{font-size:11px;color:#9ca3af;font-weight:400;margin-left:2px}
+.card.ok .v{color:#e5e7eb}.card.bad .v{color:#f87171}.card.warn .v{color:#fbbf24}
+.pareto-wrap{background:#11151d;border:1px solid #262f3f;border-radius:4px;overflow-x:auto}
+.pareto-tbl{width:100%;border-collapse:collapse;font-size:11.5px;line-height:24px}
+.pareto-tbl th{text-align:left;padding:4px 6px;color:#9ca3af;font-weight:600;border-bottom:1px solid #262f3f;background:#171c26;white-space:nowrap}
+.pareto-tbl td{padding:4px 6px;color:#d1d5db;border-bottom:1px solid #1e2533;font-family:Consolas,"Cascadia Mono",ui-monospace,monospace;white-space:nowrap}
+.pareto-tbl td:first-child{font-family:"Microsoft YaHei UI","Segoe UI",system-ui,sans-serif}
+.pareto-tbl tr:last-child td{border-bottom:0}
+.pareto-tbl tr.pareto-sel{background:#172554}
+.pareto-tbl tr.pareto-sel td{color:#f3f4f6;font-weight:600}
+.pareto-tbl tr.pareto-sel td:first-child{box-shadow:inset 3px 0 0 #1d4ed8}
+.p-rec{display:inline-block;margin-left:4px;padding:0 4px;font-size:10.5px;line-height:16px;border-radius:4px;background:#1d4ed8;color:#fff;font-weight:600;vertical-align:1px}
+.pareto-note{padding:4px 8px;border-top:1px solid #262f3f;font-size:11.5px;color:#9ca3af}
+.coll{background:#11151d;border:1px solid #262f3f;border-left:3px solid #dc2626;border-radius:4px;padding:8px 10px;margin-bottom:8px;cursor:pointer}
+.coll:hover,.coll.hot{border-color:#dc2626;background:#211419}
+.coll-h{display:flex;justify-content:space-between;align-items:center;font-size:12px}
+.coll-h b{font-family:Consolas,"Cascadia Mono",ui-monospace,monospace;color:#fecaca;font-size:13px}
+.coll-h span{font-size:11px;color:#fca5a5;background:#2d1619;border-radius:4px;padding:1px 6px}
+.coll-m{font-family:Consolas,"Cascadia Mono",ui-monospace,monospace;font-size:11.5px;color:#d1d5db;margin-top:4px}
+.coll-r{font-size:11.5px;color:#9ca3af;margin-top:4px}
+.empty{background:#11151d;border:1px solid #262f3f;color:#9ca3af;border-radius:4px;padding:10px;font-size:12px;text-align:center}
+.ev{padding:6px 0 8px;border-bottom:1px solid #262f3f}
+.ev:last-of-type{border-bottom:none}
+.ev-t{margin-bottom:4px;font-size:12px;font-weight:600;color:#d1d5db}
+.ev ul{margin:0;padding-left:16px;color:#9ca3af;font-size:12px;line-height:1.6}
+.ev li{margin:2px 0}
+.pill{font-size:11.5px;font-weight:600;color:#d1d5db}
+.pill.green{color:#d1d5db}
+.pill.amber{color:#fbbf24}
+.tag{font-size:11px;padding:1px 6px;border-radius:4px;border:1px solid}
+.tag.red{color:#fca5a5;background:#2d1619;border-color:#7f1d1d}
+.tag.rose{color:#fda4af;background:#2d1619;border-color:#7f1d1d}
+.tag.blue{color:#d1d5db;background:#1f2937;border-color:#374151}
+.foot{font-size:11.5px;color:#9ca3af;line-height:1.55;margin-top:16px;padding-top:8px;border-top:1px solid #262f3f}
+@media (max-width:820px){main{grid-template-columns:1fr;grid-template-rows:1fr 44vh}.side{border-left:0;border-top:1px solid #262f3f}.hud-bl{max-width:calc(100% - 24px)}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div style="min-width:0">
+        <h1>Shell2Eprj v3.0 · auroraos-all 四方案机电热 Pareto 协同报告</h1>
+        <div class="sub">基于一维集总热阻网络估算（误差带 ±22.34~±22.34°C，未实测标定，非 CFD）与参数化成本模型，共输出 2 个非支配 Pareto 前沿方案。 · 2026-12-30 21:56</div>
+      </div>
+    </div>
+    <div class="hd-right">
+      <div class="scene-switch" id="sceneSwitch"></div>
+      <div class="badge" id="compareBadge">单场景</div>
+    </div>
+  </header>
+  <main>
+    <section class="stage">
+      <div class="canvas-wrap"><canvas id="scene"></canvas></div>
+      <div class="toolbar">
+        <button data-view="iso" class="active">等轴测</button>
+        <button data-view="top">俯视图</button>
+        <button data-view="front">正视图</button>
+        <button data-view="side">侧视图</button>
+        <button data-view="reset">重置视角</button>
+      </div>
+      <div class="legend">
+        
+        <div><i style="background:#38bdf8"></i>正常器件</div>
+        <div><i style="background:#dc2626"></i>撞基板 / 撞壳</div>
+        <div><i style="background:#f59e0b"></i>限高区</div>
+        <div><i style="background:#06b6d4"></i>插拔/线束包络</div>
+        <div><i style="background:#94a3b8"></i>外壳线框</div>
+      </div>
+      <div class="hud-bl">
+        <div class="therm-scale" id="thermalScale">
+          <div class="therm-scale-h"><span>器件稳态热力场</span><span id="thermalAmbLbl">Ta 25°C</span></div>
+          <div class="therm-bar"></div>
+          <div class="therm-ticks"><span>25°C</span><span>50°C</span><span>70°C</span><span>90°C+</span></div>
+        </div>
+        <div class="clip-panel" id="clipPanel">
+          <div class="clip-hd"><span>三轴剖面透视</span><button id="clipReset" type="button">重置</button></div>
+          <label class="clip-row">X <input id="clipX" type="range" min="10" max="100" value="100"><span id="clipXv">100%</span></label>
+          <label class="clip-row">Y <input id="clipY" type="range" min="10" max="100" value="100"><span id="clipYv">100%</span></label>
+          <label class="clip-row">Z <input id="clipZ" type="range" min="10" max="100" value="100"><span id="clipZv">100%</span></label>
+        </div>
+        <div class="toggles">
+          
+          <button data-toggle="thermal" class="on">温度热力场：显示</button>
+          <button data-toggle="shell" class="on">外壳线框：显示</button>
+          <button data-toggle="regions" class="on">限高区：显示</button>
+          <button data-toggle="mating" class="on">插拔包络：显示</button>
+        </div>
+      </div>
+      <div class="info" id="info"><div class="hint">拖动旋转 · 滚轮缩放 · 点击器件查看尺寸与温升并复制坐标</div></div>
+    </section>
+    <aside class="side">
+      
+      <h2>检查指标</h2>
+      <div class="cards">
+        <div class="card"><div class="k">总器件数</div><div class="v" id="mComp">0</div></div>
+        <div class="card bad"><div class="k">碰撞数</div><div class="v" id="mColl">0</div></div>
+        <div class="card"><div class="k">总干涉体积</div><div class="v" id="mVol">0<small>mm³</small></div></div>
+        <div class="card ok"><div class="k">格式校验</div><div class="v" id="mFmt" style="font-size:13.5px">—</div></div>
+        <div class="card warn"><div class="k">客户端 DRC</div><div class="v" id="mDrc" style="font-size:13px">—</div></div>
+      </div>
+      <h2>热流与结构力学指标</h2><div class="cards"><div class="card bad"><div class="k">稳态最高结温 Tj,max</div><div class="v">110.1<small>°C</small></div></div><div class="card"><div class="k">壳内温升 / 烟囱流量</div><div class="v" style="font-size:13.5px">+43.7<small>°C</small> · 9.7<small>cm³/s</small></div></div><div class="card ok" style="grid-column:span 2"><div class="k">HDT 热变形风险状态</div><div class="v" style="font-size:13.5px">安全 (57.4/95°C)</div></div><div class="card ok"><div class="k">U 槽卡扣安全系数</div><div class="v">1.52×</div></div><div class="card bad"><div class="k">30N 顶盖挠度</div><div class="v">4.25<small>mm</small></div></div><div class="card" style="grid-column:span 2"><div class="k">阶梯缩体省体积</div><div class="v">—</div></div></div>
+      <h2>机电热多方案 Pareto 矩阵</h2><div class="pareto-wrap"><table class="pareto-tbl"><thead><tr><th>方案</th><th>工艺</th><th>体积 cm³</th><th>最高结温 °C</th><th>安全系数</th><th>单件 / 5000件</th></tr></thead><tbody><tr><td><span class="p-name">S1 极简阶梯缩体</span></td><td>SLA 9600</td><td>84.2</td><td>114.4</td><td>3.98</td><td>¥62.6 / ¥5.89</td></tr><tr><td><span class="p-name">S2 浮力烟囱风冷</span></td><td>MJF PA12</td><td>93.0</td><td>110.1</td><td>1.52</td><td>¥103.3 / ¥6.04</td></tr><tr><td><span class="p-name">S3 金属导热凸台</span></td><td>CNC AL6061</td><td>86.8</td><td>66.5</td><td>10.10</td><td>¥589.4 / ¥460.33</td></tr><tr><td><span class="p-name">S4 量产零滑块分型</span></td><td>FDM / 注塑过渡</td><td>97.3</td><td>111.0</td><td>3.42</td><td>¥54.3 / ¥6.10</td></tr></tbody></table><div class="pareto-note">量产开模盈亏拐点：约 233 件</div></div>
+      <h2>碰撞明细</h2>
+      <div id="collisionList"></div>
+      
+      <h2>证据分级</h2>
+      <div class="ev"><div class="ev-t"><span class="pill green">本地静态证据</span></div><ul><li>非支配 Pareto 前沿: S2_CHIMNEY_VENTED, S3_AL6061_TIM_COLD</li><li>热分析口径: 1D 热阻网络经验估算（带 ±25% / ≥±2°C 误差带，未经红外/热电偶实测标定）</li><li>成本口径: 参数化参考估算（参考 docs/SOURCES.md）</li></ul></div><div class="ev"><div class="ev-t"><span class="pill amber">需客户端复核</span></div><ul><li>实际量产前需红外热像仪/热电偶实测标定与模具厂 DFM 核价</li></ul></div>
+      <div class="foot">几何尺寸、网格法向、热阻网络与结构挠度均来自工程计算结果，点击器件可查看毫米级包围盒。</div>
+    </aside>
+  </main>
+</div>
+<script>
+window.__SCENE_DATA__ = {"title":"Shell2Eprj v3.0 · auroraos-all 四方案机电热 Pareto 协同报告","task":"WP11 四方案机电热 Pareto 协同分析 (auroraos-all)","summary":"基于一维集总热阻网络估算（误差带 ±22.34~±22.34°C，未实测标定，非 CFD）与参数化成本模型，共输出 2 个非支配 Pareto 前沿方案。","generated_at":"2026-12-30 21:56","coverage_incomplete":false,"scenes":{"single":{"board_outline_mm":[[27.7,26.7],[125.7,26.7],[125.7,125.7],[27.7,125.7]],"pcb_thickness_mm":1.6,"components":[{"designator":"AE1","min_x":109.7,"min_y":110.7,"min_z":1.6,"max_x":112.7,"max_y":113.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"AE2","min_x":84.7,"min_y":114.7,"min_z":1.6,"max_x":87.7,"max_y":117.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"BT1","min_x":35.7,"min_y":98.7,"min_z":1.6,"max_x":38.7,"max_y":101.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"BZ1","min_x":36.7,"min_y":54.7,"min_z":1.6,"max_x":39.7,"max_y":57.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C1","min_x":73.3,"min_y":47.3,"min_z":1.6,"max_x":76.3,"max_y":50.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C2","min_x":73.3,"min_y":44.7,"min_z":1.6,"max_x":76.3,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C3","min_x":76.5,"min_y":44.7,"min_z":1.6,"max_x":79.5,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C4","min_x":73.3,"min_y":49.9,"min_z":1.6,"max_x":76.3,"max_y":52.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C5","min_x":79.7,"min_y":44.7,"min_z":1.6,"max_x":82.7,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C6","min_x":73.3,"min_y":52.5,"min_z":1.6,"max_x":76.3,"max_y":55.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C7","min_x":76.5,"min_y":88.9,"min_z":1.6,"max_x":79.5,"max_y":91.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C8","min_x":70.1,"min_y":42.1,"min_z":1.6,"max_x":73.1,"max_y":45.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C9","min_x":82.9,"min_y":44.7,"min_z":1.6,"max_x":85.9,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C10","min_x":76.5,"min_y":55.1,"min_z":1.6,"max_x":79.5,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C11","min_x":73.3,"min_y":55.1,"min_z":1.6,"max_x":76.3,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C12","min_x":70.1,"min_y":39.5,"min_z":1.6,"max_x":73.1,"max_y":42.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C13","min_x":66.9,"min_y":42.1,"min_z":1.6,"max_x":69.9,"max_y":45.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C14","min_x":70.1,"min_y":55.1,"min_z":1.6,"max_x":73.1,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C15","min_x":79.7,"min_y":55.1,"min_z":1.6,"max_x":82.7,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C16","min_x":54.1,"min_y":52.5,"min_z":1.6,"max_x":57.1,"max_y":55.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C17","min_x":66.9,"min_y":39.5,"min_z":1.6,"max_x":69.9,"max_y":42.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C18","min_x":70.1,"min_y":36.9,"min_z":1.6,"max_x":73.1,"max_y":39.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C19","min_x":73.3,"min_y":57.7,"min_z":1.6,"max_x":76.3,"max_y":60.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C20","min_x":76.5,"min_y":57.7,"min_z":1.6,"max_x":79.5,"max_y":60.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C21","min_x":66.9,"min_y":55.1,"min_z":1.6,"max_x":69.9,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C22","min_x":86.1,"min_y":44.7,"min_z":1.6,"max_x":89.1,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C23","min_x":82.9,"min_y":55.1,"min_z":1.6,"max_x":85.9,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C24","min_x":70.1,"min_y":57.7,"min_z":1.6,"max_x":73.1,"max_y":60.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C25","min_x":79.7,"min_y":57.7,"min_z":1.6,"max_x":82.7,"max_y":60.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C26","min_x":73.3,"min_y":88.9,"min_z":1.6,"max_x":76.3,"max_y":91.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C27","min_x":73.3,"min_y":60.3,"min_z":1.6,"max_x":76.3,"max_y":63.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C28","min_x":76.5,"min_y":60.3,"min_z":1.6,"max_x":79.5,"max_y":63.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C29","min_x":70.1,"min_y":88.9,"min_z":1.6,"max_x":73.1,"max_y":91.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C30","min_x":70.1,"min_y":60.3,"min_z":1.6,"max_x":73.1,"max_y":63.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C31","min_x":79.7,"min_y":60.3,"min_z":1.6,"max_x":82.7,"max_y":63.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C32","min_x":60.5,"min_y":68.1,"min_z":1.6,"max_x":63.5,"max_y":71.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C33","min_x":66.9,"min_y":88.9,"min_z":1.6,"max_x":69.9,"max_y":91.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C34","min_x":66.9,"min_y":60.3,"min_z":1.6,"max_x":69.9,"max_y":63.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C35","min_x":86.1,"min_y":60.3,"min_z":1.6,"max_x":89.1,"max_y":63.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C36","min_x":66.9,"min_y":57.7,"min_z":1.6,"max_x":69.9,"max_y":60.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C37","min_x":102.1,"min_y":55.1,"min_z":1.6,"max_x":105.1,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C38","min_x":63.7,"min_y":88.9,"min_z":1.6,"max_x":66.7,"max_y":91.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C39","min_x":70.1,"min_y":91.5,"min_z":1.6,"max_x":73.1,"max_y":94.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C40","min_x":54.1,"min_y":78.5,"min_z":1.6,"max_x":57.1,"max_y":81.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C41","min_x":54.1,"min_y":75.9,"min_z":1.6,"max_x":57.1,"max_y":78.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C42","min_x":82.9,"min_y":60.3,"min_z":1.6,"max_x":85.9,"max_y":63.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C43","min_x":73.3,"min_y":91.5,"min_z":1.6,"max_x":76.3,"max_y":94.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C44","min_x":76.5,"min_y":91.5,"min_z":1.6,"max_x":79.5,"max_y":94.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C45","min_x":60.5,"min_y":65.5,"min_z":1.6,"max_x":63.5,"max_y":68.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C46","min_x":98.9,"min_y":112.3,"min_z":1.6,"max_x":101.9,"max_y":115.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C47","min_x":92.5,"min_y":107.1,"min_z":1.6,"max_x":95.5,"max_y":110.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C48","min_x":54.1,"min_y":91.5,"min_z":1.6,"max_x":57.1,"max_y":94.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C49","min_x":95.7,"min_y":112.3,"min_z":1.6,"max_x":98.7,"max_y":115.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C50","min_x":102.1,"min_y":112.3,"min_z":1.6,"max_x":105.1,"max_y":115.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C51","min_x":92.5,"min_y":104.5,"min_z":1.6,"max_x":95.5,"max_y":107.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C52","min_x":105.3,"min_y":107.1,"min_z":1.6,"max_x":108.3,"max_y":110.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C53","min_x":92.5,"min_y":109.7,"min_z":1.6,"max_x":95.5,"max_y":112.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C54","min_x":92.5,"min_y":101.9,"min_z":1.6,"max_x":95.5,"max_y":104.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C55","min_x":105.3,"min_y":104.5,"min_z":1.6,"max_x":108.3,"max_y":107.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C56","min_x":105.3,"min_y":109.7,"min_z":1.6,"max_x":108.3,"max_y":112.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C57","min_x":105.3,"min_y":101.9,"min_z":1.6,"max_x":108.3,"max_y":104.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C58","min_x":105.3,"min_y":112.3,"min_z":1.6,"max_x":108.3,"max_y":115.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C59","min_x":98.9,"min_y":114.9,"min_z":1.6,"max_x":101.9,"max_y":117.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C60","min_x":76.5,"min_y":94.1,"min_z":1.6,"max_x":79.5,"max_y":97.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C61","min_x":73.3,"min_y":99.3,"min_z":1.6,"max_x":76.3,"max_y":102.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C62","min_x":79.7,"min_y":107.1,"min_z":1.6,"max_x":82.7,"max_y":110.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C63","min_x":82.9,"min_y":107.1,"min_z":1.6,"max_x":85.9,"max_y":110.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C64","min_x":73.3,"min_y":101.9,"min_z":1.6,"max_x":76.3,"max_y":104.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C65","min_x":86.1,"min_y":107.1,"min_z":1.6,"max_x":89.1,"max_y":110.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C66","min_x":86.1,"min_y":94.1,"min_z":1.6,"max_x":89.1,"max_y":97.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C67","min_x":86.1,"min_y":91.5,"min_z":1.6,"max_x":89.1,"max_y":94.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C68","min_x":73.3,"min_y":96.7,"min_z":1.6,"max_x":76.3,"max_y":99.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C69","min_x":79.7,"min_y":114.9,"min_z":1.6,"max_x":82.7,"max_y":117.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C70","min_x":76.5,"min_y":107.1,"min_z":1.6,"max_x":79.5,"max_y":110.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C71","min_x":89.3,"min_y":99.3,"min_z":1.6,"max_x":92.3,"max_y":102.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C72","min_x":89.3,"min_y":101.9,"min_z":1.6,"max_x":92.3,"max_y":104.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C73","min_x":50.9,"min_y":52.5,"min_z":1.6,"max_x":53.9,"max_y":55.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C74","min_x":47.7,"min_y":57.7,"min_z":1.6,"max_x":50.7,"max_y":60.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C75","min_x":47.7,"min_y":55.1,"min_z":1.6,"max_x":50.7,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C76","min_x":47.7,"min_y":60.3,"min_z":1.6,"max_x":50.7,"max_y":63.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C77","min_x":57.3,"min_y":52.5,"min_z":1.6,"max_x":60.3,"max_y":55.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C78","min_x":57.3,"min_y":65.5,"min_z":1.6,"max_x":60.3,"max_y":68.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C79","min_x":47.7,"min_y":62.9,"min_z":1.6,"max_x":50.7,"max_y":65.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C80","min_x":47.7,"min_y":52.5,"min_z":1.6,"max_x":50.7,"max_y":55.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C81","min_x":50.9,"min_y":47.3,"min_z":1.6,"max_x":53.9,"max_y":50.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C82","min_x":60.5,"min_y":55.1,"min_z":1.6,"max_x":63.5,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C83","min_x":60.5,"min_y":62.9,"min_z":1.6,"max_x":63.5,"max_y":65.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C84","min_x":92.5,"min_y":44.7,"min_z":1.6,"max_x":95.5,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C85","min_x":92.5,"min_y":42.1,"min_z":1.6,"max_x":95.5,"max_y":45.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C86","min_x":89.3,"min_y":44.7,"min_z":1.6,"max_x":92.3,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C87","min_x":92.5,"min_y":39.5,"min_z":1.6,"max_x":95.5,"max_y":42.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C88","min_x":89.3,"min_y":42.1,"min_z":1.6,"max_x":92.3,"max_y":45.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C89","min_x":89.3,"min_y":39.5,"min_z":1.6,"max_x":92.3,"max_y":42.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C90","min_x":102.1,"min_y":47.3,"min_z":1.6,"max_x":105.1,"max_y":50.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C91","min_x":95.7,"min_y":36.9,"min_z":1.6,"max_x":98.7,"max_y":39.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C92","min_x":92.5,"min_y":36.9,"min_z":1.6,"max_x":95.5,"max_y":39.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C93","min_x":98.9,"min_y":36.9,"min_z":1.6,"max_x":101.9,"max_y":39.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C94","min_x":102.1,"min_y":49.9,"min_z":1.6,"max_x":105.1,"max_y":52.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C95","min_x":89.3,"min_y":36.9,"min_z":1.6,"max_x":92.3,"max_y":39.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C96","min_x":102.1,"min_y":83.7,"min_z":1.6,"max_x":105.1,"max_y":86.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C97","min_x":82.9,"min_y":109.7,"min_z":1.6,"max_x":85.9,"max_y":112.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C98","min_x":89.3,"min_y":104.5,"min_z":1.6,"max_x":92.3,"max_y":107.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C99","min_x":98.9,"min_y":73.3,"min_z":1.6,"max_x":101.9,"max_y":76.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C100","min_x":98.9,"min_y":75.9,"min_z":1.6,"max_x":101.9,"max_y":78.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C101","min_x":95.7,"min_y":73.3,"min_z":1.6,"max_x":98.7,"max_y":76.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C102","min_x":57.3,"min_y":68.1,"min_z":1.6,"max_x":60.3,"max_y":71.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C103","min_x":44.5,"min_y":70.7,"min_z":1.6,"max_x":47.5,"max_y":73.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C104","min_x":44.5,"min_y":68.1,"min_z":1.6,"max_x":47.5,"max_y":71.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C105","min_x":44.5,"min_y":73.3,"min_z":1.6,"max_x":47.5,"max_y":76.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C106","min_x":76.5,"min_y":112.3,"min_z":1.6,"max_x":79.5,"max_y":115.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C107","min_x":44.5,"min_y":65.5,"min_z":1.6,"max_x":47.5,"max_y":68.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C108","min_x":44.5,"min_y":75.9,"min_z":1.6,"max_x":47.5,"max_y":78.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"D1","min_x":60.7,"min_y":38.7,"min_z":1.6,"max_x":63.7,"max_y":41.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"D2","min_x":76.7,"min_y":38.7,"min_z":1.6,"max_x":79.7,"max_y":41.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"D3","min_x":90.7,"min_y":72.7,"min_z":1.6,"max_x":93.7,"max_y":75.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"D4","min_x":92.5,"min_y":60.3,"min_z":1.6,"max_x":95.5,"max_y":63.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"EC1","min_x":110.7,"min_y":62.7,"min_z":1.6,"max_x":113.7,"max_y":65.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"FB1","min_x":44.5,"min_y":78.5,"min_z":1.6,"max_x":47.5,"max_y":81.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"J1","min_x":60.7,"min_y":30.7,"min_z":1.6,"max_x":63.7,"max_y":33.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"J2","min_x":76.7,"min_y":30.7,"min_z":1.6,"max_x":79.7,"max_y":33.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"J3","min_x":92.7,"min_y":32.7,"min_z":1.6,"max_x":95.7,"max_y":35.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"J4","min_x":35.7,"min_y":76.7,"min_z":1.6,"max_x":38.7,"max_y":79.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"J5","min_x":113.7,"min_y":78.7,"min_z":1.6,"max_x":116.7,"max_y":81.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"J6","min_x":113.7,"min_y":88.7,"min_z":1.6,"max_x":116.7,"max_y":91.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"J7","min_x":69.7,"min_y":112.7,"min_z":1.6,"max_x":72.7,"max_y":115.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"J8","min_x":40.7,"min_y":38.7,"min_z":1.6,"max_x":43.7,"max_y":41.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"J9","min_x":99.7,"min_y":88.7,"min_z":1.6,"max_x":102.7,"max_y":91.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"J10","min_x":74.7,"min_y":41.7,"min_z":1.6,"max_x":77.7,"max_y":44.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"J11","min_x":108.7,"min_y":40.7,"min_z":1.6,"max_x":111.7,"max_y":43.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"J12","min_x":116.7,"min_y":48.7,"min_z":1.6,"max_x":119.7,"max_y":51.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"L1","min_x":84.7,"min_y":50.7,"min_z":1.6,"max_x":87.7,"max_y":53.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"L2","min_x":62.7,"min_y":48.7,"min_z":1.6,"max_x":65.7,"max_y":51.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"L3","min_x":96.7,"min_y":50.7,"min_z":1.6,"max_x":99.7,"max_y":53.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"L4","min_x":102.1,"min_y":114.9,"min_z":1.6,"max_x":105.1,"max_y":117.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"L5","min_x":108.5,"min_y":104.5,"min_z":1.6,"max_x":111.5,"max_y":107.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"L6","min_x":41.3,"min_y":65.5,"min_z":1.6,"max_x":44.3,"max_y":68.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"L7","min_x":44.5,"min_y":81.1,"min_z":1.6,"max_x":47.5,"max_y":84.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"L8","min_x":73.3,"min_y":104.5,"min_z":1.6,"max_x":76.3,"max_y":107.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"L9","min_x":79.7,"min_y":109.7,"min_z":1.6,"max_x":82.7,"max_y":112.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"LED1","min_x":68.7,"min_y":118.7,"min_z":1.6,"max_x":71.7,"max_y":121.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"LED2","min_x":86.7,"min_y":118.7,"min_z":1.6,"max_x":89.7,"max_y":121.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"LED3","min_x":102.7,"min_y":118.7,"min_z":1.6,"max_x":105.7,"max_y":121.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"LED4","min_x":118.7,"min_y":98.7,"min_z":1.6,"max_x":121.7,"max_y":101.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"LED5","min_x":102.7,"min_y":30.7,"min_z":1.6,"max_x":105.7,"max_y":33.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"LED6","min_x":84.7,"min_y":30.7,"min_z":1.6,"max_x":87.7,"max_y":33.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"LED7","min_x":52.7,"min_y":30.7,"min_z":1.6,"max_x":55.7,"max_y":33.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"LED8","min_x":40.7,"min_y":30.7,"min_z":1.6,"max_x":43.7,"max_y":33.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Q1","min_x":98.7,"min_y":58.7,"min_z":1.6,"max_x":101.7,"max_y":61.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Q2","min_x":48.7,"min_y":83.7,"min_z":1.6,"max_x":51.7,"max_y":86.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Q3","min_x":48.7,"min_y":78.7,"min_z":1.6,"max_x":51.7,"max_y":81.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R1","min_x":50.9,"min_y":31.7,"min_z":1.6,"max_x":53.9,"max_y":34.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R2","min_x":66.9,"min_y":36.9,"min_z":1.6,"max_x":69.9,"max_y":39.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R3","min_x":82.9,"min_y":57.7,"min_z":1.6,"max_x":85.9,"max_y":60.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R4","min_x":86.1,"min_y":57.7,"min_z":1.6,"max_x":89.1,"max_y":60.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R5","min_x":63.7,"min_y":55.1,"min_z":1.6,"max_x":66.7,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R6","min_x":57.3,"min_y":44.7,"min_z":1.6,"max_x":60.3,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R7","min_x":54.1,"min_y":42.1,"min_z":1.6,"max_x":57.1,"max_y":45.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R8","min_x":54.1,"min_y":39.5,"min_z":1.6,"max_x":57.1,"max_y":42.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R9","min_x":54.1,"min_y":36.9,"min_z":1.6,"max_x":57.1,"max_y":39.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R10","min_x":89.3,"min_y":60.3,"min_z":1.6,"max_x":92.3,"max_y":63.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R11","min_x":86.1,"min_y":55.1,"min_z":1.6,"max_x":89.1,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R12","min_x":86.1,"min_y":88.9,"min_z":1.6,"max_x":89.1,"max_y":91.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R13","min_x":73.3,"min_y":94.1,"min_z":1.6,"max_x":76.3,"max_y":97.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R14","min_x":89.3,"min_y":55.1,"min_z":1.6,"max_x":92.3,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R15","min_x":89.3,"min_y":57.7,"min_z":1.6,"max_x":92.3,"max_y":60.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R16","min_x":92.5,"min_y":55.1,"min_z":1.6,"max_x":95.5,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R17","min_x":92.5,"min_y":57.7,"min_z":1.6,"max_x":95.5,"max_y":60.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R18","min_x":44.5,"min_y":47.3,"min_z":1.6,"max_x":47.5,"max_y":50.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R19","min_x":44.5,"min_y":44.7,"min_z":1.6,"max_x":47.5,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R20","min_x":95.7,"min_y":55.1,"min_z":1.6,"max_x":98.7,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R21","min_x":98.9,"min_y":55.1,"min_z":1.6,"max_x":101.9,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R22","min_x":102.1,"min_y":52.5,"min_z":1.6,"max_x":105.1,"max_y":55.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R23","min_x":86.1,"min_y":34.3,"min_z":1.6,"max_x":89.1,"max_y":37.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R24","min_x":86.1,"min_y":31.7,"min_z":1.6,"max_x":89.1,"max_y":34.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R25","min_x":82.7,"min_y":48.7,"min_z":1.6,"max_x":85.7,"max_y":51.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R26","min_x":87.7,"min_y":48.7,"min_z":1.6,"max_x":90.7,"max_y":51.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R27","min_x":105.3,"min_y":57.7,"min_z":1.6,"max_x":108.3,"max_y":60.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R28","min_x":105.3,"min_y":47.3,"min_z":1.6,"max_x":108.3,"max_y":50.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R29","min_x":98.9,"min_y":78.5,"min_z":1.6,"max_x":101.9,"max_y":81.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R30","min_x":98.9,"min_y":81.1,"min_z":1.6,"max_x":101.9,"max_y":84.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R31","min_x":38.1,"min_y":65.5,"min_z":1.6,"max_x":41.1,"max_y":68.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R32","min_x":44.5,"min_y":83.7,"min_z":1.6,"max_x":47.5,"max_y":86.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R33","min_x":44.5,"min_y":86.3,"min_z":1.6,"max_x":47.5,"max_y":89.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R34","min_x":44.5,"min_y":88.9,"min_z":1.6,"max_x":47.5,"max_y":91.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R35","min_x":57.3,"min_y":91.5,"min_z":1.6,"max_x":60.3,"max_y":94.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R36","min_x":60.5,"min_y":91.5,"min_z":1.6,"max_x":63.5,"max_y":94.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R37","min_x":44.5,"min_y":91.5,"min_z":1.6,"max_x":47.5,"max_y":94.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R38","min_x":66.9,"min_y":91.5,"min_z":1.6,"max_x":69.9,"max_y":94.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R39","min_x":89.3,"min_y":94.1,"min_z":1.6,"max_x":92.3,"max_y":97.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R40","min_x":105.3,"min_y":99.3,"min_z":1.6,"max_x":108.3,"max_y":102.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R41","min_x":89.3,"min_y":96.7,"min_z":1.6,"max_x":92.3,"max_y":99.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R42","min_x":86.1,"min_y":109.7,"min_z":1.6,"max_x":89.1,"max_y":112.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R43","min_x":63.7,"min_y":91.5,"min_z":1.6,"max_x":66.7,"max_y":94.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R44","min_x":41.3,"min_y":47.3,"min_z":1.6,"max_x":44.3,"max_y":50.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R45","min_x":41.3,"min_y":44.7,"min_z":1.6,"max_x":44.3,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R46","min_x":38.1,"min_y":47.3,"min_z":1.6,"max_x":41.1,"max_y":50.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R47","min_x":38.1,"min_y":44.7,"min_z":1.6,"max_x":41.1,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R48","min_x":34.9,"min_y":65.5,"min_z":1.6,"max_x":37.9,"max_y":68.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R49","min_x":70.1,"min_y":94.1,"min_z":1.6,"max_x":73.1,"max_y":97.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R50","min_x":34.9,"min_y":47.3,"min_z":1.6,"max_x":37.9,"max_y":50.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R51","min_x":31.7,"min_y":65.5,"min_z":1.6,"max_x":34.7,"max_y":68.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R52","min_x":31.7,"min_y":47.3,"min_z":1.6,"max_x":34.7,"max_y":50.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R53","min_x":34.9,"min_y":44.7,"min_z":1.6,"max_x":37.9,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R54","min_x":31.7,"min_y":44.7,"min_z":1.6,"max_x":34.7,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R55","min_x":38.1,"min_y":34.3,"min_z":1.6,"max_x":41.1,"max_y":37.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R56","min_x":41.3,"min_y":34.3,"min_z":1.6,"max_x":44.3,"max_y":37.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R57","min_x":64.7,"min_y":46.7,"min_z":1.6,"max_x":67.7,"max_y":49.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R58","min_x":105.3,"min_y":55.1,"min_z":1.6,"max_x":108.3,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R59","min_x":64.7,"min_y":49.7,"min_z":1.6,"max_x":67.7,"max_y":52.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R60","min_x":50.9,"min_y":34.3,"min_z":1.6,"max_x":53.9,"max_y":37.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R61","min_x":105.3,"min_y":52.5,"min_z":1.6,"max_x":108.3,"max_y":55.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R62","min_x":105.3,"min_y":44.7,"min_z":1.6,"max_x":108.3,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R63","min_x":105.3,"min_y":49.9,"min_z":1.6,"max_x":108.3,"max_y":52.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R64","min_x":47.7,"min_y":34.3,"min_z":1.6,"max_x":50.7,"max_y":37.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R65","min_x":92.7,"min_y":48.7,"min_z":1.6,"max_x":95.7,"max_y":51.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R66","min_x":105.3,"min_y":68.1,"min_z":1.6,"max_x":108.3,"max_y":71.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R67","min_x":66.9,"min_y":94.1,"min_z":1.6,"max_x":69.9,"max_y":97.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R68","min_x":31.7,"min_y":88.9,"min_z":1.6,"max_x":34.7,"max_y":91.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R69","min_x":70.1,"min_y":117.5,"min_z":1.6,"max_x":73.1,"max_y":120.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R70","min_x":98.9,"min_y":83.7,"min_z":1.6,"max_x":101.9,"max_y":86.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R71","min_x":76.5,"min_y":109.7,"min_z":1.6,"max_x":79.5,"max_y":112.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R72","min_x":89.3,"min_y":107.1,"min_z":1.6,"max_x":92.3,"max_y":110.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R73","min_x":102.1,"min_y":73.3,"min_z":1.6,"max_x":105.1,"max_y":76.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R74","min_x":102.1,"min_y":75.9,"min_z":1.6,"max_x":105.1,"max_y":78.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R75","min_x":105.3,"min_y":70.7,"min_z":1.6,"max_x":108.3,"max_y":73.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R76","min_x":63.7,"min_y":94.1,"min_z":1.6,"max_x":66.7,"max_y":97.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R77","min_x":76.5,"min_y":114.9,"min_z":1.6,"max_x":79.5,"max_y":117.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R78","min_x":92.5,"min_y":94.1,"min_z":1.6,"max_x":95.5,"max_y":97.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R79","min_x":95.7,"min_y":94.1,"min_z":1.6,"max_x":98.7,"max_y":97.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"SW1","min_x":118.7,"min_y":82.7,"min_z":1.6,"max_x":121.7,"max_y":85.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"SW2","min_x":86.7,"min_y":112.7,"min_z":1.6,"max_x":89.7,"max_y":115.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"SW3","min_x":100.7,"min_y":112.7,"min_z":1.6,"max_x":103.7,"max_y":115.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"SW4","min_x":100.7,"min_y":32.7,"min_z":1.6,"max_x":103.7,"max_y":35.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"SW5","min_x":108.7,"min_y":32.7,"min_z":1.6,"max_x":111.7,"max_y":35.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"T1","min_x":38.7,"min_y":56.7,"min_z":1.6,"max_x":41.7,"max_y":59.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U1","min_x":74.7,"min_y":74.7,"min_z":1.6,"max_x":77.7,"max_y":77.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U2","min_x":50.7,"min_y":104.7,"min_z":1.6,"max_x":53.7,"max_y":107.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U3","min_x":91.7,"min_y":79.7,"min_z":1.6,"max_x":94.7,"max_y":82.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U4","min_x":57.7,"min_y":85.7,"min_z":1.6,"max_x":60.7,"max_y":88.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U5","min_x":68.7,"min_y":48.7,"min_z":1.6,"max_x":71.7,"max_y":51.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U6","min_x":78.7,"min_y":50.7,"min_z":1.6,"max_x":81.7,"max_y":53.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U7","min_x":56.7,"min_y":48.7,"min_z":1.6,"max_x":59.7,"max_y":51.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U8","min_x":90.7,"min_y":50.7,"min_z":1.6,"max_x":93.7,"max_y":53.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U9","min_x":84.7,"min_y":38.7,"min_z":1.6,"max_x":87.7,"max_y":41.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U10","min_x":98.7,"min_y":106.7,"min_z":1.6,"max_x":101.7,"max_y":109.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U11","min_x":80.7,"min_y":99.7,"min_z":1.6,"max_x":83.7,"max_y":102.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U12","min_x":52.7,"min_y":58.7,"min_z":1.6,"max_x":55.7,"max_y":61.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U13","min_x":98.7,"min_y":42.7,"min_z":1.6,"max_x":101.7,"max_y":45.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U14","min_x":50.7,"min_y":38.7,"min_z":1.6,"max_x":53.7,"max_y":41.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U15","min_x":48.7,"min_y":88.7,"min_z":1.6,"max_x":51.7,"max_y":91.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U16","min_x":50.7,"min_y":68.7,"min_z":1.6,"max_x":53.7,"max_y":71.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U17","min_x":116.7,"min_y":98.7,"min_z":1.6,"max_x":119.7,"max_y":101.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U18","min_x":74.7,"min_y":111.7,"min_z":1.6,"max_x":77.7,"max_y":114.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U19","min_x":91.7,"min_y":65.7,"min_z":1.6,"max_x":94.7,"max_y":68.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Y1","min_x":58.7,"min_y":77.7,"min_z":1.6,"max_x":61.7,"max_y":80.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Y2","min_x":58.7,"min_y":71.7,"min_z":1.6,"max_x":61.7,"max_y":74.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Y3","min_x":98.7,"min_y":98.7,"min_z":1.6,"max_x":101.7,"max_y":101.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Y4","min_x":80.7,"min_y":91.7,"min_z":1.6,"max_x":83.7,"max_y":94.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Y5","min_x":59.7,"min_y":58.7,"min_z":1.6,"max_x":62.7,"max_y":61.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"}],"height_regions":[],"collisions":[],"shell_bbox_mm":null,"mating_overlays":[],"metrics":{"component_count":259,"collision_count":0,"substrate_count":0,"shell_count":0,"mating_clash_count":0,"total_volume_mm3":0.0,"format_ok":false,"format_text":"未执行","drc_ok":false,"drc_text":"未执行"}}},"compare":null,"shell_meshes":null,"thermal":{"component_temps_c":{"AE1":86.86,"AE2":86.86,"BT1":86.86,"BZ1":86.86,"C1":86.86,"C2":86.86,"C3":86.86,"C4":86.86,"C5":86.86,"C6":86.86,"C7":86.86,"C8":86.86,"C9":86.86,"C10":86.86,"C11":86.86,"C12":86.86,"C13":86.86,"C14":86.86,"C15":86.86,"C16":86.86,"C17":86.86,"C18":86.86,"C19":86.86,"C20":86.86,"C21":86.86,"C22":86.86,"C23":86.86,"C24":86.86,"C25":86.86,"C26":86.86,"C27":86.86,"C28":86.86,"C29":86.86,"C30":86.86,"C31":86.86,"C32":86.86,"C33":86.86,"C34":86.86,"C35":86.86,"C36":86.86,"C37":86.86,"C38":86.86,"C39":86.86,"C40":86.86,"C41":86.86,"C42":86.86,"C43":86.86,"C44":86.86,"C45":86.86,"C46":86.86,"C47":86.86,"C48":86.86,"C49":86.86,"C50":86.86,"C51":86.86,"C52":86.86,"C53":86.86,"C54":86.86,"C55":86.86,"C56":86.86,"C57":86.86,"C58":86.86,"C59":86.86,"C60":86.86,"C61":86.86,"C62":86.86,"C63":86.86,"C64":86.86,"C65":86.86,"C66":86.86,"C67":86.86,"C68":86.86,"C69":86.86,"C70":86.86,"C71":86.86,"C72":86.86,"C73":86.86,"C74":86.86,"C75":86.86,"C76":86.86,"C77":86.86,"C78":86.86,"C79":86.86,"C80":86.86,"C81":86.86,"C82":86.86,"C83":86.86,"C84":86.86,"C85":86.86,"C86":86.86,"C87":86.86,"C88":86.86,"C89":86.86,"C90":86.86,"C91":86.86,"C92":86.86,"C93":86.86,"C94":86.86,"C95":86.86,"C96":86.86,"C97":86.86,"C98":86.86,"C99":86.86,"C100":86.86,"C101":86.86,"C102":86.86,"C103":86.86,"C104":86.86,"C105":86.86,"C106":86.86,"C107":86.86,"C108":86.86,"D1":86.86,"D2":86.86,"D3":86.86,"D4":86.86,"EC1":86.86,"FB1":86.86,"J1":86.86,"J2":86.86,"J3":86.86,"J4":86.86,"J5":86.86,"J6":86.86,"J7":86.86,"J8":86.86,"J9":86.86,"J10":86.86,"J11":86.86,"J12":86.86,"L1":101.12,"L2":101.12,"L3":101.99,"L4":86.86,"L5":86.86,"L6":86.86,"L7":86.86,"L8":110.12,"L9":110.12,"LED1":92.78,"LED2":92.78,"LED3":92.78,"LED4":92.78,"LED5":92.78,"LED6":92.78,"LED7":92.78,"LED8":92.78,"Q1":97.77,"Q2":97.77,"Q3":97.77,"R1":86.86,"R2":86.86,"R3":86.86,"R4":86.86,"R5":86.86,"R6":86.86,"R7":86.86,"R8":86.86,"R9":86.86,"R10":86.86,"R11":86.86,"R12":86.86,"R13":86.86,"R14":86.86,"R15":86.86,"R16":86.86,"R17":86.86,"R18":86.86,"R19":86.86,"R20":86.86,"R21":86.86,"R22":86.86,"R23":86.86,"R24":86.86,"R25":86.86,"R26":86.86,"R27":86.86,"R28":86.86,"R29":86.86,"R30":86.86,"R31":86.86,"R32":86.86,"R33":86.86,"R34":86.86,"R35":86.86,"R36":86.86,"R37":86.86,"R38":86.86,"R39":86.86,"R40":86.86,"R41":86.86,"R42":86.86,"R43":86.86,"R44":86.86,"R45":86.86,"R46":86.86,"R47":86.86,"R48":86.86,"R49":86.86,"R50":86.86,"R51":86.86,"R52":86.86,"R53":86.86,"R54":86.86,"R55":86.86,"R56":86.86,"R57":86.86,"R58":86.86,"R59":86.86,"R60":86.86,"R61":86.86,"R62":86.86,"R63":86.86,"R64":86.86,"R65":86.86,"R66":86.86,"R67":86.86,"R68":86.86,"R69":86.86,"R70":86.86,"R71":86.86,"R72":86.86,"R73":86.86,"R74":86.86,"R75":86.86,"R76":86.86,"R77":86.86,"R78":86.86,"R79":86.86,"SW1":86.86,"SW2":86.86,"SW3":86.86,"SW4":86.86,"SW5":86.86,"T1":86.86,"U1":94.43,"U2":98.94,"U3":98.31,"U4":99.04,"U5":100.88,"U6":101.14,"U7":101.14,"U8":104.06,"U9":100.82,"U10":99.78,"U11":98.31,"U12":99.9,"U13":101.63,"U14":99.83,"U15":101.14,"U16":99.04,"U17":106.77,"U18":101.58,"U19":100.83,"Y1":86.86,"Y2":86.86,"Y3":86.86,"Y4":86.86,"Y5":86.86},"component_powers_w":{},"hotspots":[{"designator":"L8","temp_c":110.12,"power_w":null},{"designator":"L9","temp_c":110.12,"power_w":null},{"designator":"U17","temp_c":106.77,"power_w":null}],"t_ambient_c":25.0,"t_air_internal_c":68.7,"air_rise_c":43.7,"max_junction_c":110.12,"max_wall_c":57.35,"material_hdt_c":95.0,"chimney_flow_cm3_s":9.74,"total_power_w":8.83,"hdt_cls":"ok","hdt_text":"安全 (57.4/95°C)"},"evidence":{"local_static":["非支配 Pareto 前沿: S2_CHIMNEY_VENTED, S3_AL6061_TIM_COLD","热分析口径: 1D 热阻网络经验估算（带 ±25% / ≥±2°C 误差带，未经红外/热电偶实测标定）","成本口径: 参数化参考估算（参考 docs/SOURCES.md）"],"client_required":["实际量产前需红外热像仪/热电偶实测标定与模具厂 DFM 核价"]}};
+(function(){
+'use strict';
+var DATA = window.__SCENE_DATA__;
+var HAS_MESH = !!(DATA.shell_meshes && Object.keys(DATA.shell_meshes).length);
+var HAS_THERMAL = !!DATA.thermal;
+var canvas = document.getElementById('scene');
+var wrap = canvas.parentElement;
+var ctx = canvas.getContext('2d');
+var W = 0, H = 0, scale = 1, cam = 1, bnd = null;
+var state = {
+  key: DATA.scenes.before ? 'before' : (DATA.scenes.after ? 'after' : 'single'),
+  yaw: -0.85,
+  pitch: 0.95,
+  zoom: 1,
+  showMesh: HAS_MESH,
+  showThermal: HAS_THERMAL,
+  showShell: !HAS_MESH,
+  showRegions: true,
+  showMating: true,
+  hover: null,
+  selected: null,
+  t: 0,
+  clipX: 1.0,
+  clipY: 1.0,
+  clipZ: 1.0,
+  copyMsg: ''
+};
+var VIEWS = { iso: [-0.85, 0.95], top: [0, 0.001], front: [0, 1.54], side: [1.5708, 1.54] };
+
+function esc(str){
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function scene(){ return DATA.scenes[state.key]; }
+function setText(id, value){ var el = document.getElementById(id); if (el) el.textContent = value; }
+
+function syncThermalScale(){
+  var el = document.getElementById('thermalScale');
+  if (!el) return;
+  if (HAS_THERMAL && state.showThermal){
+    el.classList.add('show');
+    var amb = document.getElementById('thermalAmbLbl');
+    if (amb && DATA.thermal.t_air_internal_c != null){
+      amb.textContent = '壳内 ' + Number(DATA.thermal.t_air_internal_c).toFixed(1) + '°C';
+    }
+  } else {
+    el.classList.remove('show');
+  }
+}
+
+function thermalRgb(tempC){
+  var t = Number(tempC);
+  if (!isFinite(t) || t <= 25) return [37, 99, 235];
+  var u;
+  if (t <= 50){
+    u = (t - 25) / 25;
+    return [Math.round(37 + (16 - 37) * u), Math.round(99 + (185 - 99) * u), Math.round(235 + (129 - 235) * u)];
+  }
+  if (t <= 70){
+    u = (t - 50) / 20;
+    return [Math.round(16 + (245 - 16) * u), Math.round(185 + (158 - 185) * u), Math.round(129 + (11 - 129) * u)];
+  }
+  if (t < 90){
+    u = (t - 70) / 20;
+    return [Math.round(245 + (220 - 245) * u), Math.round(158 + (38 - 158) * u), Math.round(11 + (38 - 11) * u)];
+  }
+  return [220, 38, 38];
+}
+
+function thermalRgba(tempC, alpha){
+  var c = thermalRgb(tempC);
+  return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + alpha + ')';
+}
+
+function getCompTemp(des){
+  if (!HAS_THERMAL) return null;
+  var map = DATA.thermal.component_temps_c || {};
+  if (Object.prototype.hasOwnProperty.call(map, des)) return Number(map[des]);
+  if (DATA.thermal.t_air_internal_c != null) return Number(DATA.thermal.t_air_internal_c);
+  return 25.0;
+}
+
+function getCompPower(des){
+  if (!HAS_THERMAL) return null;
+  var map = DATA.thermal.component_powers_w || {};
+  return Object.prototype.hasOwnProperty.call(map, des) ? Number(map[des]) : null;
+}
+
+function bounds(s){
+  var mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+  function add(p){ for (var i = 0; i < 3; i++){ if (p[i] < mn[i]) mn[i] = p[i]; if (p[i] > mx[i]) mx[i] = p[i]; } }
+  var th = s.pcb_thickness_mm || 1.6;
+  (s.board_outline_mm || []).forEach(function(p){ add([p[0], p[1], 0]); add([p[0], p[1], th]); });
+  (s.components || []).forEach(function(c){ add([c.min_x, c.min_y, c.min_z]); add([c.max_x, c.max_y, c.max_z]); });
+  (s.height_regions || []).forEach(function(r){ add([r.x_mm, r.y_mm, 0]); add([r.x_mm + r.w_mm, r.y_mm + r.h_mm, r.ceiling_z_mm]); });
+  if (s.shell_bbox_mm){ add(s.shell_bbox_mm.min); add(s.shell_bbox_mm.max); }
+  if (HAS_MESH){
+    Object.keys(DATA.shell_meshes).forEach(function(k){
+      var mb = DATA.shell_meshes[k] && DATA.shell_meshes[k].bbox;
+      if (mb && mb.min && mb.max){ add(mb.min); add(mb.max); }
+    });
+  }
+  if (!isFinite(mn[0])){ mn = [0, 0, 0]; mx = [50, 50, 20]; }
+  return { mn: mn, mx: mx, c: [(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2], r: Math.max(1, Math.hypot(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]) / 2) };
+}
+
+function fit(){
+  var dpr = window.devicePixelRatio || 1;
+  W = Math.max(320, wrap.clientWidth); H = Math.max(240, wrap.clientHeight);
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  bnd = bounds(scene());
+  scale = Math.min(W, H) / (bnd.r * 2.7);
+  cam = bnd.r * 4.0;
+}
+
+function rot(p){
+  var x = p[0] - bnd.c[0], y = p[1] - bnd.c[1], z = p[2] - bnd.c[2];
+  var cy = Math.cos(state.yaw), sy = Math.sin(state.yaw);
+  var x1 = x * cy - y * sy, y1 = x * sy + y * cy;
+  var cp = Math.cos(state.pitch), sp = Math.sin(state.pitch);
+  return { x: x1, y: y1 * cp - z * sp, z: y1 * sp + z * cp };
+}
+
+function rotN(nx, ny, nz){
+  var cy = Math.cos(state.yaw), sy = Math.sin(state.yaw);
+  var x1 = nx * cy - ny * sy, y1 = nx * sy + ny * cy;
+  var cp = Math.cos(state.pitch), sp = Math.sin(state.pitch);
+  return { x: x1, y: y1 * cp - nz * sp, z: y1 * sp + nz * cp };
+}
+
+function proj(p){
+  var q = rot(p), k = scale * state.zoom;
+  var persp = cam / Math.max(cam * 0.35, cam - q.z);
+  return { x: W / 2 + q.x * k * persp, y: H / 2 - q.y * k * persp, z: q.z };
+}
+
+function clipPolyMax(poly, axis, limit){
+  if (!poly || !poly.length) return [];
+  var out = [], n = poly.length;
+  for (var i = 0; i < n; i++){
+    var a = poly[i], b = poly[(i + 1) % n];
+    var ina = a[axis] <= limit, inb = b[axis] <= limit;
+    if (ina && inb){
+      out.push(b);
+    } else if (ina && !inb){
+      var t1 = (limit - a[axis]) / (b[axis] - a[axis]);
+      out.push([a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1, a[2] + (b[2] - a[2]) * t1]);
+    } else if (!ina && inb){
+      var t2 = (limit - a[axis]) / (b[axis] - a[axis]);
+      out.push([a[0] + (b[0] - a[0]) * t2, a[1] + (b[1] - a[1]) * t2, a[2] + (b[2] - a[2]) * t2]);
+      out.push(b);
+    }
+  }
+  return out;
+}
+
+function addFace(list, pts, opt){
+  var depth = 0;
+  for (var i = 0; i < pts.length; i++) depth += rot(pts[i]).z;
+  depth /= pts.length;
+  list.push({ sp: pts.map(proj), depth: depth, fill: opt.fill, stroke: opt.stroke, lw: opt.lw || 1, dash: opt.dash });
+}
+
+function boxFaces(mn, mx){
+  var x0 = mn[0], y0 = mn[1], z0 = mn[2], x1 = mx[0], y1 = mx[1], z1 = mx[2];
+  var v = [[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]];
+  var idx = [[0,1,2,3],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]];
+  return idx.map(function(f){ return f.map(function(i){ return v[i]; }); });
+}
+
+function statusText(s){
+  if (s === 'collision_substrate') return '撞基板';
+  if (s === 'collision_shell') return '撞壳/超高';
+  return '正常';
+}
+
+function addShellMeshes(F, limX, limY, limZ){
+  if (!HAS_MESH || !state.showMesh) return;
+  var LX = -0.36, LY = 0.58, LZ = 0.73;
+  Object.keys(DATA.shell_meshes).forEach(function(key){
+    var m = DATA.shell_meshes[key];
+    if (!m || !m.verts || !m.normals) return;
+    var isTop = m.role === 'top';
+    var baseR = isTop ? 64 : 148;
+    var baseG = isTop ? 172 : 163;
+    var baseB = isTop ? 228 : 184;
+    var alpha = isTop ? 0.28 : 0.55;
+    var strokeCol = isTop ? 'rgba(125,211,252,0.18)' : 'rgba(148,163,184,0.22)';
+    var vs = m.verts, ns = m.normals, triCount = (vs.length / 9) | 0;
+    for (var t = 0; t < triCount; t++){
+      var vi = t * 9, ni = t * 3;
+      var x0 = vs[vi], y0 = vs[vi + 1], z0 = vs[vi + 2];
+      var x1 = vs[vi + 3], y1 = vs[vi + 4], z1 = vs[vi + 5];
+      var x2 = vs[vi + 6], y2 = vs[vi + 7], z2 = vs[vi + 8];
+      if (x0 > limX && x1 > limX && x2 > limX) continue;
+      if (y0 > limY && y1 > limY && y2 > limY) continue;
+      if (z0 > limZ && z1 > limZ && z2 > limZ) continue;
+      var pts;
+      if (x0 <= limX && x1 <= limX && x2 <= limX &&
+          y0 <= limY && y1 <= limY && y2 <= limY &&
+          z0 <= limZ && z1 <= limZ && z2 <= limZ){
+        pts = [[x0, y0, z0], [x1, y1, z1], [x2, y2, z2]];
+      } else {
+        pts = clipPolyMax([[x0, y0, z0], [x1, y1, z1], [x2, y2, z2]], 0, limX);
+        if (pts.length >= 3) pts = clipPolyMax(pts, 1, limY);
+        if (pts.length >= 3) pts = clipPolyMax(pts, 2, limZ);
+        if (pts.length < 3) continue;
+      }
+      var vn = rotN(ns[ni], ns[ni + 1], ns[ni + 2]);
+      var dot = vn.x * LX + vn.y * LY + vn.z * LZ;
+      var shade = vn.z >= 0 ? (0.44 + 0.56 * Math.max(0, dot)) : (0.30 + 0.38 * Math.max(0, -dot));
+      var r = Math.min(255, Math.round(baseR * shade));
+      var g = Math.min(255, Math.round(baseG * shade));
+      var b = Math.min(255, Math.round(baseB * shade));
+      addFace(F, pts, {
+        fill: 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')',
+        stroke: strokeCol,
+        lw: 0.55
+      });
+    }
+  });
+}
+
+function drawHotspots(s, limX, limY, limZ){
+  if (!HAS_THERMAL || !state.showThermal) return;
+  var hs = DATA.thermal.hotspots || [];
+  if (!hs.length) return;
+  var compMap = {};
+  (s.components || []).forEach(function(c){ compMap[c.designator] = c; });
+  ctx.save();
+  ctx.font = '600 11.5px Consolas, "Cascadia Mono", ui-monospace, monospace';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  hs.forEach(function(h, idx){
+    var c = compMap[h.designator];
+    if (!c) return;
+    var cx = (c.min_x + c.max_x) / 2, cy = (c.min_y + c.max_y) / 2, cz = c.max_z;
+    if (c.min_x > limX || c.min_y > limY || c.min_z > limZ) return;
+    var anchor = proj([Math.min(cx, limX), Math.min(cy, limY), Math.min(cz, limZ) + 1.2]);
+    var label = h.designator + ' ' + Number(h.temp_c).toFixed(1) + '°C';
+    var tw = ctx.measureText(label).width;
+    var bx = anchor.x - tw / 2 - 6, by = anchor.y - 16 - (idx === 0 ? 2 : 0), bw = tw + 12, bh = 20;
+    ctx.fillStyle = 'rgba(17,21,29,0.92)';
+    ctx.strokeStyle = thermalRgba(h.temp_c, 1);
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.rect(bx, by, bw, bh);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f3f4f6';
+    ctx.fillText(label, bx + 6, by + bh / 2 + 0.5);
+  });
+  ctx.restore();
+}
+
+function draw(){
+  state.t += 0.016;
+  if (!bnd) fit();
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#11151d';
+  ctx.fillRect(0, 0, W, H);
+
+  var s = scene(), F = [], th = s.pcb_thickness_mm || 1.6;
+  var limX = bnd.mn[0] + (bnd.mx[0] - bnd.mn[0]) * state.clipX + 0.05;
+  var limY = bnd.mn[1] + (bnd.mx[1] - bnd.mn[1]) * state.clipY + 0.05;
+  var limZ = bnd.mn[2] + (bnd.mx[2] - bnd.mn[2]) * state.clipZ + 0.05;
+
+  var outline = s.board_outline_mm || [];
+  if (outline.length >= 3){
+    var topPoly = clipPolyMax(clipPolyMax(outline.map(function(p){ return [p[0], p[1], th]; }), 0, limX), 1, limY);
+    var botPoly = clipPolyMax(clipPolyMax(outline.map(function(p){ return [p[0], p[1], 0]; }), 0, limX), 1, limY);
+    if (th <= limZ && topPoly.length >= 3){
+      addFace(F, topPoly, { fill: 'rgba(21,128,61,0.52)', stroke: '#22c55e', lw: 1.4 });
+    }
+    if (0 <= limZ && botPoly.length >= 3){
+      addFace(F, botPoly, { fill: 'rgba(20,83,45,0.74)', stroke: '#16a34a', lw: 1.1 });
+    }
+    for (var i = 0; i < outline.length; i++){
+      var a = outline[i], b = outline[(i + 1) % outline.length];
+      var wall = clipPolyMax(clipPolyMax(clipPolyMax([[a[0],a[1],0],[b[0],b[1],0],[b[0],b[1],th],[a[0],a[1],th]], 0, limX), 1, limY), 2, limZ);
+      if (wall.length >= 3){
+        addFace(F, wall, { fill: 'rgba(22,101,52,0.78)', stroke: '#15803d', lw: 1 });
+      }
+    }
+  }
+
+  if (state.showRegions){
+    (s.height_regions || []).forEach(function(r){
+      var mn = [r.x_mm, r.y_mm, 0], mx = [r.x_mm + r.w_mm, r.y_mm + r.h_mm, r.ceiling_z_mm];
+      boxFaces(mn, mx).forEach(function(pts, k){
+        addFace(F, pts, { fill: k === 1 ? 'rgba(245,158,11,0.14)' : 'rgba(245,158,11,0.05)', stroke: '#f59e0b', lw: 1, dash: [4,4] });
+      });
+    });
+  }
+
+  if (state.showMating){
+    (s.mating_overlays || []).forEach(function(ov){
+      var isClash = !!ov.clash;
+      var fill = isClash ? 'rgba(249,115,22,0.22)' : 'rgba(6,182,212,0.12)';
+      var stroke = isClash ? '#f97316' : '#06b6d4';
+      boxFaces(ov.min, ov.max).forEach(function(pts){
+        addFace(F, pts, { fill: fill, stroke: stroke, lw: isClash ? 2.0 : 1.0, dash: [3,3] });
+      });
+    });
+  }
+
+  var useThermal = HAS_THERMAL && state.showThermal;
+  (s.components || []).forEach(function(c){
+    if (c.min_x > limX || c.min_y > limY || c.min_z > limZ) return;
+    var cx1 = Math.min(c.max_x, limX), cy1 = Math.min(c.max_y, limY), cz1 = Math.min(c.max_z, limZ);
+    var fill, stroke, lw, dash = null, st = c.status;
+    var hi = c.designator === state.hover || c.designator === state.selected;
+    if (useThermal){
+      var tc = getCompTemp(c.designator);
+      fill = thermalRgba(tc, hi ? 0.92 : 0.78);
+      stroke = (st === 'collision_substrate' || st === 'collision_shell') ? '#fecaca' : thermalRgba(tc, 1.0);
+      lw = (st === 'collision_substrate' || st === 'collision_shell') ? 2.6 : (hi ? 2.2 : 1.2);
+      if (st === 'collision_substrate' || st === 'collision_shell') dash = [4, 2];
+    } else if (st === 'collision_substrate'){
+      fill = 'rgba(220,38,38,0.48)'; stroke = '#dc2626'; lw = 2.6;
+    } else if (st === 'collision_shell'){
+      fill = 'rgba(220,38,38,0.44)'; stroke = '#ef4444'; lw = 2.6;
+    } else {
+      fill = hi ? 'rgba(29,78,216,0.78)' : 'rgba(56,189,248,0.48)';
+      stroke = hi ? '#93c5fd' : '#38bdf8'; lw = hi ? 2.2 : 1.2;
+    }
+    var sel = c.designator === state.selected;
+    boxFaces([c.min_x, c.min_y, c.min_z], [cx1, cy1, cz1]).forEach(function(pts){
+      addFace(F, pts, { fill: fill, stroke: sel ? '#f8fafc' : stroke, lw: sel ? 3.0 : lw, dash: dash });
+    });
+  });
+
+  addShellMeshes(F, limX, limY, limZ);
+
+  F.sort(function(a, b){ return a.depth - b.depth; });
+  F.forEach(function(f){
+    ctx.beginPath();
+    f.sp.forEach(function(p, i){ if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); });
+    ctx.closePath();
+    if (f.fill){ ctx.fillStyle = f.fill; ctx.fill(); }
+    if (f.stroke){
+      ctx.strokeStyle = f.stroke; ctx.lineWidth = f.lw;
+      ctx.setLineDash(f.dash || []); ctx.stroke(); ctx.setLineDash([]);
+    }
+  });
+
+  if (state.showShell && s.shell_bbox_mm){
+    var b = s.shell_bbox_mm, x0 = b.min[0], y0 = b.min[1], z0 = b.min[2];
+    var x1 = Math.max(x0 + 0.5, Math.min(b.max[0], limX));
+    var y1 = Math.max(y0 + 0.5, Math.min(b.max[1], limY));
+    var z1 = Math.max(z0 + 0.5, Math.min(b.max[2], limZ));
+    var edges = [
+      [[x0,y0,z0],[x1,y0,z0]], [[x1,y0,z0],[x1,y1,z0]], [[x1,y1,z0],[x0,y1,z0]], [[x0,y1,z0],[x0,y0,z0]],
+      [[x0,y0,z1],[x1,y0,z1]], [[x1,y0,z1],[x1,y1,z1]], [[x1,y1,z1],[x0,y1,z1]], [[x0,y1,z1],[x0,y0,z1]],
+      [[x0,y0,z0],[x0,y0,z1]], [[x1,y0,z0],[x1,y0,z1]], [[x1,y1,z0],[x1,y1,z1]], [[x0,y1,z0],[x0,y1,z1]]
+    ];
+    ctx.save();
+    ctx.strokeStyle = 'rgba(148,163,184,0.55)'; ctx.lineWidth = 1; ctx.setLineDash([5,4]);
+    edges.forEach(function(e){
+      var p1 = proj(e[0]), p2 = proj(e[1]);
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  var hsSet = {};
+  if (useThermal && DATA.thermal.hotspots){
+    DATA.thermal.hotspots.forEach(function(h){ hsSet[h.designator] = true; });
+  }
+
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  (s.components || []).forEach(function(c){
+    if (c.min_x > limX || c.min_y > limY || c.min_z > limZ) return;
+    if (useThermal && hsSet[c.designator]) return;
+    var p = proj([(c.min_x + c.max_x) / 2, (c.min_y + c.max_y) / 2, Math.min(c.max_z, limZ) + 0.6]);
+    var sel = c.designator === state.selected || c.designator === state.hover;
+    ctx.font = (sel ? '700 ' : '600 ') + (sel ? 13 : 11) + 'px Consolas, "Cascadia Mono", ui-monospace, monospace';
+    ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(17,21,29,0.92)';
+    ctx.strokeText(c.designator, p.x, p.y);
+    ctx.fillStyle = c.status === 'ok' ? (sel ? '#f3f4f6' : '#bae6fd') : '#fecaca';
+    ctx.fillText(c.designator, p.x, p.y);
+  });
+
+  drawHotspots(s, limX, limY, limZ);
+
+  if (s.height_regions && s.height_regions.length && state.showRegions){
+    s.height_regions.forEach(function(r){
+      var p = proj([r.x_mm + r.w_mm / 2, r.y_mm + r.h_mm / 2, r.ceiling_z_mm + 0.4]);
+      ctx.font = '600 10.5px Consolas, "Cascadia Mono", ui-monospace, monospace';
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(17,21,29,0.92)';
+      ctx.strokeText(r.name, p.x, p.y);
+      ctx.fillStyle = '#fcd34d'; ctx.fillText(r.name, p.x, p.y);
+    });
+  }
+}
+
+function pick(mx, my){
+  var best = null, bestD = -Infinity;
+  (scene().components || []).forEach(function(c){
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, d = 0, n = 0;
+    [c.min_x, c.max_x].forEach(function(x){
+      [c.min_y, c.max_y].forEach(function(y){
+        [c.min_z, c.max_z].forEach(function(z){
+          var p = proj([x, y, z]);
+          x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x);
+          y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
+          d += p.z; n++;
+        });
+      });
+    });
+    if (mx >= x0 && mx <= x1 && my >= y0 && my <= y1){
+      d /= n;
+      if (d > bestD){ bestD = d; best = c; }
+    }
+  });
+  return best;
+}
+
+function copyCompCoords(c){
+  if (!c) return;
+  var cx = ((c.min_x + c.max_x) / 2).toFixed(2), cy = ((c.min_y + c.max_y) / 2).toFixed(2);
+  var txt = c.designator + ' (' + cx + ', ' + cy + ') mm';
+  state.copyMsg = '已复制：' + txt;
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).catch(function(){});
+  }
+}
+
+function showInfo(designator){
+  var el = document.getElementById('info');
+  var c = designator ? (scene().components || []).filter(function(x){ return x.designator === designator; })[0] : null;
+  if (!c){ el.innerHTML = '<div class="hint">拖动旋转 · 滚轮缩放 · 点击器件查看尺寸与温升并复制坐标</div>'; return; }
+  var col = (scene().collisions || []).filter(function(x){ return x.designator === designator; })[0];
+  var cls = c.status === 'collision_substrate' ? 'red' : (c.status === 'collision_shell' ? 'rose' : 'blue');
+  var tc = getCompTemp(c.designator);
+  var pw = getCompPower(c.designator);
+  var tCls = tc != null ? (tc >= 85 ? ' class="danger"' : (tc >= 70 ? ' class="warn"' : '')) : '';
+  el.innerHTML =
+    '<div class="info-h"><b>' + esc(c.designator) + '</b><span class="tag ' + cls + '">' + esc(statusText(c.status)) + '</span></div>' +
+    '<div class="kv"><span>X 范围</span><b>' + c.min_x.toFixed(3) + ' → ' + c.max_x.toFixed(3) + ' mm</b></div>' +
+    '<div class="kv"><span>Y 范围</span><b>' + c.min_y.toFixed(3) + ' → ' + c.max_y.toFixed(3) + ' mm</b></div>' +
+    '<div class="kv"><span>Z 范围</span><b>' + c.min_z.toFixed(3) + ' → ' + c.max_z.toFixed(3) + ' mm</b></div>' +
+    '<div class="kv"><span>尺寸</span><b>' + (c.max_x - c.min_x).toFixed(2) + ' × ' + (c.max_y - c.min_y).toFixed(2) + ' × ' + (c.max_z - c.min_z).toFixed(2) + ' mm</b></div>' +
+    (tc != null ? '<div class="kv"><span>稳态温度</span><b' + tCls + '>' + tc.toFixed(1) + ' °C</b></div>' : '') +
+    (pw != null ? '<div class="kv"><span>器件功耗</span><b>' + pw.toFixed(2) + ' W</b></div>' : '') +
+    (col ? '<div class="kv"><span>干涉体积</span><b class="danger">' + col.volume_mm3.toFixed(3) + ' mm³</b></div>' : '') +
+    (col ? '<div class="kv"><span>Z 侵入</span><b class="danger">' + col.z_intrusion_mm.toFixed(2) + ' mm</b></div>' : '') +
+    (col ? '<div class="fix">建议处理：' + esc(col.recommended_text) + '</div>' : '') +
+    (state.copyMsg ? '<div class="kv" style="margin-top:4px;"><span>剪贴板</span><b>' + esc(state.copyMsg) + '</b></div>' : '');
+}
+
+function renderMetrics(){
+  var m = scene().metrics;
+  setText('mComp', m.component_count);
+  setText('mColl', m.collision_count);
+  var volEl = document.getElementById('mVol');
+  if (volEl) volEl.innerHTML = m.total_volume_mm3.toFixed(3) + '<small>mm³</small>';
+  setText('mFmt', m.format_text);
+  setText('mDrc', m.drc_text);
+  var collCard = document.getElementById('mColl').parentElement;
+  collCard.className = 'card ' + (m.collision_count ? 'bad' : 'ok');
+}
+
+function renderSide(){
+  var s = scene(), el = document.getElementById('collisionList');
+  if (!s.collisions.length){
+    el.innerHTML = DATA.coverage_incomplete
+      ? '<div class="cov-alert" style="margin-bottom:0;">未完成：存在未覆盖器件，暂不判定零干涉</div>'
+      : '<div class="empty">当前场景未检测到碰撞（0.000 mm³）</div>';
+  } else {
+    el.innerHTML = s.collisions.map(function(c){
+      return '<div class="coll" data-desig="' + esc(c.designator) + '">' +
+        '<div class="coll-h"><b>' + esc(c.designator) + '</b><span>' + esc(c.label) + '</span></div>' +
+        '<div class="coll-m">' + c.volume_mm3.toFixed(3) + ' mm³ · Z 侵入 ' + c.z_intrusion_mm.toFixed(2) + ' mm</div>' +
+        '<div class="coll-r">' + esc(c.recommended_text) + '</div></div>';
+    }).join('');
+  }
+  el.querySelectorAll('.coll').forEach(function(node){
+    var d = node.getAttribute('data-desig');
+    node.addEventListener('mouseenter', function(){ state.hover = d; showInfo(d); });
+    node.addEventListener('mouseleave', function(){ state.hover = null; showInfo(state.selected); });
+    node.addEventListener('click', function(){
+      state.selected = state.selected === d ? null : d;
+      var compObj = (scene().components || []).filter(function(x){ return x.designator === d; })[0];
+      copyCompCoords(compObj);
+      showInfo(state.selected || d);
+    });
+  });
+}
+
+function updateBadge(){
+  var el = document.getElementById('compareBadge'), c = DATA.compare;
+  if (!c){ el.textContent = '单场景 · 无对比'; return; }
+  el.innerHTML = c.before_volume.toFixed(3) + ' mm³ → ' + c.after_volume.toFixed(3) + ' mm³ <span>·</span> ' +
+    c.before_collisions + ' 处 → ' + c.after_collisions + ' 处';
+}
+
+function renderSwitch(){
+  var sw = document.getElementById('sceneSwitch');
+  if (!DATA.scenes.before){ sw.style.display = 'none'; return; }
+  sw.innerHTML = '<button data-scene="before" class="' + (state.key === 'before' ? 'active' : '') + '">修复前 · 冲突标红</button>' +
+                 '<button data-scene="after" class="' + (state.key === 'after' ? 'active' : '') + '">修复后 · 清零通过</button>';
+  sw.querySelectorAll('button').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      state.key = btn.getAttribute('data-scene');
+      state.selected = null; state.hover = null;
+      fit(); renderSwitch(); renderSide(); renderMetrics(); showInfo(null);
+    });
+  });
+}
+
+document.querySelectorAll('[data-view]').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    var v = btn.getAttribute('data-view');
+    document.querySelectorAll('[data-view]').forEach(function(b){ b.classList.remove('active'); });
+    btn.classList.add('active');
+    if (v === 'reset'){ state.yaw = -0.85; state.pitch = 0.95; state.zoom = 1; }
+    else { state.yaw = VIEWS[v][0]; state.pitch = VIEWS[v][1]; }
+  });
+});
+
+document.querySelectorAll('[data-toggle]').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    var which = btn.getAttribute('data-toggle');
+    if (which === 'mesh'){
+      state.showMesh = !state.showMesh;
+      btn.textContent = '外壳实体：' + (state.showMesh ? '显示' : '隐藏');
+      btn.classList.toggle('on', state.showMesh);
+    } else if (which === 'thermal'){
+      state.showThermal = !state.showThermal;
+      btn.textContent = '温度热力场：' + (state.showThermal ? '显示' : '隐藏');
+      btn.classList.toggle('on', state.showThermal);
+      syncThermalScale();
+    } else if (which === 'shell'){
+      state.showShell = !state.showShell;
+      btn.textContent = '外壳线框：' + (state.showShell ? '显示' : '隐藏');
+      btn.classList.toggle('on', state.showShell);
+    } else if (which === 'mating'){
+      state.showMating = !state.showMating;
+      btn.textContent = '插拔包络：' + (state.showMating ? '显示' : '隐藏');
+      btn.classList.toggle('on', state.showMating);
+    } else {
+      state.showRegions = !state.showRegions;
+      btn.textContent = '限高区：' + (state.showRegions ? '显示' : '隐藏');
+      btn.classList.toggle('on', state.showRegions);
+    }
+  });
+});
+
+var drag = null;
+canvas.addEventListener('pointerdown', function(e){
+  drag = { x: e.clientX, y: e.clientY, moved: false };
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', function(e){
+  if (drag){
+    var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true;
+    state.yaw += dx * 0.008;
+    state.pitch = Math.max(0.0001, Math.min(1.54, state.pitch + dy * 0.008));
+    drag.x = e.clientX; drag.y = e.clientY;
+  } else {
+    var r = canvas.getBoundingClientRect();
+    var c = pick(e.clientX - r.left, e.clientY - r.top);
+    var d = c ? c.designator : null;
+    if (d !== state.hover){ state.hover = d; showInfo(d || state.selected); }
+  }
+});
+canvas.addEventListener('pointerup', function(e){
+  if (drag && !drag.moved){
+    var r = canvas.getBoundingClientRect();
+    var c = pick(e.clientX - r.left, e.clientY - r.top);
+    state.selected = c ? c.designator : null;
+    if (c) copyCompCoords(c);
+    showInfo(state.selected);
+  }
+  drag = null;
+});
+['X','Y','Z'].forEach(function(ax){
+  var inp = document.getElementById('clip' + ax), lbl = document.getElementById('clip' + ax + 'v');
+  if (inp){
+    inp.addEventListener('input', function(){
+      state['clip' + ax] = Number(inp.value) / 100.0;
+      if (lbl) lbl.textContent = inp.value + '%';
+    });
+  }
+});
+var clipReset = document.getElementById('clipReset');
+if (clipReset){
+  clipReset.addEventListener('click', function(){
+    ['X','Y','Z'].forEach(function(ax){
+      state['clip' + ax] = 1.0;
+      var inp = document.getElementById('clip' + ax), lbl = document.getElementById('clip' + ax + 'v');
+      if (inp) inp.value = 100;
+      if (lbl) lbl.textContent = '100%';
+    });
+  });
+}
+canvas.addEventListener('wheel', function(e){
+  e.preventDefault();
+  state.zoom = Math.max(0.35, Math.min(3.5, state.zoom * (e.deltaY < 0 ? 1.1 : 0.9)));
+}, { passive: false });
+
+window.addEventListener('resize', function(){ fit(); });
+
+fit(); renderSwitch(); renderSide(); renderMetrics(); updateBadge(); syncThermalScale();
+(function loop(){ state.t += 0.016; draw(); requestAnimationFrame(loop); })();
+})();
+</script>
+</body>
+</html>

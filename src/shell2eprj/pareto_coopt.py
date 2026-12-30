@@ -541,7 +541,25 @@ def _load_board_from_eprj3(
         grouped = board.get("grouped_components") or {}
         sub_bb = board.get("substrate_bbox") or {}
 
-    if len(outline) < 3:
+    def _outline_encloses_board(pts: list[tuple[float, float]], comps: list[dict[str, Any]]) -> bool:
+        if len(pts) < 3:
+            return False
+        pxs = [float(p[0]) for p in pts]
+        pys = [float(p[1]) for p in pts]
+        ox0, ox1, oy0, oy1 = min(pxs), max(pxs), min(pys), max(pys)
+        if (ox1 - ox0) < 8.0 or (oy1 - oy0) < 8.0:
+            return False
+        c_pts = [
+            (float(c["x_mm"]), float(c["y_mm"]))
+            for c in comps
+            if c.get("x_mm") is not None and c.get("y_mm") is not None
+        ]
+        if not c_pts:
+            return True
+        inside = sum(1 for cx, cy in c_pts if (ox0 - 2.0) <= cx <= (ox1 + 2.0) and (oy0 - 2.0) <= cy <= (oy1 + 2.0))
+        return (inside / len(c_pts)) >= 0.70
+
+    if not _outline_encloses_board(outline, comps_meta):
         xs, ys = [], []
         if sub_bb and "min_x" in sub_bb:
             xs.extend([float(sub_bb["min_x"]), float(sub_bb["max_x"])])
@@ -862,13 +880,25 @@ def solve_mechatronic_pareto(
             # Screw-only closure (e.g., CNC Al6061 or short walls): governing structural SF is lid bending SF
             struct_sf = round(float(lid_res["safety_factor"]), 3)
 
-        # Outer dimensions & analytical envelope estimate
+        # Outer dimensions & analytical envelope estimate (Steiner offset area matches non-rect/circular B-Rep!)
         xy_clr_map = {"fdm": 0.55, "sla": 0.35, "mjf": 0.40, "cnc": 0.25}
         xy_clr = xy_clr_map.get(proc, 0.55) + extra_xy_mm
         outer_x = board_w_mm + 2.0 * (xy_clr + wall)
         outer_y = board_h_mm + 2.0 * (xy_clr + wall)
         outer_z_flat = inner_h_full + 2.0 * wall
-        flat_vol_cm3 = round((outer_x * outer_y * outer_z_flat) / 1000.0, 3)
+        board_perim_mm = sum(
+            math.hypot(
+                outline_pts[(i + 1) % len(outline_pts)][0] - outline_pts[i][0],
+                outline_pts[(i + 1) % len(outline_pts)][1] - outline_pts[i][1],
+            )
+            for i in range(len(outline_pts))
+        ) if len(outline_pts) >= 3 else 2.0 * (board_w_mm + board_h_mm)
+        d_off = xy_clr + wall
+        outer_poly_area_mm2 = min(
+            outer_x * outer_y,
+            board_area_mm2 + board_perim_mm * d_off + math.pi * d_off * d_off,
+        )
+        flat_vol_cm3 = round((outer_poly_area_mm2 * outer_z_flat) / 1000.0, 3)
 
         if stepped_active:
             saved_pct_est = float(roof_plan.get("estimated_volume_saved_pct", 0.0))
@@ -1248,11 +1278,34 @@ def solve_mechatronic_pareto(
             "total_power_w": show_th["total_power_w"],
             "hdt_pass": not bool(show_th["thermal_hdt_warning"]),
         }
+        assumed_audit_payload = None
+        assumed_sens_payload = None
+        try:
+            from .calibrate import audit_assumed_parameters
+
+            assumed_audit_payload = audit_assumed_parameters()
+            # Lightweight ±20% HDT sensitivity check directly on solved wall temps (no recursive rebuild!)
+            base_f_set = set(pareto_info["pareto_frontier_ids"])
+            mjf_hdt = 95.0
+            lo_hdt, hi_hdt = mjf_hdt * 0.8, mjf_hdt * 1.2
+            s2_wall = next((float(s["max_wall_c"]) for s in schemes_out if s["id"] == "S2_CHIMNEY_VENTED"), 0.0)
+            s2_in = "S2_CHIMNEY_VENTED" in base_f_set
+            changed_20 = (s2_in != (s2_wall < lo_hdt)) or (s2_in != (s2_wall < hi_hdt))
+            assumed_sens_payload = {
+                "parameter": "mjf.hdt_c",
+                "delta_pct": 20,
+                "ranking_changed": changed_20,
+            }
+        except Exception:
+            pass
+
         pareto_for_html = {
             "selected": focus_scheme if focus_scheme in scheme_raw_artifacts else None,
             "production_curve": {
                 "crossover_qty": show_art["volume_curve"].get("breakeven_qty"),
             },
+            "assumed_audit": assumed_audit_payload,
+            "assumed_sensitivity": assumed_sens_payload,
             "schemes": [
                 {
                     "id": s["id"],

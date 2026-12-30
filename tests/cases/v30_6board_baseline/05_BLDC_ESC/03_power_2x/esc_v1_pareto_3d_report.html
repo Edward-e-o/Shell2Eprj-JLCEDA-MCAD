@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shell2Eprj v3.0 · esc_v1 四方案机电热 Pareto 协同报告</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:#11151d;color:#e5e7eb;font-family:"Microsoft YaHei UI","Segoe UI",system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;overflow:hidden}
+.app{display:flex;flex-direction:column;height:100vh}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 16px;border-bottom:1px solid #262f3f;background:#171c26}
+.brand{display:flex;gap:8px;align-items:center;min-width:0}
+h1{font-size:15px;margin:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f3f4f6}
+.sub{font-size:11.5px;color:#9ca3af;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd-right{display:flex;align-items:center;gap:8px;flex:none}
+.badge{font-family:Consolas,"Cascadia Mono",ui-monospace,monospace;font-size:12px;color:#d1d5db;background:#11151d;border:1px solid #2e384b;padding:4px 8px;border-radius:4px;white-space:nowrap}
+.badge span{color:#9ca3af;margin:0 4px}
+.scene-switch{display:flex;gap:4px;align-items:center;background:#11151d;border:1px solid #2e384b;border-radius:4px;padding:2px}
+.scene-switch button{border:0;background:transparent;color:#9ca3af;font-size:12px;padding:4px 10px;border-radius:4px;cursor:pointer}
+.scene-switch button:hover{color:#f3f4f6}
+.scene-switch button.active{background:#1d4ed8;color:#fff}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 384px;min-height:0}
+.stage{position:relative;min-width:0;background:#11151d}
+.canvas-wrap{position:absolute;inset:0}
+canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+.toolbar{position:absolute;left:12px;top:12px;display:flex;gap:4px;flex-wrap:wrap;max-width:calc(100% - 24px)}
+.toolbar button{border:1px solid #2e384b;background:#171c26;color:#d1d5db;font-size:12px;padding:4px 8px;border-radius:4px;cursor:pointer}
+.toolbar button:hover{border-color:#4b5563;color:#fff}
+.toolbar button.active{border-color:#1d4ed8;background:#1d4ed8;color:#fff}
+.hud-bl{position:absolute;left:12px;bottom:12px;display:flex;flex-direction:column;gap:8px;z-index:5;max-width:calc(100% - 328px)}
+.therm-scale{background:#171c26;border:1px solid #262f3f;border-radius:4px;padding:6px 10px;width:224px;display:none}
+.therm-scale.show{display:block}
+.therm-scale-h{display:flex;justify-content:space-between;font-size:11px;color:#d1d5db;margin-bottom:4px}
+.therm-bar{height:8px;border-radius:4px;background:linear-gradient(90deg,#2563eb 0%,#10b981 38.5%,#f59e0b 69.2%,#dc2626 100%);border:1px solid #2e384b}
+.therm-ticks{display:flex;justify-content:space-between;font-family:Consolas,"Cascadia Mono",ui-monospace,monospace;font-size:11px;color:#9ca3af;margin-top:4px}
+.clip-panel{background:#171c26;border:1px solid #262f3f;border-radius:4px;padding:8px 10px;font-size:11.5px;color:#d1d5db;display:flex;flex-direction:column;gap:4px;width:224px}
+.clip-hd{font-weight:600;color:#f3f4f6;display:flex;justify-content:space-between;align-items:center}
+.clip-hd button{background:none;border:0;color:#9ca3af;cursor:pointer;font-size:11.5px;padding:0}
+.clip-hd button:hover{color:#f3f4f6}
+.clip-row{display:flex;align-items:center;gap:8px;font-family:Consolas,"Cascadia Mono",ui-monospace,monospace}
+.clip-row input{flex:1;accent-color:#1d4ed8}
+.clip-row span{width:36px;text-align:right;color:#d1d5db}
+.toggles{display:flex;gap:4px;flex-wrap:wrap}
+.toggles button{border:1px solid #2e384b;background:#171c26;color:#9ca3af;font-size:12px;padding:4px 8px;border-radius:4px;cursor:pointer}
+.toggles button.on{color:#f3f4f6;border-color:#1d4ed8;background:#172554}
+.legend{position:absolute;right:12px;top:12px;background:#171c26;border:1px solid #262f3f;border-radius:6px;padding:8px 10px;font-size:11.5px;color:#d1d5db;line-height:1.8}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:1px}
+.info{position:absolute;right:12px;bottom:12px;width:300px;max-width:calc(100% - 24px);background:#171c26;border:1px solid #262f3f;border-radius:6px;padding:8px 12px;font-size:12px;color:#d1d5db;min-height:48px}
+.info .hint{color:#9ca3af;line-height:1.55}
+.info-h{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.info-h b{font-family:Consolas,"Cascadia Mono",ui-monospace,monospace;font-size:13.5px;color:#f3f4f6}
+.kv{display:flex;justify-content:space-between;gap:8px;padding:2px 0;color:#9ca3af;line-height:1.5}
+.kv b{font-family:Consolas,"Cascadia Mono",ui-monospace,monospace;color:#e5e7eb;font-weight:500}
+.kv b.danger{color:#f87171}
+.kv b.warn{color:#fbbf24}
+.fix{margin-top:6px;padding:6px 8px;border-radius:4px;background:#292113;border:1px solid #59441d;color:#fcd34d;font-size:11.5px;line-height:1.5}
+.side{border-left:1px solid #262f3f;background:#171c26;overflow:auto;padding:12px 12px 20px}
+.side h2{font-size:12.5px;color:#d1d5db;margin:16px 0 8px;font-weight:600;padding-bottom:4px;border-bottom:1px solid #262f3f}
+.side h2:first-child{margin-top:0}
+.cov-alert{background:#2d1619;border:1px solid #7f1d1d;color:#fecaca;border-radius:4px;padding:8px 10px;font-size:12px;line-height:1.55;margin-bottom:12px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card{background:#11151d;border:1px solid #262f3f;border-radius:4px;padding:8px}
+.card .k{font-size:11.5px;color:#9ca3af;margin-bottom:4px}
+.card .v{font-size:15px;font-weight:600;font-family:Consolas,"Cascadia Mono",ui-monospace,monospace;color:#f3f4f6;line-height:1.25}
+.card .v small{font-size:11px;color:#9ca3af;font-weight:400;margin-left:2px}
+.card.ok .v{color:#e5e7eb}.card.bad .v{color:#f87171}.card.warn .v{color:#fbbf24}
+.pareto-wrap{background:#11151d;border:1px solid #262f3f;border-radius:4px;overflow-x:auto}
+.pareto-tbl{width:100%;border-collapse:collapse;font-size:11.5px;line-height:24px}
+.pareto-tbl th{text-align:left;padding:4px 6px;color:#9ca3af;font-weight:600;border-bottom:1px solid #262f3f;background:#171c26;white-space:nowrap}
+.pareto-tbl td{padding:4px 6px;color:#d1d5db;border-bottom:1px solid #1e2533;font-family:Consolas,"Cascadia Mono",ui-monospace,monospace;white-space:nowrap}
+.pareto-tbl td:first-child{font-family:"Microsoft YaHei UI","Segoe UI",system-ui,sans-serif}
+.pareto-tbl tr:last-child td{border-bottom:0}
+.pareto-tbl tr.pareto-sel{background:#172554}
+.pareto-tbl tr.pareto-sel td{color:#f3f4f6;font-weight:600}
+.pareto-tbl tr.pareto-sel td:first-child{box-shadow:inset 3px 0 0 #1d4ed8}
+.p-rec{display:inline-block;margin-left:4px;padding:0 4px;font-size:10.5px;line-height:16px;border-radius:4px;background:#1d4ed8;color:#fff;font-weight:600;vertical-align:1px}
+.pareto-note{padding:4px 8px;border-top:1px solid #262f3f;font-size:11.5px;color:#9ca3af}
+.coll{background:#11151d;border:1px solid #262f3f;border-left:3px solid #dc2626;border-radius:4px;padding:8px 10px;margin-bottom:8px;cursor:pointer}
+.coll:hover,.coll.hot{border-color:#dc2626;background:#211419}
+.coll-h{display:flex;justify-content:space-between;align-items:center;font-size:12px}
+.coll-h b{font-family:Consolas,"Cascadia Mono",ui-monospace,monospace;color:#fecaca;font-size:13px}
+.coll-h span{font-size:11px;color:#fca5a5;background:#2d1619;border-radius:4px;padding:1px 6px}
+.coll-m{font-family:Consolas,"Cascadia Mono",ui-monospace,monospace;font-size:11.5px;color:#d1d5db;margin-top:4px}
+.coll-r{font-size:11.5px;color:#9ca3af;margin-top:4px}
+.empty{background:#11151d;border:1px solid #262f3f;color:#9ca3af;border-radius:4px;padding:10px;font-size:12px;text-align:center}
+.ev{padding:6px 0 8px;border-bottom:1px solid #262f3f}
+.ev:last-of-type{border-bottom:none}
+.ev-t{margin-bottom:4px;font-size:12px;font-weight:600;color:#d1d5db}
+.ev ul{margin:0;padding-left:16px;color:#9ca3af;font-size:12px;line-height:1.6}
+.ev li{margin:2px 0}
+.pill{font-size:11.5px;font-weight:600;color:#d1d5db}
+.pill.green{color:#d1d5db}
+.pill.amber{color:#fbbf24}
+.tag{font-size:11px;padding:1px 6px;border-radius:4px;border:1px solid}
+.tag.red{color:#fca5a5;background:#2d1619;border-color:#7f1d1d}
+.tag.rose{color:#fda4af;background:#2d1619;border-color:#7f1d1d}
+.tag.blue{color:#d1d5db;background:#1f2937;border-color:#374151}
+.foot{font-size:11.5px;color:#9ca3af;line-height:1.55;margin-top:16px;padding-top:8px;border-top:1px solid #262f3f}
+@media (max-width:820px){main{grid-template-columns:1fr;grid-template-rows:1fr 44vh}.side{border-left:0;border-top:1px solid #262f3f}.hud-bl{max-width:calc(100% - 24px)}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div style="min-width:0">
+        <h1>Shell2Eprj v3.0 · esc_v1 四方案机电热 Pareto 协同报告</h1>
+        <div class="sub">基于一维集总热阻网络估算（误差带 ±138.37~±138.37°C，未实测标定，非 CFD）与参数化成本模型，共输出 0 个非支配 Pareto 前沿方案。 · 2026-12-30 21:56</div>
+      </div>
+    </div>
+    <div class="hd-right">
+      <div class="scene-switch" id="sceneSwitch"></div>
+      <div class="badge" id="compareBadge">单场景</div>
+    </div>
+  </header>
+  <main>
+    <section class="stage">
+      <div class="canvas-wrap"><canvas id="scene"></canvas></div>
+      <div class="toolbar">
+        <button data-view="iso" class="active">等轴测</button>
+        <button data-view="top">俯视图</button>
+        <button data-view="front">正视图</button>
+        <button data-view="side">侧视图</button>
+        <button data-view="reset">重置视角</button>
+      </div>
+      <div class="legend">
+        
+        <div><i style="background:#38bdf8"></i>正常器件</div>
+        <div><i style="background:#dc2626"></i>撞基板 / 撞壳</div>
+        <div><i style="background:#f59e0b"></i>限高区</div>
+        <div><i style="background:#06b6d4"></i>插拔/线束包络</div>
+        <div><i style="background:#94a3b8"></i>外壳线框</div>
+      </div>
+      <div class="hud-bl">
+        <div class="therm-scale" id="thermalScale">
+          <div class="therm-scale-h"><span>器件稳态热力场</span><span id="thermalAmbLbl">Ta 25°C</span></div>
+          <div class="therm-bar"></div>
+          <div class="therm-ticks"><span>25°C</span><span>50°C</span><span>70°C</span><span>90°C+</span></div>
+        </div>
+        <div class="clip-panel" id="clipPanel">
+          <div class="clip-hd"><span>三轴剖面透视</span><button id="clipReset" type="button">重置</button></div>
+          <label class="clip-row">X <input id="clipX" type="range" min="10" max="100" value="100"><span id="clipXv">100%</span></label>
+          <label class="clip-row">Y <input id="clipY" type="range" min="10" max="100" value="100"><span id="clipYv">100%</span></label>
+          <label class="clip-row">Z <input id="clipZ" type="range" min="10" max="100" value="100"><span id="clipZv">100%</span></label>
+        </div>
+        <div class="toggles">
+          
+          <button data-toggle="thermal" class="on">温度热力场：显示</button>
+          <button data-toggle="shell" class="on">外壳线框：显示</button>
+          <button data-toggle="regions" class="on">限高区：显示</button>
+          <button data-toggle="mating" class="on">插拔包络：显示</button>
+        </div>
+      </div>
+      <div class="info" id="info"><div class="hint">拖动旋转 · 滚轮缩放 · 点击器件查看尺寸与温升并复制坐标</div></div>
+    </section>
+    <aside class="side">
+      
+      <h2>检查指标</h2>
+      <div class="cards">
+        <div class="card"><div class="k">总器件数</div><div class="v" id="mComp">0</div></div>
+        <div class="card bad"><div class="k">碰撞数</div><div class="v" id="mColl">0</div></div>
+        <div class="card"><div class="k">总干涉体积</div><div class="v" id="mVol">0<small>mm³</small></div></div>
+        <div class="card ok"><div class="k">格式校验</div><div class="v" id="mFmt" style="font-size:13.5px">—</div></div>
+        <div class="card warn"><div class="k">客户端 DRC</div><div class="v" id="mDrc" style="font-size:13px">—</div></div>
+      </div>
+      <h2>热流与结构力学指标</h2><div class="cards"><div class="card bad"><div class="k">稳态最高结温 Tj,max</div><div class="v">532.3<small>°C</small></div></div><div class="card"><div class="k">壳内温升 / 烟囱流量</div><div class="v" style="font-size:13.5px">+322.4<small>°C</small> · 14.4<small>cm³/s</small></div></div><div class="card bad" style="grid-column:span 2"><div class="k">HDT 热变形风险状态</div><div class="v" style="font-size:13.5px">超限 (342.6/95°C)</div></div><div class="card ok"><div class="k">U 槽卡扣安全系数</div><div class="v">1.52×</div></div><div class="card ok"><div class="k">30N 顶盖挠度</div><div class="v">0.52<small>mm</small></div></div><div class="card" style="grid-column:span 2"><div class="k">阶梯缩体省体积</div><div class="v">—</div></div></div>
+      <h2>机电热多方案 Pareto 矩阵</h2><div class="pareto-wrap"><table class="pareto-tbl"><thead><tr><th>方案</th><th>工艺</th><th>体积 cm³</th><th>最高结温 °C</th><th>安全系数</th><th>单件 / 5000件</th></tr></thead><tbody><tr><td><span class="p-name">S1 极简阶梯缩体</span></td><td>SLA 9600</td><td>31.7</td><td>578.5</td><td>4.12</td><td>¥28.0 / ¥2.91</td></tr><tr><td><span class="p-name">S2 浮力烟囱风冷</span></td><td>MJF PA12</td><td>35.2</td><td>532.3</td><td>1.52</td><td>¥48.0 / ¥2.94</td></tr><tr><td><span class="p-name">S3 金属导热凸台</span></td><td>CNC AL6061</td><td>32.6</td><td>299.0</td><td>13.72</td><td>¥223.8 / ¥174.81</td></tr><tr><td><span class="p-name">S4 量产零滑块分型</span></td><td>FDM / 注塑过渡</td><td>37.1</td><td>545.8</td><td>2.71</td><td>¥22.0 / ¥2.95</td></tr></tbody></table><div class="pareto-note">量产开模盈亏拐点：约 216 件</div></div>
+      <h2>碰撞明细</h2>
+      <div id="collisionList"></div>
+      
+      <h2>证据分级</h2>
+      <div class="ev"><div class="ev-t"><span class="pill green">本地静态证据</span></div><ul><li>非支配 Pareto 前沿: </li><li>热分析口径: 1D 热阻网络经验估算（带 ±25% / ≥±2°C 误差带，未经红外/热电偶实测标定）</li><li>成本口径: 参数化参考估算（参考 docs/SOURCES.md）</li></ul></div><div class="ev"><div class="ev-t"><span class="pill amber">需客户端复核</span></div><ul><li>实际量产前需红外热像仪/热电偶实测标定与模具厂 DFM 核价</li></ul></div>
+      <div class="foot">几何尺寸、网格法向、热阻网络与结构挠度均来自工程计算结果，点击器件可查看毫米级包围盒。</div>
+    </aside>
+  </main>
+</div>
+<script>
+window.__SCENE_DATA__ = {"title":"Shell2Eprj v3.0 · esc_v1 四方案机电热 Pareto 协同报告","task":"WP11 四方案机电热 Pareto 协同分析 (esc_v1)","summary":"基于一维集总热阻网络估算（误差带 ±138.37~±138.37°C，未实测标定，非 CFD）与参数化成本模型，共输出 0 个非支配 Pareto 前沿方案。","generated_at":"2026-12-30 21:56","coverage_incomplete":false,"scenes":{"single":{"board_outline_mm":[[2.548,7.835000000000001],[61.111,7.835000000000001],[61.111,46.693],[2.548,46.693]],"pcb_thickness_mm":1.6,"components":[{"designator":"C1","min_x":12.47,"min_y":22.757,"min_z":1.6,"max_x":15.47,"max_y":25.757,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C2","min_x":12.47,"min_y":21.36,"min_z":1.6,"max_x":15.47,"max_y":24.36,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C3","min_x":15.581,"min_y":32.218,"min_z":1.6,"max_x":18.581,"max_y":35.218,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C4","min_x":14.184,"min_y":32.092,"min_z":1.6,"max_x":17.184,"max_y":35.092,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C5","min_x":14.248,"min_y":19.582,"min_z":1.6,"max_x":17.248,"max_y":22.582,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C6","min_x":12.978,"min_y":19.582,"min_z":1.6,"max_x":15.978,"max_y":22.582,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C7","min_x":26.186,"min_y":29.107,"min_z":1.6,"max_x":29.186,"max_y":32.107,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C8","min_x":26.296,"min_y":27.814,"min_z":1.6,"max_x":29.296,"max_y":30.814,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C9","min_x":26.289,"min_y":26.591,"min_z":1.6,"max_x":29.289,"max_y":29.591,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C10","min_x":26.337,"min_y":25.321,"min_z":1.6,"max_x":29.337,"max_y":28.321,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C11","min_x":15.137,"min_y":17.169,"min_z":1.6,"max_x":18.137,"max_y":20.169,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C12","min_x":23.519,"min_y":19.455,"min_z":1.6,"max_x":26.519,"max_y":22.455,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C13","min_x":27.075,"min_y":37.997,"min_z":1.6,"max_x":30.075,"max_y":40.997,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C14","min_x":26.821,"min_y":31.52,"min_z":1.6,"max_x":29.821,"max_y":34.52,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C16","min_x":15.01,"min_y":38.759,"min_z":1.6,"max_x":18.01,"max_y":41.759,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C17","min_x":26.313,"min_y":24.027,"min_z":1.6,"max_x":29.313,"max_y":27.027,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C18","min_x":49.427,"min_y":22.376,"min_z":1.6,"max_x":52.427,"max_y":25.376,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C19","min_x":49.173,"min_y":26.313,"min_z":1.6,"max_x":52.173,"max_y":29.313,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C21","min_x":46.633,"min_y":32.536,"min_z":1.6,"max_x":49.633,"max_y":35.536,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C22","min_x":46.633,"min_y":33.806,"min_z":1.6,"max_x":49.633,"max_y":36.806,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C23","min_x":46.622,"min_y":35.111,"min_z":1.6,"max_x":49.622,"max_y":38.111,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C24","min_x":45.363,"min_y":28.091,"min_z":1.6,"max_x":48.363,"max_y":31.091,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C25","min_x":45.45,"min_y":25.501,"min_z":1.6,"max_x":48.45,"max_y":28.501,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C26","min_x":45.363,"min_y":30.631,"min_z":1.6,"max_x":48.363,"max_y":33.631,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C27","min_x":32.647,"min_y":21.725,"min_z":1.6,"max_x":35.647,"max_y":24.725,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C28","min_x":34.822,"min_y":21.741,"min_z":1.6,"max_x":37.822,"max_y":24.741,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C29","min_x":35.203,"min_y":17.677,"min_z":1.6,"max_x":38.203,"max_y":20.677,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C30","min_x":28.735,"min_y":19.324,"min_z":1.6,"max_x":31.735,"max_y":22.324,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C33","min_x":14.19,"min_y":14.675,"min_z":1.6,"max_x":17.19,"max_y":17.675,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C34","min_x":40.816,"min_y":25.262,"min_z":1.6,"max_x":43.816,"max_y":28.262,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C35","min_x":35.584,"min_y":26.059,"min_z":1.6,"max_x":38.584,"max_y":29.059,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C36","min_x":24.916,"min_y":19.455,"min_z":1.6,"max_x":27.916,"max_y":22.455,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C37","min_x":43.943,"min_y":33.278,"min_z":1.6,"max_x":46.943,"max_y":36.278,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C38","min_x":38.355,"min_y":35.437,"min_z":1.6,"max_x":41.355,"max_y":38.437,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C39","min_x":39.625,"min_y":35.437,"min_z":1.6,"max_x":42.625,"max_y":38.437,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C40","min_x":23.804,"min_y":14.151,"min_z":1.6,"max_x":26.804,"max_y":17.151,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C41","min_x":25.049,"min_y":11.842,"min_z":1.6,"max_x":28.049,"max_y":14.842,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C42","min_x":26.503,"min_y":16.724,"min_z":1.6,"max_x":29.503,"max_y":19.724,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C43","min_x":24.662,"min_y":38.632,"min_z":1.6,"max_x":27.662,"max_y":41.632,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C44","min_x":45.49,"min_y":22.884,"min_z":1.6,"max_x":48.49,"max_y":25.884,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C46","min_x":18.566,"min_y":15.391,"min_z":1.6,"max_x":21.566,"max_y":18.391,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C47","min_x":30.885,"min_y":24.916,"min_z":1.6,"max_x":33.885,"max_y":27.916,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C48","min_x":32.216,"min_y":11.874,"min_z":1.6,"max_x":35.216,"max_y":14.874,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C49","min_x":32.203,"min_y":14.537,"min_z":1.6,"max_x":35.203,"max_y":17.537,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"D1","min_x":45.871,"min_y":18.566,"min_z":1.6,"max_x":48.871,"max_y":21.566,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"D2","min_x":52.093,"min_y":30.602,"min_z":1.6,"max_x":55.093,"max_y":33.602,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"L2","min_x":38.886,"min_y":18.82,"min_z":1.6,"max_x":41.886,"max_y":21.82,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Q1","min_x":47.792,"min_y":15.977,"min_z":1.6,"max_x":50.792,"max_y":18.977,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Q2","min_x":48.046,"min_y":25.013,"min_z":1.6,"max_x":51.046,"max_y":28.013,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Q3","min_x":41.002,"min_y":15.977,"min_z":1.6,"max_x":44.002,"max_y":18.977,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Q4","min_x":41.256,"min_y":25.013,"min_z":1.6,"max_x":44.256,"max_y":28.013,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Q5","min_x":14.671,"min_y":15.906,"min_z":1.6,"max_x":17.671,"max_y":18.906,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Q6","min_x":14.477,"min_y":24.863,"min_z":1.6,"max_x":17.477,"max_y":27.863,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Q7","min_x":21.148,"min_y":15.974,"min_z":1.6,"max_x":24.148,"max_y":18.974,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Q8","min_x":21.081,"min_y":24.931,"min_z":1.6,"max_x":24.081,"max_y":27.931,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Q9","min_x":27.752,"min_y":15.936,"min_z":1.6,"max_x":30.752,"max_y":18.936,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Q10","min_x":34.349,"min_y":25.08,"min_z":1.6,"max_x":37.349,"max_y":28.08,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Q11","min_x":34.423,"min_y":15.945,"min_z":1.6,"max_x":37.423,"max_y":18.945,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Q12","min_x":27.717,"min_y":24.938,"min_z":1.6,"max_x":30.717,"max_y":27.938,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R1","min_x":49.137,"min_y":20.279,"min_z":1.6,"max_x":52.137,"max_y":23.279,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R2","min_x":46.597,"min_y":20.279,"min_z":1.6,"max_x":49.597,"max_y":23.279,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R3","min_x":39.739,"min_y":20.279,"min_z":1.6,"max_x":42.739,"max_y":23.279,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R4","min_x":49.173,"min_y":29.488,"min_z":1.6,"max_x":52.173,"max_y":32.488,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R5","min_x":42.279,"min_y":20.279,"min_z":1.6,"max_x":45.279,"max_y":23.279,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R6","min_x":42.449,"min_y":29.637,"min_z":1.6,"max_x":45.449,"max_y":32.637,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R7","min_x":15.779,"min_y":20.493,"min_z":1.6,"max_x":18.779,"max_y":23.493,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R8","min_x":15.652,"min_y":29.383,"min_z":1.6,"max_x":18.652,"max_y":32.383,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R9","min_x":22.376,"min_y":20.471,"min_z":1.6,"max_x":25.376,"max_y":23.471,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R10","min_x":22.321,"min_y":29.453,"min_z":1.6,"max_x":25.321,"max_y":32.453,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R11","min_x":28.98,"min_y":20.471,"min_z":1.6,"max_x":31.98,"max_y":23.471,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R12","min_x":35.591,"min_y":29.51,"min_z":1.6,"max_x":38.591,"max_y":32.51,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R13","min_x":35.711,"min_y":20.471,"min_z":1.6,"max_x":38.711,"max_y":23.471,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R14","min_x":29.107,"min_y":29.234,"min_z":1.6,"max_x":32.107,"max_y":32.234,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R15","min_x":13.366,"min_y":20.493,"min_z":1.6,"max_x":16.366,"max_y":23.493,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R16","min_x":19.843,"min_y":20.366,"min_z":1.6,"max_x":22.843,"max_y":23.366,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R17","min_x":46.854,"min_y":29.438,"min_z":1.6,"max_x":49.854,"max_y":32.438,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R18","min_x":40.12,"min_y":29.55,"min_z":1.6,"max_x":43.12,"max_y":32.55,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R19","min_x":19.918,"min_y":29.458,"min_z":1.6,"max_x":22.918,"max_y":32.458,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R20","min_x":13.239,"min_y":29.383,"min_z":1.6,"max_x":16.239,"max_y":32.383,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R21","min_x":29.409,"min_y":17.712,"min_z":1.6,"max_x":32.409,"max_y":20.712,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R22","min_x":26.948,"min_y":19.582,"min_z":1.6,"max_x":29.948,"max_y":22.582,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R23","min_x":33.178,"min_y":29.51,"min_z":1.6,"max_x":36.178,"max_y":32.51,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R24","min_x":30.047,"min_y":19.37,"min_z":1.6,"max_x":33.047,"max_y":22.37,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R25","min_x":26.574,"min_y":29.256,"min_z":1.6,"max_x":29.574,"max_y":32.256,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R26","min_x":26.447,"min_y":20.239,"min_z":1.6,"max_x":29.447,"max_y":23.239,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R27","min_x":33.178,"min_y":20.239,"min_z":1.6,"max_x":36.178,"max_y":23.239,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R28","min_x":33.806,"min_y":25.932,"min_z":1.6,"max_x":36.806,"max_y":28.932,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R29","min_x":12.952,"min_y":14.668,"min_z":1.6,"max_x":15.952,"max_y":17.668,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R30","min_x":18.089,"min_y":13.431,"min_z":1.6,"max_x":21.089,"max_y":16.431,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R31","min_x":15.479,"min_y":14.73,"min_z":1.6,"max_x":18.479,"max_y":17.73,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R32","min_x":12.724,"min_y":24.662,"min_z":1.6,"max_x":15.724,"max_y":27.662,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R33","min_x":26.598,"min_y":14.151,"min_z":1.6,"max_x":29.598,"max_y":17.151,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R34","min_x":25.125,"min_y":14.09,"min_z":1.6,"max_x":28.125,"max_y":17.09,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R35","min_x":23.773,"min_y":11.835,"min_z":1.6,"max_x":26.773,"max_y":14.835,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R36","min_x":26.313,"min_y":11.835,"min_z":1.6,"max_x":29.313,"max_y":14.835,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R37","min_x":23.709,"min_y":16.597,"min_z":1.6,"max_x":26.709,"max_y":19.597,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R38","min_x":25.17,"min_y":16.661,"min_z":1.6,"max_x":28.17,"max_y":19.661,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R39","min_x":53.737,"min_y":30.21,"min_z":1.6,"max_x":56.737,"max_y":33.21,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R40","min_x":53.673,"min_y":31.435,"min_z":1.6,"max_x":56.673,"max_y":34.435,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R41","min_x":19.492,"min_y":13.435,"min_z":1.6,"max_x":22.492,"max_y":16.435,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R42","min_x":20.883,"min_y":13.431,"min_z":1.6,"max_x":23.883,"max_y":16.431,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R43","min_x":21.471,"min_y":15.233,"min_z":1.6,"max_x":24.471,"max_y":18.233,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R44","min_x":36.346,"min_y":31.393,"min_z":1.6,"max_x":39.346,"max_y":34.393,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"GND","min_x":54.111,"min_y":22.787,"min_z":1.6,"max_x":57.111,"max_y":25.787,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"+3.3V","min_x":14.883,"min_y":39.648,"min_z":1.6,"max_x":17.883,"max_y":42.648,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"DIO","min_x":13.505,"min_y":39.693,"min_z":1.6,"max_x":16.505,"max_y":42.693,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"CLK","min_x":12.089,"min_y":39.648,"min_z":1.6,"max_x":15.089,"max_y":42.648,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"TP5","min_x":27.71,"min_y":17.169,"min_z":1.6,"max_x":30.71,"max_y":20.169,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"PVDD","min_x":36.906,"min_y":39.312,"min_z":1.6,"max_x":39.906,"max_y":42.312,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"SHA","min_x":6.548,"min_y":35.629,"min_z":1.6,"max_x":9.548,"max_y":38.629,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"SHB","min_x":6.597,"min_y":25.088,"min_z":1.6,"max_x":9.597,"max_y":28.088,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"SHC","min_x":6.628,"min_y":14.629,"min_z":1.6,"max_x":9.628,"max_y":17.629,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"+10V","min_x":35.584,"min_y":39.267,"min_z":1.6,"max_x":38.584,"max_y":42.267,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"TH","min_x":54.111,"min_y":27.74,"min_z":1.6,"max_x":57.111,"max_y":30.74,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"+5V","min_x":54.111,"min_y":25.2,"min_z":1.6,"max_x":57.111,"max_y":28.2,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"+","min_x":52.27,"min_y":14.552,"min_z":1.6,"max_x":55.27,"max_y":17.552,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"-","min_x":52.315,"min_y":35.981,"min_z":1.6,"max_x":55.315,"max_y":38.981,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"TP22","min_x":12.052,"min_y":26.467,"min_z":1.6,"max_x":15.052,"max_y":29.467,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U1","min_x":20.09,"min_y":35.203,"min_z":1.6,"max_x":23.09,"max_y":38.203,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U2","min_x":32.639,"min_y":17.712,"min_z":1.6,"max_x":35.639,"max_y":20.712,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U3","min_x":19.391,"min_y":26.044,"min_z":1.6,"max_x":22.391,"max_y":29.044,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U4","min_x":30.758,"min_y":27.456,"min_z":1.6,"max_x":33.758,"max_y":30.456,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U9","min_x":38.197,"min_y":25.262,"min_z":1.6,"max_x":41.197,"max_y":28.262,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U10","min_x":42.882,"min_y":36.252,"min_z":1.6,"max_x":45.882,"max_y":39.252,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"X1","min_x":19.201,"min_y":18.058,"min_z":1.6,"max_x":22.201,"max_y":21.058,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"TP23","min_x":6.573,"min_y":35.681,"min_z":1.6,"max_x":9.573,"max_y":38.681,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"TP24","min_x":6.684,"min_y":25.014,"min_z":1.6,"max_x":9.684,"max_y":28.014,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"TP25","min_x":6.652,"min_y":14.599,"min_z":1.6,"max_x":9.652,"max_y":17.599,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C15","min_x":25.082,"min_y":33.154,"min_z":1.6,"max_x":28.082,"max_y":36.154,"max_z":3.2,"volume_mm3":0.0,"status":"ok"}],"height_regions":[],"collisions":[],"shell_bbox_mm":null,"mating_overlays":[],"metrics":{"component_count":129,"collision_count":0,"substrate_count":0,"shell_count":0,"mating_clash_count":0,"total_volume_mm3":0.0,"format_ok":false,"format_text":"未执行","drc_ok":false,"drc_text":"未执行"}}},"compare":null,"shell_meshes":null,"thermal":{"component_temps_c":{"C1":455.85,"C2":455.85,"C3":455.85,"C4":455.85,"C5":455.85,"C6":455.85,"C7":455.85,"C8":455.85,"C9":455.85,"C10":455.85,"C11":455.85,"C12":455.85,"C13":455.85,"C14":455.85,"C16":455.85,"C17":455.85,"C18":455.85,"C19":455.85,"C21":455.85,"C22":455.85,"C23":455.85,"C24":455.85,"C25":455.85,"C26":455.85,"C27":455.85,"C28":455.85,"C29":455.85,"C30":455.85,"C33":455.85,"C34":455.85,"C35":455.85,"C36":455.85,"C37":455.85,"C38":455.85,"C39":455.85,"C40":455.85,"C41":455.85,"C42":455.85,"C43":455.85,"C44":455.85,"C46":455.85,"C47":455.85,"C48":455.85,"C49":455.85,"D1":490.4,"D2":532.28,"L2":487.9,"Q1":494.02,"Q2":494.02,"Q3":494.02,"Q4":494.02,"Q5":494.02,"Q6":494.02,"Q7":494.02,"Q8":494.02,"Q9":494.02,"Q10":494.02,"Q11":494.02,"Q12":494.02,"R1":455.85,"R2":455.85,"R3":455.85,"R4":455.85,"R5":455.85,"R6":455.85,"R7":455.85,"R8":455.85,"R9":455.85,"R10":455.85,"R11":455.85,"R12":455.85,"R13":455.85,"R14":455.85,"R15":455.85,"R16":455.85,"R17":455.85,"R18":455.85,"R19":455.85,"R20":455.85,"R21":455.85,"R22":455.85,"R23":455.85,"R24":455.85,"R25":455.85,"R26":455.85,"R27":455.85,"R28":455.85,"R29":455.85,"R30":455.85,"R31":455.85,"R32":455.85,"R33":455.85,"R34":455.85,"R35":455.85,"R36":455.85,"R37":455.85,"R38":455.85,"R39":455.85,"R40":455.85,"R41":455.85,"R42":455.85,"R43":455.85,"R44":455.85,"GND":455.85,"+3.3V":455.85,"DIO":455.85,"CLK":455.85,"TP5":455.85,"PVDD":455.85,"SHA":455.85,"SHB":455.85,"SHC":455.85,"+10V":455.85,"TH":455.85,"+5V":455.85,"+":455.85,"-":455.85,"TP22":455.85,"U1":476.51,"U2":491.7,"U3":480.82,"U4":492.71,"U9":491.7,"U10":520.08,"X1":455.85,"TP23":455.85,"TP24":455.85,"TP25":455.85,"C15":455.85},"component_powers_w":{},"hotspots":[{"designator":"D2","temp_c":532.28,"power_w":null},{"designator":"U10","temp_c":520.08,"power_w":null},{"designator":"Q1","temp_c":494.02,"power_w":null}],"t_ambient_c":25.0,"t_air_internal_c":347.4,"air_rise_c":322.4,"max_junction_c":532.28,"max_wall_c":342.57,"material_hdt_c":95.0,"chimney_flow_cm3_s":14.45,"total_power_w":36.38,"hdt_cls":"bad","hdt_text":"超限 (342.6/95°C)"},"evidence":{"local_static":["非支配 Pareto 前沿: ","热分析口径: 1D 热阻网络经验估算（带 ±25% / ≥±2°C 误差带，未经红外/热电偶实测标定）","成本口径: 参数化参考估算（参考 docs/SOURCES.md）"],"client_required":["实际量产前需红外热像仪/热电偶实测标定与模具厂 DFM 核价"]}};
+(function(){
+'use strict';
+var DATA = window.__SCENE_DATA__;
+var HAS_MESH = !!(DATA.shell_meshes && Object.keys(DATA.shell_meshes).length);
+var HAS_THERMAL = !!DATA.thermal;
+var canvas = document.getElementById('scene');
+var wrap = canvas.parentElement;
+var ctx = canvas.getContext('2d');
+var W = 0, H = 0, scale = 1, cam = 1, bnd = null;
+var state = {
+  key: DATA.scenes.before ? 'before' : (DATA.scenes.after ? 'after' : 'single'),
+  yaw: -0.85,
+  pitch: 0.95,
+  zoom: 1,
+  showMesh: HAS_MESH,
+  showThermal: HAS_THERMAL,
+  showShell: !HAS_MESH,
+  showRegions: true,
+  showMating: true,
+  hover: null,
+  selected: null,
+  t: 0,
+  clipX: 1.0,
+  clipY: 1.0,
+  clipZ: 1.0,
+  copyMsg: ''
+};
+var VIEWS = { iso: [-0.85, 0.95], top: [0, 0.001], front: [0, 1.54], side: [1.5708, 1.54] };
+
+function esc(str){
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function scene(){ return DATA.scenes[state.key]; }
+function setText(id, value){ var el = document.getElementById(id); if (el) el.textContent = value; }
+
+function syncThermalScale(){
+  var el = document.getElementById('thermalScale');
+  if (!el) return;
+  if (HAS_THERMAL && state.showThermal){
+    el.classList.add('show');
+    var amb = document.getElementById('thermalAmbLbl');
+    if (amb && DATA.thermal.t_air_internal_c != null){
+      amb.textContent = '壳内 ' + Number(DATA.thermal.t_air_internal_c).toFixed(1) + '°C';
+    }
+  } else {
+    el.classList.remove('show');
+  }
+}
+
+function thermalRgb(tempC){
+  var t = Number(tempC);
+  if (!isFinite(t) || t <= 25) return [37, 99, 235];
+  var u;
+  if (t <= 50){
+    u = (t - 25) / 25;
+    return [Math.round(37 + (16 - 37) * u), Math.round(99 + (185 - 99) * u), Math.round(235 + (129 - 235) * u)];
+  }
+  if (t <= 70){
+    u = (t - 50) / 20;
+    return [Math.round(16 + (245 - 16) * u), Math.round(185 + (158 - 185) * u), Math.round(129 + (11 - 129) * u)];
+  }
+  if (t < 90){
+    u = (t - 70) / 20;
+    return [Math.round(245 + (220 - 245) * u), Math.round(158 + (38 - 158) * u), Math.round(11 + (38 - 11) * u)];
+  }
+  return [220, 38, 38];
+}
+
+function thermalRgba(tempC, alpha){
+  var c = thermalRgb(tempC);
+  return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + alpha + ')';
+}
+
+function getCompTemp(des){
+  if (!HAS_THERMAL) return null;
+  var map = DATA.thermal.component_temps_c || {};
+  if (Object.prototype.hasOwnProperty.call(map, des)) return Number(map[des]);
+  if (DATA.thermal.t_air_internal_c != null) return Number(DATA.thermal.t_air_internal_c);
+  return 25.0;
+}
+
+function getCompPower(des){
+  if (!HAS_THERMAL) return null;
+  var map = DATA.thermal.component_powers_w || {};
+  return Object.prototype.hasOwnProperty.call(map, des) ? Number(map[des]) : null;
+}
+
+function bounds(s){
+  var mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+  function add(p){ for (var i = 0; i < 3; i++){ if (p[i] < mn[i]) mn[i] = p[i]; if (p[i] > mx[i]) mx[i] = p[i]; } }
+  var th = s.pcb_thickness_mm || 1.6;
+  (s.board_outline_mm || []).forEach(function(p){ add([p[0], p[1], 0]); add([p[0], p[1], th]); });
+  (s.components || []).forEach(function(c){ add([c.min_x, c.min_y, c.min_z]); add([c.max_x, c.max_y, c.max_z]); });
+  (s.height_regions || []).forEach(function(r){ add([r.x_mm, r.y_mm, 0]); add([r.x_mm + r.w_mm, r.y_mm + r.h_mm, r.ceiling_z_mm]); });
+  if (s.shell_bbox_mm){ add(s.shell_bbox_mm.min); add(s.shell_bbox_mm.max); }
+  if (HAS_MESH){
+    Object.keys(DATA.shell_meshes).forEach(function(k){
+      var mb = DATA.shell_meshes[k] && DATA.shell_meshes[k].bbox;
+      if (mb && mb.min && mb.max){ add(mb.min); add(mb.max); }
+    });
+  }
+  if (!isFinite(mn[0])){ mn = [0, 0, 0]; mx = [50, 50, 20]; }
+  return { mn: mn, mx: mx, c: [(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2], r: Math.max(1, Math.hypot(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]) / 2) };
+}
+
+function fit(){
+  var dpr = window.devicePixelRatio || 1;
+  W = Math.max(320, wrap.clientWidth); H = Math.max(240, wrap.clientHeight);
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  bnd = bounds(scene());
+  scale = Math.min(W, H) / (bnd.r * 2.7);
+  cam = bnd.r * 4.0;
+}
+
+function rot(p){
+  var x = p[0] - bnd.c[0], y = p[1] - bnd.c[1], z = p[2] - bnd.c[2];
+  var cy = Math.cos(state.yaw), sy = Math.sin(state.yaw);
+  var x1 = x * cy - y * sy, y1 = x * sy + y * cy;
+  var cp = Math.cos(state.pitch), sp = Math.sin(state.pitch);
+  return { x: x1, y: y1 * cp - z * sp, z: y1 * sp + z * cp };
+}
+
+function rotN(nx, ny, nz){
+  var cy = Math.cos(state.yaw), sy = Math.sin(state.yaw);
+  var x1 = nx * cy - ny * sy, y1 = nx * sy + ny * cy;
+  var cp = Math.cos(state.pitch), sp = Math.sin(state.pitch);
+  return { x: x1, y: y1 * cp - nz * sp, z: y1 * sp + nz * cp };
+}
+
+function proj(p){
+  var q = rot(p), k = scale * state.zoom;
+  var persp = cam / Math.max(cam * 0.35, cam - q.z);
+  return { x: W / 2 + q.x * k * persp, y: H / 2 - q.y * k * persp, z: q.z };
+}
+
+function clipPolyMax(poly, axis, limit){
+  if (!poly || !poly.length) return [];
+  var out = [], n = poly.length;
+  for (var i = 0; i < n; i++){
+    var a = poly[i], b = poly[(i + 1) % n];
+    var ina = a[axis] <= limit, inb = b[axis] <= limit;
+    if (ina && inb){
+      out.push(b);
+    } else if (ina && !inb){
+      var t1 = (limit - a[axis]) / (b[axis] - a[axis]);
+      out.push([a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1, a[2] + (b[2] - a[2]) * t1]);
+    } else if (!ina && inb){
+      var t2 = (limit - a[axis]) / (b[axis] - a[axis]);
+      out.push([a[0] + (b[0] - a[0]) * t2, a[1] + (b[1] - a[1]) * t2, a[2] + (b[2] - a[2]) * t2]);
+      out.push(b);
+    }
+  }
+  return out;
+}
+
+function addFace(list, pts, opt){
+  var depth = 0;
+  for (var i = 0; i < pts.length; i++) depth += rot(pts[i]).z;
+  depth /= pts.length;
+  list.push({ sp: pts.map(proj), depth: depth, fill: opt.fill, stroke: opt.stroke, lw: opt.lw || 1, dash: opt.dash });
+}
+
+function boxFaces(mn, mx){
+  var x0 = mn[0], y0 = mn[1], z0 = mn[2], x1 = mx[0], y1 = mx[1], z1 = mx[2];
+  var v = [[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]];
+  var idx = [[0,1,2,3],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]];
+  return idx.map(function(f){ return f.map(function(i){ return v[i]; }); });
+}
+
+function statusText(s){
+  if (s === 'collision_substrate') return '撞基板';
+  if (s === 'collision_shell') return '撞壳/超高';
+  return '正常';
+}
+
+function addShellMeshes(F, limX, limY, limZ){
+  if (!HAS_MESH || !state.showMesh) return;
+  var LX = -0.36, LY = 0.58, LZ = 0.73;
+  Object.keys(DATA.shell_meshes).forEach(function(key){
+    var m = DATA.shell_meshes[key];
+    if (!m || !m.verts || !m.normals) return;
+    var isTop = m.role === 'top';
+    var baseR = isTop ? 64 : 148;
+    var baseG = isTop ? 172 : 163;
+    var baseB = isTop ? 228 : 184;
+    var alpha = isTop ? 0.28 : 0.55;
+    var strokeCol = isTop ? 'rgba(125,211,252,0.18)' : 'rgba(148,163,184,0.22)';
+    var vs = m.verts, ns = m.normals, triCount = (vs.length / 9) | 0;
+    for (var t = 0; t < triCount; t++){
+      var vi = t * 9, ni = t * 3;
+      var x0 = vs[vi], y0 = vs[vi + 1], z0 = vs[vi + 2];
+      var x1 = vs[vi + 3], y1 = vs[vi + 4], z1 = vs[vi + 5];
+      var x2 = vs[vi + 6], y2 = vs[vi + 7], z2 = vs[vi + 8];
+      if (x0 > limX && x1 > limX && x2 > limX) continue;
+      if (y0 > limY && y1 > limY && y2 > limY) continue;
+      if (z0 > limZ && z1 > limZ && z2 > limZ) continue;
+      var pts;
+      if (x0 <= limX && x1 <= limX && x2 <= limX &&
+          y0 <= limY && y1 <= limY && y2 <= limY &&
+          z0 <= limZ && z1 <= limZ && z2 <= limZ){
+        pts = [[x0, y0, z0], [x1, y1, z1], [x2, y2, z2]];
+      } else {
+        pts = clipPolyMax([[x0, y0, z0], [x1, y1, z1], [x2, y2, z2]], 0, limX);
+        if (pts.length >= 3) pts = clipPolyMax(pts, 1, limY);
+        if (pts.length >= 3) pts = clipPolyMax(pts, 2, limZ);
+        if (pts.length < 3) continue;
+      }
+      var vn = rotN(ns[ni], ns[ni + 1], ns[ni + 2]);
+      var dot = vn.x * LX + vn.y * LY + vn.z * LZ;
+      var shade = vn.z >= 0 ? (0.44 + 0.56 * Math.max(0, dot)) : (0.30 + 0.38 * Math.max(0, -dot));
+      var r = Math.min(255, Math.round(baseR * shade));
+      var g = Math.min(255, Math.round(baseG * shade));
+      var b = Math.min(255, Math.round(baseB * shade));
+      addFace(F, pts, {
+        fill: 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')',
+        stroke: strokeCol,
+        lw: 0.55
+      });
+    }
+  });
+}
+
+function drawHotspots(s, limX, limY, limZ){
+  if (!HAS_THERMAL || !state.showThermal) return;
+  var hs = DATA.thermal.hotspots || [];
+  if (!hs.length) return;
+  var compMap = {};
+  (s.components || []).forEach(function(c){ compMap[c.designator] = c; });
+  ctx.save();
+  ctx.font = '600 11.5px Consolas, "Cascadia Mono", ui-monospace, monospace';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  hs.forEach(function(h, idx){
+    var c = compMap[h.designator];
+    if (!c) return;
+    var cx = (c.min_x + c.max_x) / 2, cy = (c.min_y + c.max_y) / 2, cz = c.max_z;
+    if (c.min_x > limX || c.min_y > limY || c.min_z > limZ) return;
+    var anchor = proj([Math.min(cx, limX), Math.min(cy, limY), Math.min(cz, limZ) + 1.2]);
+    var label = h.designator + ' ' + Number(h.temp_c).toFixed(1) + '°C';
+    var tw = ctx.measureText(label).width;
+    var bx = anchor.x - tw / 2 - 6, by = anchor.y - 16 - (idx === 0 ? 2 : 0), bw = tw + 12, bh = 20;
+    ctx.fillStyle = 'rgba(17,21,29,0.92)';
+    ctx.strokeStyle = thermalRgba(h.temp_c, 1);
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.rect(bx, by, bw, bh);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f3f4f6';
+    ctx.fillText(label, bx + 6, by + bh / 2 + 0.5);
+  });
+  ctx.restore();
+}
+
+function draw(){
+  state.t += 0.016;
+  if (!bnd) fit();
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#11151d';
+  ctx.fillRect(0, 0, W, H);
+
+  var s = scene(), F = [], th = s.pcb_thickness_mm || 1.6;
+  var limX = bnd.mn[0] + (bnd.mx[0] - bnd.mn[0]) * state.clipX + 0.05;
+  var limY = bnd.mn[1] + (bnd.mx[1] - bnd.mn[1]) * state.clipY + 0.05;
+  var limZ = bnd.mn[2] + (bnd.mx[2] - bnd.mn[2]) * state.clipZ + 0.05;
+
+  var outline = s.board_outline_mm || [];
+  if (outline.length >= 3){
+    var topPoly = clipPolyMax(clipPolyMax(outline.map(function(p){ return [p[0], p[1], th]; }), 0, limX), 1, limY);
+    var botPoly = clipPolyMax(clipPolyMax(outline.map(function(p){ return [p[0], p[1], 0]; }), 0, limX), 1, limY);
+    if (th <= limZ && topPoly.length >= 3){
+      addFace(F, topPoly, { fill: 'rgba(21,128,61,0.52)', stroke: '#22c55e', lw: 1.4 });
+    }
+    if (0 <= limZ && botPoly.length >= 3){
+      addFace(F, botPoly, { fill: 'rgba(20,83,45,0.74)', stroke: '#16a34a', lw: 1.1 });
+    }
+    for (var i = 0; i < outline.length; i++){
+      var a = outline[i], b = outline[(i + 1) % outline.length];
+      var wall = clipPolyMax(clipPolyMax(clipPolyMax([[a[0],a[1],0],[b[0],b[1],0],[b[0],b[1],th],[a[0],a[1],th]], 0, limX), 1, limY), 2, limZ);
+      if (wall.length >= 3){
+        addFace(F, wall, { fill: 'rgba(22,101,52,0.78)', stroke: '#15803d', lw: 1 });
+      }
+    }
+  }
+
+  if (state.showRegions){
+    (s.height_regions || []).forEach(function(r){
+      var mn = [r.x_mm, r.y_mm, 0], mx = [r.x_mm + r.w_mm, r.y_mm + r.h_mm, r.ceiling_z_mm];
+      boxFaces(mn, mx).forEach(function(pts, k){
+        addFace(F, pts, { fill: k === 1 ? 'rgba(245,158,11,0.14)' : 'rgba(245,158,11,0.05)', stroke: '#f59e0b', lw: 1, dash: [4,4] });
+      });
+    });
+  }
+
+  if (state.showMating){
+    (s.mating_overlays || []).forEach(function(ov){
+      var isClash = !!ov.clash;
+      var fill = isClash ? 'rgba(249,115,22,0.22)' : 'rgba(6,182,212,0.12)';
+      var stroke = isClash ? '#f97316' : '#06b6d4';
+      boxFaces(ov.min, ov.max).forEach(function(pts){
+        addFace(F, pts, { fill: fill, stroke: stroke, lw: isClash ? 2.0 : 1.0, dash: [3,3] });
+      });
+    });
+  }
+
+  var useThermal = HAS_THERMAL && state.showThermal;
+  (s.components || []).forEach(function(c){
+    if (c.min_x > limX || c.min_y > limY || c.min_z > limZ) return;
+    var cx1 = Math.min(c.max_x, limX), cy1 = Math.min(c.max_y, limY), cz1 = Math.min(c.max_z, limZ);
+    var fill, stroke, lw, dash = null, st = c.status;
+    var hi = c.designator === state.hover || c.designator === state.selected;
+    if (useThermal){
+      var tc = getCompTemp(c.designator);
+      fill = thermalRgba(tc, hi ? 0.92 : 0.78);
+      stroke = (st === 'collision_substrate' || st === 'collision_shell') ? '#fecaca' : thermalRgba(tc, 1.0);
+      lw = (st === 'collision_substrate' || st === 'collision_shell') ? 2.6 : (hi ? 2.2 : 1.2);
+      if (st === 'collision_substrate' || st === 'collision_shell') dash = [4, 2];
+    } else if (st === 'collision_substrate'){
+      fill = 'rgba(220,38,38,0.48)'; stroke = '#dc2626'; lw = 2.6;
+    } else if (st === 'collision_shell'){
+      fill = 'rgba(220,38,38,0.44)'; stroke = '#ef4444'; lw = 2.6;
+    } else {
+      fill = hi ? 'rgba(29,78,216,0.78)' : 'rgba(56,189,248,0.48)';
+      stroke = hi ? '#93c5fd' : '#38bdf8'; lw = hi ? 2.2 : 1.2;
+    }
+    var sel = c.designator === state.selected;
+    boxFaces([c.min_x, c.min_y, c.min_z], [cx1, cy1, cz1]).forEach(function(pts){
+      addFace(F, pts, { fill: fill, stroke: sel ? '#f8fafc' : stroke, lw: sel ? 3.0 : lw, dash: dash });
+    });
+  });
+
+  addShellMeshes(F, limX, limY, limZ);
+
+  F.sort(function(a, b){ return a.depth - b.depth; });
+  F.forEach(function(f){
+    ctx.beginPath();
+    f.sp.forEach(function(p, i){ if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); });
+    ctx.closePath();
+    if (f.fill){ ctx.fillStyle = f.fill; ctx.fill(); }
+    if (f.stroke){
+      ctx.strokeStyle = f.stroke; ctx.lineWidth = f.lw;
+      ctx.setLineDash(f.dash || []); ctx.stroke(); ctx.setLineDash([]);
+    }
+  });
+
+  if (state.showShell && s.shell_bbox_mm){
+    var b = s.shell_bbox_mm, x0 = b.min[0], y0 = b.min[1], z0 = b.min[2];
+    var x1 = Math.max(x0 + 0.5, Math.min(b.max[0], limX));
+    var y1 = Math.max(y0 + 0.5, Math.min(b.max[1], limY));
+    var z1 = Math.max(z0 + 0.5, Math.min(b.max[2], limZ));
+    var edges = [
+      [[x0,y0,z0],[x1,y0,z0]], [[x1,y0,z0],[x1,y1,z0]], [[x1,y1,z0],[x0,y1,z0]], [[x0,y1,z0],[x0,y0,z0]],
+      [[x0,y0,z1],[x1,y0,z1]], [[x1,y0,z1],[x1,y1,z1]], [[x1,y1,z1],[x0,y1,z1]], [[x0,y1,z1],[x0,y0,z1]],
+      [[x0,y0,z0],[x0,y0,z1]], [[x1,y0,z0],[x1,y0,z1]], [[x1,y1,z0],[x1,y1,z1]], [[x0,y1,z0],[x0,y1,z1]]
+    ];
+    ctx.save();
+    ctx.strokeStyle = 'rgba(148,163,184,0.55)'; ctx.lineWidth = 1; ctx.setLineDash([5,4]);
+    edges.forEach(function(e){
+      var p1 = proj(e[0]), p2 = proj(e[1]);
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  var hsSet = {};
+  if (useThermal && DATA.thermal.hotspots){
+    DATA.thermal.hotspots.forEach(function(h){ hsSet[h.designator] = true; });
+  }
+
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  (s.components || []).forEach(function(c){
+    if (c.min_x > limX || c.min_y > limY || c.min_z > limZ) return;
+    if (useThermal && hsSet[c.designator]) return;
+    var p = proj([(c.min_x + c.max_x) / 2, (c.min_y + c.max_y) / 2, Math.min(c.max_z, limZ) + 0.6]);
+    var sel = c.designator === state.selected || c.designator === state.hover;
+    ctx.font = (sel ? '700 ' : '600 ') + (sel ? 13 : 11) + 'px Consolas, "Cascadia Mono", ui-monospace, monospace';
+    ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(17,21,29,0.92)';
+    ctx.strokeText(c.designator, p.x, p.y);
+    ctx.fillStyle = c.status === 'ok' ? (sel ? '#f3f4f6' : '#bae6fd') : '#fecaca';
+    ctx.fillText(c.designator, p.x, p.y);
+  });
+
+  drawHotspots(s, limX, limY, limZ);
+
+  if (s.height_regions && s.height_regions.length && state.showRegions){
+    s.height_regions.forEach(function(r){
+      var p = proj([r.x_mm + r.w_mm / 2, r.y_mm + r.h_mm / 2, r.ceiling_z_mm + 0.4]);
+      ctx.font = '600 10.5px Consolas, "Cascadia Mono", ui-monospace, monospace';
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(17,21,29,0.92)';
+      ctx.strokeText(r.name, p.x, p.y);
+      ctx.fillStyle = '#fcd34d'; ctx.fillText(r.name, p.x, p.y);
+    });
+  }
+}
+
+function pick(mx, my){
+  var best = null, bestD = -Infinity;
+  (scene().components || []).forEach(function(c){
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, d = 0, n = 0;
+    [c.min_x, c.max_x].forEach(function(x){
+      [c.min_y, c.max_y].forEach(function(y){
+        [c.min_z, c.max_z].forEach(function(z){
+          var p = proj([x, y, z]);
+          x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x);
+          y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
+          d += p.z; n++;
+        });
+      });
+    });
+    if (mx >= x0 && mx <= x1 && my >= y0 && my <= y1){
+      d /= n;
+      if (d > bestD){ bestD = d; best = c; }
+    }
+  });
+  return best;
+}
+
+function copyCompCoords(c){
+  if (!c) return;
+  var cx = ((c.min_x + c.max_x) / 2).toFixed(2), cy = ((c.min_y + c.max_y) / 2).toFixed(2);
+  var txt = c.designator + ' (' + cx + ', ' + cy + ') mm';
+  state.copyMsg = '已复制：' + txt;
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).catch(function(){});
+  }
+}
+
+function showInfo(designator){
+  var el = document.getElementById('info');
+  var c = designator ? (scene().components || []).filter(function(x){ return x.designator === designator; })[0] : null;
+  if (!c){ el.innerHTML = '<div class="hint">拖动旋转 · 滚轮缩放 · 点击器件查看尺寸与温升并复制坐标</div>'; return; }
+  var col = (scene().collisions || []).filter(function(x){ return x.designator === designator; })[0];
+  var cls = c.status === 'collision_substrate' ? 'red' : (c.status === 'collision_shell' ? 'rose' : 'blue');
+  var tc = getCompTemp(c.designator);
+  var pw = getCompPower(c.designator);
+  var tCls = tc != null ? (tc >= 85 ? ' class="danger"' : (tc >= 70 ? ' class="warn"' : '')) : '';
+  el.innerHTML =
+    '<div class="info-h"><b>' + esc(c.designator) + '</b><span class="tag ' + cls + '">' + esc(statusText(c.status)) + '</span></div>' +
+    '<div class="kv"><span>X 范围</span><b>' + c.min_x.toFixed(3) + ' → ' + c.max_x.toFixed(3) + ' mm</b></div>' +
+    '<div class="kv"><span>Y 范围</span><b>' + c.min_y.toFixed(3) + ' → ' + c.max_y.toFixed(3) + ' mm</b></div>' +
+    '<div class="kv"><span>Z 范围</span><b>' + c.min_z.toFixed(3) + ' → ' + c.max_z.toFixed(3) + ' mm</b></div>' +
+    '<div class="kv"><span>尺寸</span><b>' + (c.max_x - c.min_x).toFixed(2) + ' × ' + (c.max_y - c.min_y).toFixed(2) + ' × ' + (c.max_z - c.min_z).toFixed(2) + ' mm</b></div>' +
+    (tc != null ? '<div class="kv"><span>稳态温度</span><b' + tCls + '>' + tc.toFixed(1) + ' °C</b></div>' : '') +
+    (pw != null ? '<div class="kv"><span>器件功耗</span><b>' + pw.toFixed(2) + ' W</b></div>' : '') +
+    (col ? '<div class="kv"><span>干涉体积</span><b class="danger">' + col.volume_mm3.toFixed(3) + ' mm³</b></div>' : '') +
+    (col ? '<div class="kv"><span>Z 侵入</span><b class="danger">' + col.z_intrusion_mm.toFixed(2) + ' mm</b></div>' : '') +
+    (col ? '<div class="fix">建议处理：' + esc(col.recommended_text) + '</div>' : '') +
+    (state.copyMsg ? '<div class="kv" style="margin-top:4px;"><span>剪贴板</span><b>' + esc(state.copyMsg) + '</b></div>' : '');
+}
+
+function renderMetrics(){
+  var m = scene().metrics;
+  setText('mComp', m.component_count);
+  setText('mColl', m.collision_count);
+  var volEl = document.getElementById('mVol');
+  if (volEl) volEl.innerHTML = m.total_volume_mm3.toFixed(3) + '<small>mm³</small>';
+  setText('mFmt', m.format_text);
+  setText('mDrc', m.drc_text);
+  var collCard = document.getElementById('mColl').parentElement;
+  collCard.className = 'card ' + (m.collision_count ? 'bad' : 'ok');
+}
+
+function renderSide(){
+  var s = scene(), el = document.getElementById('collisionList');
+  if (!s.collisions.length){
+    el.innerHTML = DATA.coverage_incomplete
+      ? '<div class="cov-alert" style="margin-bottom:0;">未完成：存在未覆盖器件，暂不判定零干涉</div>'
+      : '<div class="empty">当前场景未检测到碰撞（0.000 mm³）</div>';
+  } else {
+    el.innerHTML = s.collisions.map(function(c){
+      return '<div class="coll" data-desig="' + esc(c.designator) + '">' +
+        '<div class="coll-h"><b>' + esc(c.designator) + '</b><span>' + esc(c.label) + '</span></div>' +
+        '<div class="coll-m">' + c.volume_mm3.toFixed(3) + ' mm³ · Z 侵入 ' + c.z_intrusion_mm.toFixed(2) + ' mm</div>' +
+        '<div class="coll-r">' + esc(c.recommended_text) + '</div></div>';
+    }).join('');
+  }
+  el.querySelectorAll('.coll').forEach(function(node){
+    var d = node.getAttribute('data-desig');
+    node.addEventListener('mouseenter', function(){ state.hover = d; showInfo(d); });
+    node.addEventListener('mouseleave', function(){ state.hover = null; showInfo(state.selected); });
+    node.addEventListener('click', function(){
+      state.selected = state.selected === d ? null : d;
+      var compObj = (scene().components || []).filter(function(x){ return x.designator === d; })[0];
+      copyCompCoords(compObj);
+      showInfo(state.selected || d);
+    });
+  });
+}
+
+function updateBadge(){
+  var el = document.getElementById('compareBadge'), c = DATA.compare;
+  if (!c){ el.textContent = '单场景 · 无对比'; return; }
+  el.innerHTML = c.before_volume.toFixed(3) + ' mm³ → ' + c.after_volume.toFixed(3) + ' mm³ <span>·</span> ' +
+    c.before_collisions + ' 处 → ' + c.after_collisions + ' 处';
+}
+
+function renderSwitch(){
+  var sw = document.getElementById('sceneSwitch');
+  if (!DATA.scenes.before){ sw.style.display = 'none'; return; }
+  sw.innerHTML = '<button data-scene="before" class="' + (state.key === 'before' ? 'active' : '') + '">修复前 · 冲突标红</button>' +
+                 '<button data-scene="after" class="' + (state.key === 'after' ? 'active' : '') + '">修复后 · 清零通过</button>';
+  sw.querySelectorAll('button').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      state.key = btn.getAttribute('data-scene');
+      state.selected = null; state.hover = null;
+      fit(); renderSwitch(); renderSide(); renderMetrics(); showInfo(null);
+    });
+  });
+}
+
+document.querySelectorAll('[data-view]').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    var v = btn.getAttribute('data-view');
+    document.querySelectorAll('[data-view]').forEach(function(b){ b.classList.remove('active'); });
+    btn.classList.add('active');
+    if (v === 'reset'){ state.yaw = -0.85; state.pitch = 0.95; state.zoom = 1; }
+    else { state.yaw = VIEWS[v][0]; state.pitch = VIEWS[v][1]; }
+  });
+});
+
+document.querySelectorAll('[data-toggle]').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    var which = btn.getAttribute('data-toggle');
+    if (which === 'mesh'){
+      state.showMesh = !state.showMesh;
+      btn.textContent = '外壳实体：' + (state.showMesh ? '显示' : '隐藏');
+      btn.classList.toggle('on', state.showMesh);
+    } else if (which === 'thermal'){
+      state.showThermal = !state.showThermal;
+      btn.textContent = '温度热力场：' + (state.showThermal ? '显示' : '隐藏');
+      btn.classList.toggle('on', state.showThermal);
+      syncThermalScale();
+    } else if (which === 'shell'){
+      state.showShell = !state.showShell;
+      btn.textContent = '外壳线框：' + (state.showShell ? '显示' : '隐藏');
+      btn.classList.toggle('on', state.showShell);
+    } else if (which === 'mating'){
+      state.showMating = !state.showMating;
+      btn.textContent = '插拔包络：' + (state.showMating ? '显示' : '隐藏');
+      btn.classList.toggle('on', state.showMating);
+    } else {
+      state.showRegions = !state.showRegions;
+      btn.textContent = '限高区：' + (state.showRegions ? '显示' : '隐藏');
+      btn.classList.toggle('on', state.showRegions);
+    }
+  });
+});
+
+var drag = null;
+canvas.addEventListener('pointerdown', function(e){
+  drag = { x: e.clientX, y: e.clientY, moved: false };
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', function(e){
+  if (drag){
+    var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true;
+    state.yaw += dx * 0.008;
+    state.pitch = Math.max(0.0001, Math.min(1.54, state.pitch + dy * 0.008));
+    drag.x = e.clientX; drag.y = e.clientY;
+  } else {
+    var r = canvas.getBoundingClientRect();
+    var c = pick(e.clientX - r.left, e.clientY - r.top);
+    var d = c ? c.designator : null;
+    if (d !== state.hover){ state.hover = d; showInfo(d || state.selected); }
+  }
+});
+canvas.addEventListener('pointerup', function(e){
+  if (drag && !drag.moved){
+    var r = canvas.getBoundingClientRect();
+    var c = pick(e.clientX - r.left, e.clientY - r.top);
+    state.selected = c ? c.designator : null;
+    if (c) copyCompCoords(c);
+    showInfo(state.selected);
+  }
+  drag = null;
+});
+['X','Y','Z'].forEach(function(ax){
+  var inp = document.getElementById('clip' + ax), lbl = document.getElementById('clip' + ax + 'v');
+  if (inp){
+    inp.addEventListener('input', function(){
+      state['clip' + ax] = Number(inp.value) / 100.0;
+      if (lbl) lbl.textContent = inp.value + '%';
+    });
+  }
+});
+var clipReset = document.getElementById('clipReset');
+if (clipReset){
+  clipReset.addEventListener('click', function(){
+    ['X','Y','Z'].forEach(function(ax){
+      state['clip' + ax] = 1.0;
+      var inp = document.getElementById('clip' + ax), lbl = document.getElementById('clip' + ax + 'v');
+      if (inp) inp.value = 100;
+      if (lbl) lbl.textContent = '100%';
+    });
+  });
+}
+canvas.addEventListener('wheel', function(e){
+  e.preventDefault();
+  state.zoom = Math.max(0.35, Math.min(3.5, state.zoom * (e.deltaY < 0 ? 1.1 : 0.9)));
+}, { passive: false });
+
+window.addEventListener('resize', function(){ fit(); });
+
+fit(); renderSwitch(); renderSide(); renderMetrics(); updateBadge(); syncThermalScale();
+(function loop(){ state.t += 0.016; draw(); requestAnimationFrame(loop); })();
+})();
+</script>
+</body>
+</html>

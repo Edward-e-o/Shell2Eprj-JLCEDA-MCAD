@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shell2Eprj v3.0 · auroraos-all 四方案机电热 Pareto 协同报告</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:#11151d;color:#e5e7eb;font-family:"Microsoft YaHei UI","Segoe UI",system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;overflow:hidden}
+.app{display:flex;flex-direction:column;height:100vh}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 16px;border-bottom:1px solid #262f3f;background:#171c26}
+.brand{display:flex;gap:8px;align-items:center;min-width:0}
+h1{font-size:15px;margin:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f3f4f6}
+.sub{font-size:11.5px;color:#9ca3af;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd-right{display:flex;align-items:center;gap:8px;flex:none}
+.badge{font-family:Consolas,"Cascadia Mono",ui-monospace,monospace;font-size:12px;color:#d1d5db;background:#11151d;border:1px solid #2e384b;padding:4px 8px;border-radius:4px;white-space:nowrap}
+.badge span{color:#9ca3af;margin:0 4px}
+.scene-switch{display:flex;gap:4px;align-items:center;background:#11151d;border:1px solid #2e384b;border-radius:4px;padding:2px}
+.scene-switch button{border:0;background:transparent;color:#9ca3af;font-size:12px;padding:4px 10px;border-radius:4px;cursor:pointer}
+.scene-switch button:hover{color:#f3f4f6}
+.scene-switch button.active{background:#1d4ed8;color:#fff}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 384px;min-height:0}
+.stage{position:relative;min-width:0;background:#11151d}
+.canvas-wrap{position:absolute;inset:0}
+canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+.toolbar{position:absolute;left:12px;top:12px;display:flex;gap:4px;flex-wrap:wrap;max-width:calc(100% - 24px)}
+.toolbar button{border:1px solid #2e384b;background:#171c26;color:#d1d5db;font-size:12px;padding:4px 8px;border-radius:4px;cursor:pointer}
+.toolbar button:hover{border-color:#4b5563;color:#fff}
+.toolbar button.active{border-color:#1d4ed8;background:#1d4ed8;color:#fff}
+.hud-bl{position:absolute;left:12px;bottom:12px;display:flex;flex-direction:column;gap:8px;z-index:5;max-width:calc(100% - 328px)}
+.therm-scale{background:#171c26;border:1px solid #262f3f;border-radius:4px;padding:6px 10px;width:224px;display:none}
+.therm-scale.show{display:block}
+.therm-scale-h{display:flex;justify-content:space-between;font-size:11px;color:#d1d5db;margin-bottom:4px}
+.therm-bar{height:8px;border-radius:4px;background:linear-gradient(90deg,#2563eb 0%,#10b981 38.5%,#f59e0b 69.2%,#dc2626 100%);border:1px solid #2e384b}
+.therm-ticks{display:flex;justify-content:space-between;font-family:Consolas,"Cascadia Mono",ui-monospace,monospace;font-size:11px;color:#9ca3af;margin-top:4px}
+.clip-panel{background:#171c26;border:1px solid #262f3f;border-radius:4px;padding:8px 10px;font-size:11.5px;color:#d1d5db;display:flex;flex-direction:column;gap:4px;width:224px}
+.clip-hd{font-weight:600;color:#f3f4f6;display:flex;justify-content:space-between;align-items:center}
+.clip-hd button{background:none;border:0;color:#9ca3af;cursor:pointer;font-size:11.5px;padding:0}
+.clip-hd button:hover{color:#f3f4f6}
+.clip-row{display:flex;align-items:center;gap:8px;font-family:Consolas,"Cascadia Mono",ui-monospace,monospace}
+.clip-row input{flex:1;accent-color:#1d4ed8}
+.clip-row span{width:36px;text-align:right;color:#d1d5db}
+.toggles{display:flex;gap:4px;flex-wrap:wrap}
+.toggles button{border:1px solid #2e384b;background:#171c26;color:#9ca3af;font-size:12px;padding:4px 8px;border-radius:4px;cursor:pointer}
+.toggles button.on{color:#f3f4f6;border-color:#1d4ed8;background:#172554}
+.legend{position:absolute;right:12px;top:12px;background:#171c26;border:1px solid #262f3f;border-radius:6px;padding:8px 10px;font-size:11.5px;color:#d1d5db;line-height:1.8}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:1px}
+.info{position:absolute;right:12px;bottom:12px;width:300px;max-width:calc(100% - 24px);background:#171c26;border:1px solid #262f3f;border-radius:6px;padding:8px 12px;font-size:12px;color:#d1d5db;min-height:48px}
+.info .hint{color:#9ca3af;line-height:1.55}
+.info-h{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.info-h b{font-family:Consolas,"Cascadia Mono",ui-monospace,monospace;font-size:13.5px;color:#f3f4f6}
+.kv{display:flex;justify-content:space-between;gap:8px;padding:2px 0;color:#9ca3af;line-height:1.5}
+.kv b{font-family:Consolas,"Cascadia Mono",ui-monospace,monospace;color:#e5e7eb;font-weight:500}
+.kv b.danger{color:#f87171}
+.kv b.warn{color:#fbbf24}
+.fix{margin-top:6px;padding:6px 8px;border-radius:4px;background:#292113;border:1px solid #59441d;color:#fcd34d;font-size:11.5px;line-height:1.5}
+.side{border-left:1px solid #262f3f;background:#171c26;overflow:auto;padding:12px 12px 20px}
+.side h2{font-size:12.5px;color:#d1d5db;margin:16px 0 8px;font-weight:600;padding-bottom:4px;border-bottom:1px solid #262f3f}
+.side h2:first-child{margin-top:0}
+.cov-alert{background:#2d1619;border:1px solid #7f1d1d;color:#fecaca;border-radius:4px;padding:8px 10px;font-size:12px;line-height:1.55;margin-bottom:12px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card{background:#11151d;border:1px solid #262f3f;border-radius:4px;padding:8px}
+.card .k{font-size:11.5px;color:#9ca3af;margin-bottom:4px}
+.card .v{font-size:15px;font-weight:600;font-family:Consolas,"Cascadia Mono",ui-monospace,monospace;color:#f3f4f6;line-height:1.25}
+.card .v small{font-size:11px;color:#9ca3af;font-weight:400;margin-left:2px}
+.card.ok .v{color:#e5e7eb}.card.bad .v{color:#f87171}.card.warn .v{color:#fbbf24}
+.pareto-wrap{background:#11151d;border:1px solid #262f3f;border-radius:4px;overflow-x:auto}
+.pareto-tbl{width:100%;border-collapse:collapse;font-size:11.5px;line-height:24px}
+.pareto-tbl th{text-align:left;padding:4px 6px;color:#9ca3af;font-weight:600;border-bottom:1px solid #262f3f;background:#171c26;white-space:nowrap}
+.pareto-tbl td{padding:4px 6px;color:#d1d5db;border-bottom:1px solid #1e2533;font-family:Consolas,"Cascadia Mono",ui-monospace,monospace;white-space:nowrap}
+.pareto-tbl td:first-child{font-family:"Microsoft YaHei UI","Segoe UI",system-ui,sans-serif}
+.pareto-tbl tr:last-child td{border-bottom:0}
+.pareto-tbl tr.pareto-sel{background:#172554}
+.pareto-tbl tr.pareto-sel td{color:#f3f4f6;font-weight:600}
+.pareto-tbl tr.pareto-sel td:first-child{box-shadow:inset 3px 0 0 #1d4ed8}
+.p-rec{display:inline-block;margin-left:4px;padding:0 4px;font-size:10.5px;line-height:16px;border-radius:4px;background:#1d4ed8;color:#fff;font-weight:600;vertical-align:1px}
+.pareto-note{padding:4px 8px;border-top:1px solid #262f3f;font-size:11.5px;color:#9ca3af}
+.coll{background:#11151d;border:1px solid #262f3f;border-left:3px solid #dc2626;border-radius:4px;padding:8px 10px;margin-bottom:8px;cursor:pointer}
+.coll:hover,.coll.hot{border-color:#dc2626;background:#211419}
+.coll-h{display:flex;justify-content:space-between;align-items:center;font-size:12px}
+.coll-h b{font-family:Consolas,"Cascadia Mono",ui-monospace,monospace;color:#fecaca;font-size:13px}
+.coll-h span{font-size:11px;color:#fca5a5;background:#2d1619;border-radius:4px;padding:1px 6px}
+.coll-m{font-family:Consolas,"Cascadia Mono",ui-monospace,monospace;font-size:11.5px;color:#d1d5db;margin-top:4px}
+.coll-r{font-size:11.5px;color:#9ca3af;margin-top:4px}
+.empty{background:#11151d;border:1px solid #262f3f;color:#9ca3af;border-radius:4px;padding:10px;font-size:12px;text-align:center}
+.ev{padding:6px 0 8px;border-bottom:1px solid #262f3f}
+.ev:last-of-type{border-bottom:none}
+.ev-t{margin-bottom:4px;font-size:12px;font-weight:600;color:#d1d5db}
+.ev ul{margin:0;padding-left:16px;color:#9ca3af;font-size:12px;line-height:1.6}
+.ev li{margin:2px 0}
+.pill{font-size:11.5px;font-weight:600;color:#d1d5db}
+.pill.green{color:#d1d5db}
+.pill.amber{color:#fbbf24}
+.tag{font-size:11px;padding:1px 6px;border-radius:4px;border:1px solid}
+.tag.red{color:#fca5a5;background:#2d1619;border-color:#7f1d1d}
+.tag.rose{color:#fda4af;background:#2d1619;border-color:#7f1d1d}
+.tag.blue{color:#d1d5db;background:#1f2937;border-color:#374151}
+.foot{font-size:11.5px;color:#9ca3af;line-height:1.55;margin-top:16px;padding-top:8px;border-top:1px solid #262f3f}
+@media (max-width:820px){main{grid-template-columns:1fr;grid-template-rows:1fr 44vh}.side{border-left:0;border-top:1px solid #262f3f}.hud-bl{max-width:calc(100% - 24px)}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div style="min-width:0">
+        <h1>Shell2Eprj v3.0 · auroraos-all 四方案机电热 Pareto 协同报告</h1>
+        <div class="sub">基于一维集总热阻网络估算（误差带 ±22.34~±22.34°C，未实测标定，非 CFD）与参数化成本模型，共输出 2 个非支配 Pareto 前沿方案。 · 2026-12-30 21:56</div>
+      </div>
+    </div>
+    <div class="hd-right">
+      <div class="scene-switch" id="sceneSwitch"></div>
+      <div class="badge" id="compareBadge">单场景</div>
+    </div>
+  </header>
+  <main>
+    <section class="stage">
+      <div class="canvas-wrap"><canvas id="scene"></canvas></div>
+      <div class="toolbar">
+        <button data-view="iso" class="active">等轴测</button>
+        <button data-view="top">俯视图</button>
+        <button data-view="front">正视图</button>
+        <button data-view="side">侧视图</button>
+        <button data-view="reset">重置视角</button>
+      </div>
+      <div class="legend">
+        <div><i style="background:#94a3b8"></i>底壳实体 (α=0.55)</div><div><i style="background:#38bdf8"></i>顶壳透视 (α=0.28)</div>
+        <div><i style="background:#38bdf8"></i>正常器件</div>
+        <div><i style="background:#dc2626"></i>撞基板 / 撞壳</div>
+        <div><i style="background:#f59e0b"></i>限高区</div>
+        <div><i style="background:#06b6d4"></i>插拔/线束包络</div>
+        <div><i style="background:#94a3b8"></i>外壳线框</div>
+      </div>
+      <div class="hud-bl">
+        <div class="therm-scale" id="thermalScale">
+          <div class="therm-scale-h"><span>器件稳态热力场</span><span id="thermalAmbLbl">Ta 25°C</span></div>
+          <div class="therm-bar"></div>
+          <div class="therm-ticks"><span>25°C</span><span>50°C</span><span>70°C</span><span>90°C+</span></div>
+        </div>
+        <div class="clip-panel" id="clipPanel">
+          <div class="clip-hd"><span>三轴剖面透视</span><button id="clipReset" type="button">重置</button></div>
+          <label class="clip-row">X <input id="clipX" type="range" min="10" max="100" value="100"><span id="clipXv">100%</span></label>
+          <label class="clip-row">Y <input id="clipY" type="range" min="10" max="100" value="100"><span id="clipYv">100%</span></label>
+          <label class="clip-row">Z <input id="clipZ" type="range" min="10" max="100" value="100"><span id="clipZv">100%</span></label>
+        </div>
+        <div class="toggles">
+          <button data-toggle="mesh" class="on">外壳实体：显示</button>
+          <button data-toggle="thermal" class="on">温度热力场：显示</button>
+          <button data-toggle="shell">外壳线框：隐藏</button>
+          <button data-toggle="regions" class="on">限高区：显示</button>
+          <button data-toggle="mating" class="on">插拔包络：显示</button>
+        </div>
+      </div>
+      <div class="info" id="info"><div class="hint">拖动旋转 · 滚轮缩放 · 点击器件查看尺寸与温升并复制坐标</div></div>
+    </section>
+    <aside class="side">
+      
+      <h2>检查指标</h2>
+      <div class="cards">
+        <div class="card"><div class="k">总器件数</div><div class="v" id="mComp">0</div></div>
+        <div class="card bad"><div class="k">碰撞数</div><div class="v" id="mColl">0</div></div>
+        <div class="card"><div class="k">总干涉体积</div><div class="v" id="mVol">0<small>mm³</small></div></div>
+        <div class="card ok"><div class="k">格式校验</div><div class="v" id="mFmt" style="font-size:13.5px">—</div></div>
+        <div class="card warn"><div class="k">客户端 DRC</div><div class="v" id="mDrc" style="font-size:13px">—</div></div>
+      </div>
+      <h2>热流与结构力学指标</h2><div class="cards"><div class="card bad"><div class="k">稳态最高结温 Tj,max</div><div class="v">110.1<small>°C</small></div></div><div class="card"><div class="k">壳内温升 / 烟囱流量</div><div class="v" style="font-size:13.5px">+43.7<small>°C</small> · 9.7<small>cm³/s</small></div></div><div class="card ok" style="grid-column:span 2"><div class="k">HDT 热变形风险状态</div><div class="v" style="font-size:13.5px">安全 (57.4/95°C)</div></div><div class="card ok"><div class="k">U 槽卡扣安全系数</div><div class="v">1.52×</div></div><div class="card bad"><div class="k">30N 顶盖挠度</div><div class="v">4.25<small>mm</small></div></div><div class="card" style="grid-column:span 2"><div class="k">阶梯缩体省体积</div><div class="v">—</div></div></div>
+      <h2>机电热多方案 Pareto 矩阵</h2><div class="pareto-wrap"><table class="pareto-tbl"><thead><tr><th>方案</th><th>工艺</th><th>体积 cm³</th><th>最高结温 °C</th><th>安全系数</th><th>单件 / 5000件</th></tr></thead><tbody><tr><td><span class="p-name">S1 极简阶梯缩体</span></td><td>SLA 9600</td><td>85.3</td><td>114.4</td><td>3.98</td><td>¥13.4 / ¥5.60</td></tr><tr><td><span class="p-name">S2 浮力烟囱风冷</span></td><td>MJF PA12</td><td>91.7</td><td>110.1</td><td>1.52</td><td>¥64.6 / ¥5.72</td></tr><tr><td><span class="p-name">S3 金属导热凸台</span></td><td>CNC AL6061</td><td>86.8</td><td>66.5</td><td>10.10</td><td>¥389.2 / ¥303.99</td></tr><tr><td><span class="p-name">S4 量产零滑块分型</span></td><td>FDM / 注塑过渡</td><td>96.2</td><td>111.0</td><td>3.42</td><td>¥14.1 / ¥5.79</td></tr></tbody></table><div class="pareto-note">量产开模盈亏拐点：约 327 件</div></div>
+      <h2>碰撞明细</h2>
+      <div id="collisionList"></div>
+      <h2>DfAM 与立创实时报价</h2><div class="cards"><div class="card"><div class="k">立创估算 (MJF)</div><div class="v">¥64.6<small></small></div></div><div class="card ok"><div class="k">打印风险</div><div class="v" style="font-size:14px">LOW</div></div><div class="card"><div class="k">最小壁厚</div><div class="v">1.80<small>mm</small></div></div><div class="card"><div class="k">悬垂面积(&gt;45°)</div><div class="v">253<small>mm²</small></div></div></div>
+      <h2>证据分级</h2>
+      <div class="ev"><div class="ev-t"><span class="pill green">本地静态证据</span></div><ul><li>非支配 Pareto 前沿: S2_CHIMNEY_VENTED, S3_AL6061_TIM_COLD</li><li>热分析口径: 1D 热阻网络经验估算（带 ±25% / ≥±2°C 误差带，未经红外/热电偶实测标定）</li><li>成本口径: 参数化参考估算（参考 docs/SOURCES.md）</li></ul></div><div class="ev"><div class="ev-t"><span class="pill amber">需客户端复核</span></div><ul><li>实际量产前需红外热像仪/热电偶实测标定与模具厂 DFM 核价</li></ul></div>
+      <div class="foot">几何尺寸、网格法向、热阻网络与结构挠度均来自工程计算结果，点击器件可查看毫米级包围盒。</div>
+    </aside>
+  </main>
+</div>
+<script>
+window.__SCENE_DATA__ = {"title":"Shell2Eprj v3.0 · auroraos-all 四方案机电热 Pareto 协同报告","task":"WP11 四方案机电热 Pareto 协同分析 (auroraos-all)","summary":"基于一维集总热阻网络估算（误差带 ±22.34~±22.34°C，未实测标定，非 CFD）与参数化成本模型，共输出 2 个非支配 Pareto 前沿方案。","generated_at":"2026-12-30 21:56","coverage_incomplete":false,"scenes":{"single":{"board_outline_mm":[[27.7,26.7],[125.7,26.7],[125.7,125.7],[27.7,125.7]],"pcb_thickness_mm":1.6,"components":[{"designator":"AE1","min_x":109.7,"min_y":110.7,"min_z":1.6,"max_x":112.7,"max_y":113.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"AE2","min_x":84.7,"min_y":114.7,"min_z":1.6,"max_x":87.7,"max_y":117.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"BT1","min_x":35.7,"min_y":98.7,"min_z":1.6,"max_x":38.7,"max_y":101.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"BZ1","min_x":36.7,"min_y":54.7,"min_z":1.6,"max_x":39.7,"max_y":57.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C1","min_x":73.3,"min_y":47.3,"min_z":1.6,"max_x":76.3,"max_y":50.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C2","min_x":73.3,"min_y":44.7,"min_z":1.6,"max_x":76.3,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C3","min_x":76.5,"min_y":44.7,"min_z":1.6,"max_x":79.5,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C4","min_x":73.3,"min_y":49.9,"min_z":1.6,"max_x":76.3,"max_y":52.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C5","min_x":79.7,"min_y":44.7,"min_z":1.6,"max_x":82.7,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C6","min_x":73.3,"min_y":52.5,"min_z":1.6,"max_x":76.3,"max_y":55.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C7","min_x":76.5,"min_y":88.9,"min_z":1.6,"max_x":79.5,"max_y":91.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C8","min_x":70.1,"min_y":42.1,"min_z":1.6,"max_x":73.1,"max_y":45.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C9","min_x":82.9,"min_y":44.7,"min_z":1.6,"max_x":85.9,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C10","min_x":76.5,"min_y":55.1,"min_z":1.6,"max_x":79.5,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C11","min_x":73.3,"min_y":55.1,"min_z":1.6,"max_x":76.3,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C12","min_x":70.1,"min_y":39.5,"min_z":1.6,"max_x":73.1,"max_y":42.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C13","min_x":66.9,"min_y":42.1,"min_z":1.6,"max_x":69.9,"max_y":45.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C14","min_x":70.1,"min_y":55.1,"min_z":1.6,"max_x":73.1,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C15","min_x":79.7,"min_y":55.1,"min_z":1.6,"max_x":82.7,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C16","min_x":54.1,"min_y":52.5,"min_z":1.6,"max_x":57.1,"max_y":55.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C17","min_x":66.9,"min_y":39.5,"min_z":1.6,"max_x":69.9,"max_y":42.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C18","min_x":70.1,"min_y":36.9,"min_z":1.6,"max_x":73.1,"max_y":39.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C19","min_x":73.3,"min_y":57.7,"min_z":1.6,"max_x":76.3,"max_y":60.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C20","min_x":76.5,"min_y":57.7,"min_z":1.6,"max_x":79.5,"max_y":60.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C21","min_x":66.9,"min_y":55.1,"min_z":1.6,"max_x":69.9,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C22","min_x":86.1,"min_y":44.7,"min_z":1.6,"max_x":89.1,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C23","min_x":82.9,"min_y":55.1,"min_z":1.6,"max_x":85.9,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C24","min_x":70.1,"min_y":57.7,"min_z":1.6,"max_x":73.1,"max_y":60.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C25","min_x":79.7,"min_y":57.7,"min_z":1.6,"max_x":82.7,"max_y":60.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C26","min_x":73.3,"min_y":88.9,"min_z":1.6,"max_x":76.3,"max_y":91.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C27","min_x":73.3,"min_y":60.3,"min_z":1.6,"max_x":76.3,"max_y":63.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C28","min_x":76.5,"min_y":60.3,"min_z":1.6,"max_x":79.5,"max_y":63.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C29","min_x":70.1,"min_y":88.9,"min_z":1.6,"max_x":73.1,"max_y":91.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C30","min_x":70.1,"min_y":60.3,"min_z":1.6,"max_x":73.1,"max_y":63.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C31","min_x":79.7,"min_y":60.3,"min_z":1.6,"max_x":82.7,"max_y":63.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C32","min_x":60.5,"min_y":68.1,"min_z":1.6,"max_x":63.5,"max_y":71.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C33","min_x":66.9,"min_y":88.9,"min_z":1.6,"max_x":69.9,"max_y":91.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C34","min_x":66.9,"min_y":60.3,"min_z":1.6,"max_x":69.9,"max_y":63.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C35","min_x":86.1,"min_y":60.3,"min_z":1.6,"max_x":89.1,"max_y":63.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C36","min_x":66.9,"min_y":57.7,"min_z":1.6,"max_x":69.9,"max_y":60.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C37","min_x":102.1,"min_y":55.1,"min_z":1.6,"max_x":105.1,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C38","min_x":63.7,"min_y":88.9,"min_z":1.6,"max_x":66.7,"max_y":91.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C39","min_x":70.1,"min_y":91.5,"min_z":1.6,"max_x":73.1,"max_y":94.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C40","min_x":54.1,"min_y":78.5,"min_z":1.6,"max_x":57.1,"max_y":81.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C41","min_x":54.1,"min_y":75.9,"min_z":1.6,"max_x":57.1,"max_y":78.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C42","min_x":82.9,"min_y":60.3,"min_z":1.6,"max_x":85.9,"max_y":63.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C43","min_x":73.3,"min_y":91.5,"min_z":1.6,"max_x":76.3,"max_y":94.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C44","min_x":76.5,"min_y":91.5,"min_z":1.6,"max_x":79.5,"max_y":94.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C45","min_x":60.5,"min_y":65.5,"min_z":1.6,"max_x":63.5,"max_y":68.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C46","min_x":98.9,"min_y":112.3,"min_z":1.6,"max_x":101.9,"max_y":115.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C47","min_x":92.5,"min_y":107.1,"min_z":1.6,"max_x":95.5,"max_y":110.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C48","min_x":54.1,"min_y":91.5,"min_z":1.6,"max_x":57.1,"max_y":94.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C49","min_x":95.7,"min_y":112.3,"min_z":1.6,"max_x":98.7,"max_y":115.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C50","min_x":102.1,"min_y":112.3,"min_z":1.6,"max_x":105.1,"max_y":115.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C51","min_x":92.5,"min_y":104.5,"min_z":1.6,"max_x":95.5,"max_y":107.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C52","min_x":105.3,"min_y":107.1,"min_z":1.6,"max_x":108.3,"max_y":110.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C53","min_x":92.5,"min_y":109.7,"min_z":1.6,"max_x":95.5,"max_y":112.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C54","min_x":92.5,"min_y":101.9,"min_z":1.6,"max_x":95.5,"max_y":104.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C55","min_x":105.3,"min_y":104.5,"min_z":1.6,"max_x":108.3,"max_y":107.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C56","min_x":105.3,"min_y":109.7,"min_z":1.6,"max_x":108.3,"max_y":112.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C57","min_x":105.3,"min_y":101.9,"min_z":1.6,"max_x":108.3,"max_y":104.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C58","min_x":105.3,"min_y":112.3,"min_z":1.6,"max_x":108.3,"max_y":115.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C59","min_x":98.9,"min_y":114.9,"min_z":1.6,"max_x":101.9,"max_y":117.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C60","min_x":76.5,"min_y":94.1,"min_z":1.6,"max_x":79.5,"max_y":97.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C61","min_x":73.3,"min_y":99.3,"min_z":1.6,"max_x":76.3,"max_y":102.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C62","min_x":79.7,"min_y":107.1,"min_z":1.6,"max_x":82.7,"max_y":110.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C63","min_x":82.9,"min_y":107.1,"min_z":1.6,"max_x":85.9,"max_y":110.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C64","min_x":73.3,"min_y":101.9,"min_z":1.6,"max_x":76.3,"max_y":104.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C65","min_x":86.1,"min_y":107.1,"min_z":1.6,"max_x":89.1,"max_y":110.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C66","min_x":86.1,"min_y":94.1,"min_z":1.6,"max_x":89.1,"max_y":97.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C67","min_x":86.1,"min_y":91.5,"min_z":1.6,"max_x":89.1,"max_y":94.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C68","min_x":73.3,"min_y":96.7,"min_z":1.6,"max_x":76.3,"max_y":99.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C69","min_x":79.7,"min_y":114.9,"min_z":1.6,"max_x":82.7,"max_y":117.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C70","min_x":76.5,"min_y":107.1,"min_z":1.6,"max_x":79.5,"max_y":110.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C71","min_x":89.3,"min_y":99.3,"min_z":1.6,"max_x":92.3,"max_y":102.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C72","min_x":89.3,"min_y":101.9,"min_z":1.6,"max_x":92.3,"max_y":104.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C73","min_x":50.9,"min_y":52.5,"min_z":1.6,"max_x":53.9,"max_y":55.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C74","min_x":47.7,"min_y":57.7,"min_z":1.6,"max_x":50.7,"max_y":60.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C75","min_x":47.7,"min_y":55.1,"min_z":1.6,"max_x":50.7,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C76","min_x":47.7,"min_y":60.3,"min_z":1.6,"max_x":50.7,"max_y":63.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C77","min_x":57.3,"min_y":52.5,"min_z":1.6,"max_x":60.3,"max_y":55.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C78","min_x":57.3,"min_y":65.5,"min_z":1.6,"max_x":60.3,"max_y":68.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C79","min_x":47.7,"min_y":62.9,"min_z":1.6,"max_x":50.7,"max_y":65.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C80","min_x":47.7,"min_y":52.5,"min_z":1.6,"max_x":50.7,"max_y":55.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C81","min_x":50.9,"min_y":47.3,"min_z":1.6,"max_x":53.9,"max_y":50.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C82","min_x":60.5,"min_y":55.1,"min_z":1.6,"max_x":63.5,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C83","min_x":60.5,"min_y":62.9,"min_z":1.6,"max_x":63.5,"max_y":65.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C84","min_x":92.5,"min_y":44.7,"min_z":1.6,"max_x":95.5,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C85","min_x":92.5,"min_y":42.1,"min_z":1.6,"max_x":95.5,"max_y":45.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C86","min_x":89.3,"min_y":44.7,"min_z":1.6,"max_x":92.3,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C87","min_x":92.5,"min_y":39.5,"min_z":1.6,"max_x":95.5,"max_y":42.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C88","min_x":89.3,"min_y":42.1,"min_z":1.6,"max_x":92.3,"max_y":45.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C89","min_x":89.3,"min_y":39.5,"min_z":1.6,"max_x":92.3,"max_y":42.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C90","min_x":102.1,"min_y":47.3,"min_z":1.6,"max_x":105.1,"max_y":50.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C91","min_x":95.7,"min_y":36.9,"min_z":1.6,"max_x":98.7,"max_y":39.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C92","min_x":92.5,"min_y":36.9,"min_z":1.6,"max_x":95.5,"max_y":39.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C93","min_x":98.9,"min_y":36.9,"min_z":1.6,"max_x":101.9,"max_y":39.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C94","min_x":102.1,"min_y":49.9,"min_z":1.6,"max_x":105.1,"max_y":52.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C95","min_x":89.3,"min_y":36.9,"min_z":1.6,"max_x":92.3,"max_y":39.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C96","min_x":102.1,"min_y":83.7,"min_z":1.6,"max_x":105.1,"max_y":86.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C97","min_x":82.9,"min_y":109.7,"min_z":1.6,"max_x":85.9,"max_y":112.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C98","min_x":89.3,"min_y":104.5,"min_z":1.6,"max_x":92.3,"max_y":107.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C99","min_x":98.9,"min_y":73.3,"min_z":1.6,"max_x":101.9,"max_y":76.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C100","min_x":98.9,"min_y":75.9,"min_z":1.6,"max_x":101.9,"max_y":78.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C101","min_x":95.7,"min_y":73.3,"min_z":1.6,"max_x":98.7,"max_y":76.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C102","min_x":57.3,"min_y":68.1,"min_z":1.6,"max_x":60.3,"max_y":71.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C103","min_x":44.5,"min_y":70.7,"min_z":1.6,"max_x":47.5,"max_y":73.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C104","min_x":44.5,"min_y":68.1,"min_z":1.6,"max_x":47.5,"max_y":71.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C105","min_x":44.5,"min_y":73.3,"min_z":1.6,"max_x":47.5,"max_y":76.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C106","min_x":76.5,"min_y":112.3,"min_z":1.6,"max_x":79.5,"max_y":115.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C107","min_x":44.5,"min_y":65.5,"min_z":1.6,"max_x":47.5,"max_y":68.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"C108","min_x":44.5,"min_y":75.9,"min_z":1.6,"max_x":47.5,"max_y":78.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"D1","min_x":60.7,"min_y":38.7,"min_z":1.6,"max_x":63.7,"max_y":41.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"D2","min_x":76.7,"min_y":38.7,"min_z":1.6,"max_x":79.7,"max_y":41.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"D3","min_x":90.7,"min_y":72.7,"min_z":1.6,"max_x":93.7,"max_y":75.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"D4","min_x":92.5,"min_y":60.3,"min_z":1.6,"max_x":95.5,"max_y":63.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"EC1","min_x":110.7,"min_y":62.7,"min_z":1.6,"max_x":113.7,"max_y":65.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"FB1","min_x":44.5,"min_y":78.5,"min_z":1.6,"max_x":47.5,"max_y":81.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"J1","min_x":60.7,"min_y":30.7,"min_z":1.6,"max_x":63.7,"max_y":33.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"J2","min_x":76.7,"min_y":30.7,"min_z":1.6,"max_x":79.7,"max_y":33.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"J3","min_x":92.7,"min_y":32.7,"min_z":1.6,"max_x":95.7,"max_y":35.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"J4","min_x":35.7,"min_y":76.7,"min_z":1.6,"max_x":38.7,"max_y":79.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"J5","min_x":113.7,"min_y":78.7,"min_z":1.6,"max_x":116.7,"max_y":81.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"J6","min_x":113.7,"min_y":88.7,"min_z":1.6,"max_x":116.7,"max_y":91.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"J7","min_x":69.7,"min_y":112.7,"min_z":1.6,"max_x":72.7,"max_y":115.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"J8","min_x":40.7,"min_y":38.7,"min_z":1.6,"max_x":43.7,"max_y":41.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"J9","min_x":99.7,"min_y":88.7,"min_z":1.6,"max_x":102.7,"max_y":91.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"J10","min_x":74.7,"min_y":41.7,"min_z":1.6,"max_x":77.7,"max_y":44.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"J11","min_x":108.7,"min_y":40.7,"min_z":1.6,"max_x":111.7,"max_y":43.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"J12","min_x":116.7,"min_y":48.7,"min_z":1.6,"max_x":119.7,"max_y":51.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"L1","min_x":84.7,"min_y":50.7,"min_z":1.6,"max_x":87.7,"max_y":53.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"L2","min_x":62.7,"min_y":48.7,"min_z":1.6,"max_x":65.7,"max_y":51.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"L3","min_x":96.7,"min_y":50.7,"min_z":1.6,"max_x":99.7,"max_y":53.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"L4","min_x":102.1,"min_y":114.9,"min_z":1.6,"max_x":105.1,"max_y":117.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"L5","min_x":108.5,"min_y":104.5,"min_z":1.6,"max_x":111.5,"max_y":107.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"L6","min_x":41.3,"min_y":65.5,"min_z":1.6,"max_x":44.3,"max_y":68.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"L7","min_x":44.5,"min_y":81.1,"min_z":1.6,"max_x":47.5,"max_y":84.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"L8","min_x":73.3,"min_y":104.5,"min_z":1.6,"max_x":76.3,"max_y":107.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"L9","min_x":79.7,"min_y":109.7,"min_z":1.6,"max_x":82.7,"max_y":112.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"LED1","min_x":68.7,"min_y":118.7,"min_z":1.6,"max_x":71.7,"max_y":121.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"LED2","min_x":86.7,"min_y":118.7,"min_z":1.6,"max_x":89.7,"max_y":121.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"LED3","min_x":102.7,"min_y":118.7,"min_z":1.6,"max_x":105.7,"max_y":121.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"LED4","min_x":118.7,"min_y":98.7,"min_z":1.6,"max_x":121.7,"max_y":101.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"LED5","min_x":102.7,"min_y":30.7,"min_z":1.6,"max_x":105.7,"max_y":33.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"LED6","min_x":84.7,"min_y":30.7,"min_z":1.6,"max_x":87.7,"max_y":33.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"LED7","min_x":52.7,"min_y":30.7,"min_z":1.6,"max_x":55.7,"max_y":33.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"LED8","min_x":40.7,"min_y":30.7,"min_z":1.6,"max_x":43.7,"max_y":33.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Q1","min_x":98.7,"min_y":58.7,"min_z":1.6,"max_x":101.7,"max_y":61.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Q2","min_x":48.7,"min_y":83.7,"min_z":1.6,"max_x":51.7,"max_y":86.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Q3","min_x":48.7,"min_y":78.7,"min_z":1.6,"max_x":51.7,"max_y":81.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R1","min_x":50.9,"min_y":31.7,"min_z":1.6,"max_x":53.9,"max_y":34.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R2","min_x":66.9,"min_y":36.9,"min_z":1.6,"max_x":69.9,"max_y":39.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R3","min_x":82.9,"min_y":57.7,"min_z":1.6,"max_x":85.9,"max_y":60.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R4","min_x":86.1,"min_y":57.7,"min_z":1.6,"max_x":89.1,"max_y":60.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R5","min_x":63.7,"min_y":55.1,"min_z":1.6,"max_x":66.7,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R6","min_x":57.3,"min_y":44.7,"min_z":1.6,"max_x":60.3,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R7","min_x":54.1,"min_y":42.1,"min_z":1.6,"max_x":57.1,"max_y":45.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R8","min_x":54.1,"min_y":39.5,"min_z":1.6,"max_x":57.1,"max_y":42.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R9","min_x":54.1,"min_y":36.9,"min_z":1.6,"max_x":57.1,"max_y":39.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R10","min_x":89.3,"min_y":60.3,"min_z":1.6,"max_x":92.3,"max_y":63.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R11","min_x":86.1,"min_y":55.1,"min_z":1.6,"max_x":89.1,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R12","min_x":86.1,"min_y":88.9,"min_z":1.6,"max_x":89.1,"max_y":91.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R13","min_x":73.3,"min_y":94.1,"min_z":1.6,"max_x":76.3,"max_y":97.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R14","min_x":89.3,"min_y":55.1,"min_z":1.6,"max_x":92.3,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R15","min_x":89.3,"min_y":57.7,"min_z":1.6,"max_x":92.3,"max_y":60.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R16","min_x":92.5,"min_y":55.1,"min_z":1.6,"max_x":95.5,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R17","min_x":92.5,"min_y":57.7,"min_z":1.6,"max_x":95.5,"max_y":60.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R18","min_x":44.5,"min_y":47.3,"min_z":1.6,"max_x":47.5,"max_y":50.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R19","min_x":44.5,"min_y":44.7,"min_z":1.6,"max_x":47.5,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R20","min_x":95.7,"min_y":55.1,"min_z":1.6,"max_x":98.7,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R21","min_x":98.9,"min_y":55.1,"min_z":1.6,"max_x":101.9,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R22","min_x":102.1,"min_y":52.5,"min_z":1.6,"max_x":105.1,"max_y":55.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R23","min_x":86.1,"min_y":34.3,"min_z":1.6,"max_x":89.1,"max_y":37.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R24","min_x":86.1,"min_y":31.7,"min_z":1.6,"max_x":89.1,"max_y":34.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R25","min_x":82.7,"min_y":48.7,"min_z":1.6,"max_x":85.7,"max_y":51.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R26","min_x":87.7,"min_y":48.7,"min_z":1.6,"max_x":90.7,"max_y":51.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R27","min_x":105.3,"min_y":57.7,"min_z":1.6,"max_x":108.3,"max_y":60.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R28","min_x":105.3,"min_y":47.3,"min_z":1.6,"max_x":108.3,"max_y":50.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R29","min_x":98.9,"min_y":78.5,"min_z":1.6,"max_x":101.9,"max_y":81.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R30","min_x":98.9,"min_y":81.1,"min_z":1.6,"max_x":101.9,"max_y":84.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R31","min_x":38.1,"min_y":65.5,"min_z":1.6,"max_x":41.1,"max_y":68.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R32","min_x":44.5,"min_y":83.7,"min_z":1.6,"max_x":47.5,"max_y":86.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R33","min_x":44.5,"min_y":86.3,"min_z":1.6,"max_x":47.5,"max_y":89.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R34","min_x":44.5,"min_y":88.9,"min_z":1.6,"max_x":47.5,"max_y":91.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R35","min_x":57.3,"min_y":91.5,"min_z":1.6,"max_x":60.3,"max_y":94.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R36","min_x":60.5,"min_y":91.5,"min_z":1.6,"max_x":63.5,"max_y":94.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R37","min_x":44.5,"min_y":91.5,"min_z":1.6,"max_x":47.5,"max_y":94.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R38","min_x":66.9,"min_y":91.5,"min_z":1.6,"max_x":69.9,"max_y":94.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R39","min_x":89.3,"min_y":94.1,"min_z":1.6,"max_x":92.3,"max_y":97.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R40","min_x":105.3,"min_y":99.3,"min_z":1.6,"max_x":108.3,"max_y":102.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R41","min_x":89.3,"min_y":96.7,"min_z":1.6,"max_x":92.3,"max_y":99.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R42","min_x":86.1,"min_y":109.7,"min_z":1.6,"max_x":89.1,"max_y":112.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R43","min_x":63.7,"min_y":91.5,"min_z":1.6,"max_x":66.7,"max_y":94.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R44","min_x":41.3,"min_y":47.3,"min_z":1.6,"max_x":44.3,"max_y":50.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R45","min_x":41.3,"min_y":44.7,"min_z":1.6,"max_x":44.3,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R46","min_x":38.1,"min_y":47.3,"min_z":1.6,"max_x":41.1,"max_y":50.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R47","min_x":38.1,"min_y":44.7,"min_z":1.6,"max_x":41.1,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R48","min_x":34.9,"min_y":65.5,"min_z":1.6,"max_x":37.9,"max_y":68.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R49","min_x":70.1,"min_y":94.1,"min_z":1.6,"max_x":73.1,"max_y":97.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R50","min_x":34.9,"min_y":47.3,"min_z":1.6,"max_x":37.9,"max_y":50.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R51","min_x":31.7,"min_y":65.5,"min_z":1.6,"max_x":34.7,"max_y":68.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R52","min_x":31.7,"min_y":47.3,"min_z":1.6,"max_x":34.7,"max_y":50.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R53","min_x":34.9,"min_y":44.7,"min_z":1.6,"max_x":37.9,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R54","min_x":31.7,"min_y":44.7,"min_z":1.6,"max_x":34.7,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R55","min_x":38.1,"min_y":34.3,"min_z":1.6,"max_x":41.1,"max_y":37.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R56","min_x":41.3,"min_y":34.3,"min_z":1.6,"max_x":44.3,"max_y":37.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R57","min_x":64.7,"min_y":46.7,"min_z":1.6,"max_x":67.7,"max_y":49.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R58","min_x":105.3,"min_y":55.1,"min_z":1.6,"max_x":108.3,"max_y":58.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R59","min_x":64.7,"min_y":49.7,"min_z":1.6,"max_x":67.7,"max_y":52.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R60","min_x":50.9,"min_y":34.3,"min_z":1.6,"max_x":53.9,"max_y":37.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R61","min_x":105.3,"min_y":52.5,"min_z":1.6,"max_x":108.3,"max_y":55.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R62","min_x":105.3,"min_y":44.7,"min_z":1.6,"max_x":108.3,"max_y":47.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R63","min_x":105.3,"min_y":49.9,"min_z":1.6,"max_x":108.3,"max_y":52.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R64","min_x":47.7,"min_y":34.3,"min_z":1.6,"max_x":50.7,"max_y":37.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R65","min_x":92.7,"min_y":48.7,"min_z":1.6,"max_x":95.7,"max_y":51.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R66","min_x":105.3,"min_y":68.1,"min_z":1.6,"max_x":108.3,"max_y":71.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R67","min_x":66.9,"min_y":94.1,"min_z":1.6,"max_x":69.9,"max_y":97.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R68","min_x":31.7,"min_y":88.9,"min_z":1.6,"max_x":34.7,"max_y":91.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R69","min_x":70.1,"min_y":117.5,"min_z":1.6,"max_x":73.1,"max_y":120.5,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R70","min_x":98.9,"min_y":83.7,"min_z":1.6,"max_x":101.9,"max_y":86.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R71","min_x":76.5,"min_y":109.7,"min_z":1.6,"max_x":79.5,"max_y":112.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R72","min_x":89.3,"min_y":107.1,"min_z":1.6,"max_x":92.3,"max_y":110.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R73","min_x":102.1,"min_y":73.3,"min_z":1.6,"max_x":105.1,"max_y":76.3,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R74","min_x":102.1,"min_y":75.9,"min_z":1.6,"max_x":105.1,"max_y":78.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R75","min_x":105.3,"min_y":70.7,"min_z":1.6,"max_x":108.3,"max_y":73.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R76","min_x":63.7,"min_y":94.1,"min_z":1.6,"max_x":66.7,"max_y":97.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R77","min_x":76.5,"min_y":114.9,"min_z":1.6,"max_x":79.5,"max_y":117.9,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R78","min_x":92.5,"min_y":94.1,"min_z":1.6,"max_x":95.5,"max_y":97.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"R79","min_x":95.7,"min_y":94.1,"min_z":1.6,"max_x":98.7,"max_y":97.1,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"SW1","min_x":118.7,"min_y":82.7,"min_z":1.6,"max_x":121.7,"max_y":85.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"SW2","min_x":86.7,"min_y":112.7,"min_z":1.6,"max_x":89.7,"max_y":115.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"SW3","min_x":100.7,"min_y":112.7,"min_z":1.6,"max_x":103.7,"max_y":115.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"SW4","min_x":100.7,"min_y":32.7,"min_z":1.6,"max_x":103.7,"max_y":35.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"SW5","min_x":108.7,"min_y":32.7,"min_z":1.6,"max_x":111.7,"max_y":35.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"T1","min_x":38.7,"min_y":56.7,"min_z":1.6,"max_x":41.7,"max_y":59.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U1","min_x":74.7,"min_y":74.7,"min_z":1.6,"max_x":77.7,"max_y":77.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U2","min_x":50.7,"min_y":104.7,"min_z":1.6,"max_x":53.7,"max_y":107.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U3","min_x":91.7,"min_y":79.7,"min_z":1.6,"max_x":94.7,"max_y":82.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U4","min_x":57.7,"min_y":85.7,"min_z":1.6,"max_x":60.7,"max_y":88.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U5","min_x":68.7,"min_y":48.7,"min_z":1.6,"max_x":71.7,"max_y":51.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U6","min_x":78.7,"min_y":50.7,"min_z":1.6,"max_x":81.7,"max_y":53.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U7","min_x":56.7,"min_y":48.7,"min_z":1.6,"max_x":59.7,"max_y":51.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U8","min_x":90.7,"min_y":50.7,"min_z":1.6,"max_x":93.7,"max_y":53.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U9","min_x":84.7,"min_y":38.7,"min_z":1.6,"max_x":87.7,"max_y":41.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U10","min_x":98.7,"min_y":106.7,"min_z":1.6,"max_x":101.7,"max_y":109.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U11","min_x":80.7,"min_y":99.7,"min_z":1.6,"max_x":83.7,"max_y":102.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U12","min_x":52.7,"min_y":58.7,"min_z":1.6,"max_x":55.7,"max_y":61.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U13","min_x":98.7,"min_y":42.7,"min_z":1.6,"max_x":101.7,"max_y":45.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U14","min_x":50.7,"min_y":38.7,"min_z":1.6,"max_x":53.7,"max_y":41.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U15","min_x":48.7,"min_y":88.7,"min_z":1.6,"max_x":51.7,"max_y":91.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U16","min_x":50.7,"min_y":68.7,"min_z":1.6,"max_x":53.7,"max_y":71.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U17","min_x":116.7,"min_y":98.7,"min_z":1.6,"max_x":119.7,"max_y":101.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U18","min_x":74.7,"min_y":111.7,"min_z":1.6,"max_x":77.7,"max_y":114.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"U19","min_x":91.7,"min_y":65.7,"min_z":1.6,"max_x":94.7,"max_y":68.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Y1","min_x":58.7,"min_y":77.7,"min_z":1.6,"max_x":61.7,"max_y":80.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Y2","min_x":58.7,"min_y":71.7,"min_z":1.6,"max_x":61.7,"max_y":74.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Y3","min_x":98.7,"min_y":98.7,"min_z":1.6,"max_x":101.7,"max_y":101.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Y4","min_x":80.7,"min_y":91.7,"min_z":1.6,"max_x":83.7,"max_y":94.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"},{"designator":"Y5","min_x":59.7,"min_y":58.7,"min_z":1.6,"max_x":62.7,"max_y":61.7,"max_z":3.2,"volume_mm3":0.0,"status":"ok"}],"height_regions":[],"collisions":[],"shell_bbox_mm":null,"mating_overlays":[],"metrics":{"component_count":259,"collision_count":0,"substrate_count":0,"shell_count":0,"mating_clash_count":0,"total_volume_mm3":0.0,"format_ok":false,"format_text":"未执行","drc_ok":false,"drc_text":"未执行"}}},"compare":null,"shell_meshes":{"bottom":{"source_triangles":6772,"triangle_count":550,"verts":[1.06,1.77,-4.26,1.14,1.84,-4.26,1.14,1.84,3,0.53,1.42,-4.26,0.62,1.47,3,0.53,1.42,3,-0.09,1.26,-4.26,0.02,1.27,3,-0.09,1.26,3,-0.72,1.27,-4.26,-0.61,1.26,3,-0.72,1.27,3,-1.32,1.47,-4.26,-1.23,1.43,-4.26,-1.32,1.47,3,-1.84,1.84,-4.26,-1.84,1.84,3,-1.91,1.91,3,-2.23,2.34,-4.26,-2.17,2.25,-4.26,-2.23,2.34,3,-2.45,2.93,-4.26,-2.43,2.83,-4.26,-2.45,2.93,3,-2.48,3.67,-4.26,-2.49,3.57,-4.26,-2.49,3.57,3,26.19,125.11,-4.44,26.02,125.17,-4.26,26.06,125.27,-4.26,26.43,125.21,-4.62,26.63,125.22,-4.8,26.59,125.14,-4.8,26.57,125.76,-4.44,26.38,125.82,-4.26,26.45,125.9,-4.26,26.7,125.64,-4.62,26.86,125.54,-4.8,26.8,125.48,-4.8,27,126.13,-4.44,26.84,126.02,-4.44,26.85,126.25,-4.26,27.09,125.98,-4.62,27.22,125.85,-4.8,27.15,125.81,-4.8,27.4,126.14,-4.62,27.16,126.23,-4.44,27.33,126.31,-4.44,27.89,126.44,-4.44,27.74,126.6,-4.26,27.84,126.61,-4.26,27.9,126.26,-4.62,27.7,126.41,-4.44,27.89,126.44,-4.44,28.07,126.26,-4.62,27.9,126.26,-4.62,27.89,126.44,-4.44,28.64,126.36,-4.44,28.45,126.41,-4.44,28.58,126.56,-4.26,97.18,98.05,-4.26,28.68,125.96,-4.8,28.88,126.46,-4.26,97.21,97.64,-4.62,97.18,98.05,-4.26,97.29,97.8,-4.44,97.5,97.45,-4.62,97.46,97.7,-4.44,97.62,97.58,-4.44,98.01,97.15,-4.44,98.09,97.34,-4.26,98.16,97.25,-4.26,97.85,97.05,-4.62,97.66,97.02,-4.8,97.75,97.19,-4.62,97.94,96.9,-4.62,98.1,96.98,-4.44,98.19,96.8,-4.44,98.08,96.57,-4.62,97.92,96.44,-4.8,97.9,96.52,-4.8,98.33,96.04,-4.44,98.51,96.04,-4.26,98.5,95.93,-4.26,98.15,96.04,-4.62,97.97,96.05,-4.8,97.97,96.13,-4.8,98.23,95.46,-4.44,98.29,95.65,-4.44,98.44,95.51,-4.26,98.06,95.52,-4.62,97.87,95.5,-4.8,97.89,95.57,-4.8,97.98,94.94,-4.44,98.18,94.93,-4.26,98.12,94.84,-4.26,97.83,95.04,-4.62,97.68,95.15,-4.8,97.72,95.21,-4.8,97.28,98.01,-4.26,97.18,98.05,-4.26,97.18,98.05,1.3,97.81,97.65,-4.26,97.73,97.72,-4.26,97.73,97.72,1.3,98.21,97.16,-4.26,98.16,97.25,-4.26,98.16,97.25,1.3,98.45,96.57,-4.26,98.42,96.67,-4.26,98.42,96.67,1.3,98.5,95.93,-4.26,98.51,96.04,-4.26,98.51,96.04,1.3,98.37,95.31,-4.26,98.41,95.41,1.3,98.37,95.31,1.3,97.99,94.67,-4.26,98.06,94.75,-4.26,98.06,94.75,1.3,97.47,97.91,1.3,96.52,96.38,1.3,96.54,96.37,1.3,97.85,94.51,1.3,96.61,95.83,1.3,96.6,95.81,1.3,98.06,94.75,1.3,96.64,95.85,1.3,97.99,94.67,1.3,98.24,95.02,1.3,96.66,95.9,1.3,98.18,94.93,1.3,98.37,95.31,1.3,96.69,95.94,1.3,98.33,95.21,1.3,98.46,95.62,1.3,96.7,95.98,1.3,98.44,95.51,1.3,98.5,95.93,1.3,96.71,96.03,1.3,98.5,95.83,1.3,35.13,34.42,1.71,33.89,35.72,1.71,33.89,35.71,1.73,35.16,34.44,1.58,33.92,35.74,1.58,33.91,35.74,1.6,35.22,34.5,1.47,33.96,35.79,1.49,35.21,34.49,1.49,35.29,34.57,1.38,34.03,35.85,1.39,35.28,34.55,1.39,35.38,34.65,1.32,34.12,35.93,1.33,35.36,34.63,1.33,35.49,34.76,1.3,34.24,36.06,1.3,34.23,36.04,1.3,34.46,35.12,4.49,33.89,35.71,4.47,33.89,35.72,4.49,-0.6,3.15,4.6,-1.16,2.54,4.6,-0.59,3.14,4.6,-0.64,3.19,4.6,-1.35,2.77,4.6,-1.31,2.72,4.6,-0.66,3.23,4.6,-1.4,2.87,4.6,-0.65,3.22,4.6,-0.68,3.28,4.6,-1.47,3.03,4.6,-1.45,2.97,4.6,-0.69,3.33,4.6,-1.52,3.25,4.6,-1.51,3.2,4.6,-0.7,3.38,4.6,-1.52,3.31,4.6,-0.7,3.37,4.6,-0.7,3.43,4.6,-1.5,3.6,4.6,-1.51,3.54,4.6,-0.22,3.06,4.6,0.02,2.27,4.6,0.08,2.29,4.6,-0.13,3.11,4.6,0.33,2.43,4.6,0.38,2.46,4.6,27.62,124.63,4.6,26.92,124.74,4.6,27.63,124.59,4.6,27.65,124.89,4.6,27.07,125.11,4.6,27.64,124.85,4.6,27.73,125.1,4.6,27.39,125.44,4.6,27.34,125.4,4.6,27.69,125.59,4.6,27.86,125.28,4.6,27.89,125.31,4.6,28.03,125.65,4.6,27.97,125.65,4.6,28.06,125.45,4.6,28.37,125.61,4.6,28.34,125.56,4.6,28.39,125.56,4.6,-0.15,3.1,-3,-0.15,3.1,4.6,-0.13,3.11,-3,-0.24,3.06,-3,-0.24,3.06,4.6,-0.22,3.06,-3,-0.34,3.04,-3,-0.34,3.04,4.6,-0.32,3.04,-3,-0.44,3.05,-3,-0.43,3.05,4.6,-0.43,3.05,-3,-0.55,3.1,-3,-0.54,3.09,4.6,-0.54,3.09,-3,-0.63,3.18,-3,-0.63,3.18,4.6,-0.62,3.16,4.6,-0.68,3.27,-3,-0.68,3.27,4.6,-0.67,3.25,4.6,-0.7,3.37,-3,-0.7,3.37,4.6,-0.7,3.35,-3,-0.57,3.11,-3,-0.59,3.14,-3,-0.58,3.12,-3,-0.46,3.06,-3,-0.51,3.08,-3,-0.49,3.07,-3,-0.36,3.04,-3,-0.41,3.04,-3,-0.39,3.04,-3,-0.69,3.45,-3,-0.41,3.04,-3,-0.29,3.04,-3,-0.11,3.14,-3,-0.69,3.47,-3,-0.69,3.45,-3,31.52,34.83,-3,-0.69,3.47,-3,31.5,34.7,-3,32.09,116.43,-3,32.06,35.93,-3,32.15,36.04,-3,31.85,116.77,-3,31.83,35.59,-3,31.9,35.71,-3,33.32,115.59,-3,33.2,115.64,-3,33.28,36.79,-3,34.13,115.45,-3,33.99,115.46,-3,34.09,36.95,-3,34.94,115.55,-3,34.81,115.52,-3,34.91,36.86,-3,27.72,124.55,-3,31.57,119.01,-3,31.62,119.14,-3,27.72,124.55,-3,31.57,117.39,-3,31.54,117.52,-3,27.83,124.74,-3,27.82,124.73,-3,27.81,124.72,-3,28.01,124.82,-3,27.92,124.8,-3,27.72,124.55,-3,28.19,124.8,-3,27.72,124.55,-3,32.01,119.86,-3,33.32,120.81,-3,28.19,124.8,-3,33.2,120.76,-3,34.94,120.85,-3,28.19,124.8,-3,34.81,120.88,-3,96.65,95.87,-3,96.61,95.83,-3,96.62,95.84,-3,96.71,96.06,-3,96.6,95.81,-3,96.71,96.04,-3,96.49,96.39,-3,36.92,118.61,-3,36.94,118.47,-3,96.49,96.39,-3,36.39,116.54,-3,36.31,116.43,-3,96.49,96.39,-3,36.83,117.39,-3,36.78,117.26,-3,96.63,96.29,-3,96.65,96.26,-3,96.64,96.27,-3,96.49,96.39,-3,35.58,120.58,-3,35.69,120.51,-3,36.9,118.74,-0.04,36.92,118.61,-0.04,36.92,118.61,-3,36.55,119.63,-0.04,36.62,119.52,-0.04,36.62,119.52,-3,36.02,120.26,-0.04,36.12,120.17,-0.04,36.12,120.17,-3,35.33,120.71,-0.04,35.45,120.65,-3,35.33,120.71,-3,34.54,120.93,-0.04,34.68,120.91,-0.04,34.68,120.91,-3,33.72,120.91,-0.04,33.72,120.91,-3,33.59,120.88,-3,32.95,120.65,-0.04,33.07,120.71,-3,32.95,120.65,-3,32.18,120.07,-0.04,32.28,120.17,-0.04,32.28,120.17,-3,31.72,119.39,-0.04,31.78,119.52,-0.04,31.78,119.52,-3,31.48,118.61,-0.04,31.5,118.74,-3,31.48,118.61,-3,31.48,117.79,-0.04,31.46,117.93,-3,31.48,117.79,-3,31.72,117.01,-0.04,31.67,117.13,-3,31.72,117.01,-3,32.18,116.33,-0.04,32.18,116.33,-3,32.28,116.23,-3,32.83,115.82,-0.04,32.83,115.82,-3,32.95,115.75,-3,33.72,115.49,-0.04,33.59,115.52,-0.04,33.59,115.52,-3,34.54,115.47,-0.04,34.41,115.46,-3,34.54,115.47,-3,35.2,115.64,-0.04,35.2,115.64,-3,35.33,115.69,-3,36.02,116.14,-0.04,35.91,116.05,-0.04,35.91,116.05,-3,36.55,116.77,-0.04,36.47,116.65,-3,36.55,116.77,-3,36.86,117.52,-0.04,36.83,117.39,-0.04,36.86,117.52,-3,33.37,117.26,-0.04,32.28,116.23,-0.04,32.38,116.14,-0.04,33.52,117.15,-0.04,33.47,117.19,-0.04,32.59,115.97,-0.04,33.07,117.66,-0.04,31.67,117.13,-0.04,31.72,117.01,-0.04,33.86,117,-0.04,33.32,115.59,-0.04,33.46,115.55,-0.04,34.04,116.96,-0.04,33.72,115.49,-0.04,33.86,115.47,-0.04,34.23,116.95,-0.04,34.13,115.45,-0.04,34.27,115.45,-0.04,32.97,118.45,-0.04,31.48,118.61,-0.04,32.96,118.39,-0.04,33.03,118.63,-0.04,31.57,119.01,-0.04,33.01,118.57,-0.04,33.1,118.8,-0.04,31.85,119.63,-0.04,31.78,119.52,-0.04,33.2,118.95,-0.04,32.01,119.86,-0.04,31.93,119.75,-0.04,32.28,120.17,-0.04,33.28,119.05,-0.04,33.33,119.09,-0.04,32.59,120.43,-0.04,33.42,119.18,-0.04,33.47,119.21,-0.04,32.95,120.65,-0.04,33.58,119.28,-0.04,33.63,119.31,-0.04,33.32,120.81,-0.04,33.8,119.38,-0.04,33.86,119.4,-0.04,33.72,120.91,-0.04,33.59,120.88,-0.04,33.92,119.42,-0.04,34.13,120.95,-0.04,33.99,120.94,-0.04,34.11,119.45,-0.04,36.92,118.61,-0.04,35.44,118.39,-0.04,35.44,118.32,-0.04,36.83,119.01,-0.04,35.39,118.57,-0.04,36.86,118.88,-0.04,36.68,119.39,-0.04,35.33,118.74,-0.04,35.35,118.69,-0.04,36.47,119.75,-0.04,35.2,118.95,-0.04,35.23,118.9,-0.04,36.12,120.17,-0.04,35.07,119.09,-0.04,35.12,119.05,-0.04,35.41,118.51,-0.04,35.41,118.51,-3.2,35.43,118.45,-3.2,35.27,118.85,-0.04,35.27,118.85,-3.2,35.3,118.8,-0.04,35.03,119.14,-0.04,35.03,119.14,-3.2,35.07,119.09,-3.2,34.71,119.34,-0.04,34.71,119.34,-3.2,34.77,119.31,-0.04,34.36,119.44,-0.04,34.29,119.45,-3.2,34.36,119.44,-3.2,33.92,119.42,-0.04,33.92,119.42,-3.2,33.98,119.43,-3.2,33.58,119.28,-0.04,33.63,119.31,-3.2,33.63,119.31,-0.04,33.28,119.05,-0.04,33.33,119.09,-3.2,33.33,119.09,-0.04,33.07,118.74,-0.04,33.07,118.74,-3.2,33.1,118.8,-3.2,32.96,118.39,-0.04,32.97,118.45,-3.2,32.97,118.45,-0.04,32.96,118.01,-0.04,32.96,118.01,-3.2,32.96,118.08,-3.2,33.1,117.6,-0.04,33.07,117.66,-3.2,33.07,117.66,-0.04,33.33,117.31,-0.04,33.33,117.31,-3.2,33.28,117.35,-3.2,33.58,117.12,-0.04,33.52,117.15,-3.2,33.52,117.15,-0.04,33.98,116.97,-0.04,33.98,116.97,-3.2,33.92,116.98,-3.2,34.36,116.96,-0.04,34.36,116.96,-3.2,34.29,116.95,-0.04,34.71,117.06,-0.04,34.71,117.06,-3.2,34.66,117.04,-0.04,35.03,117.26,-0.04,34.98,117.22,-3.2,34.98,117.22,-0.04,35.3,117.6,-0.04,35.27,117.55,-3.2,35.27,117.55,-0.04,35.41,117.89,-0.04,35.43,117.95,-3.2,35.41,117.89,-3.2,33.69,117.06,-3.2,33.58,117.12,-3.2,33.63,117.09,-3.2,34.77,117.09,-3.2,34.66,117.04,-3.2,34.71,117.06,-3.2,33.28,119.05,-3.2,33.24,119,-3.2,33.2,118.95,-3.2,33.69,119.34,-3.2,33.63,119.31,-3.2,33.58,119.28,-3.2,35.39,117.83,-3.2,33.74,117.04,-3.2,33.8,117.02,-3.2,34.29,119.45,-3.2,34.17,119.45,-3.2,34.11,119.45,-3.2,35.35,118.69,-3.2,35.41,118.51,-3.2,35.39,118.57,-3.2,34.77,119.31,-3.2,32.96,118.32,-3.2,32.95,118.26,-3.2,34.77,119.31,-3.2,33.2,117.45,-3.2,33.24,117.4,-3.2,35.03,119.14,-3.2,34.88,119.25,-3.2,34.77,119.31,-3.2,27.73,124.59,-3,27.73,124.59,4.4,27.72,124.57,4.4,27.78,124.68,-3,27.78,124.68,4.4,27.77,124.67,4.4,27.85,124.75,-3,27.85,124.75,4.4,27.83,124.74,4.4,27.94,124.8,-3,27.92,124.8,4.4,27.92,124.8,-3,28.04,124.82,-3,28.02,124.82,4.4,28.02,124.82,-3,28.14,124.81,-3,28.14,124.81,4.4,28.13,124.82,4.4,27.76,124.65,4.4,27.74,124.62,4.4,27.75,124.64,4.4,28.09,124.82,4.4,28.04,124.82,4.4,28.06,124.82,4.4,28.19,124.8,4.4,27.96,123.98,4.4,27.92,124,4.4,28.19,124.8,4.4,28.4,123.78,4.4,28.36,123.79,4.4,28.19,124.8,4.4,27.75,124.21,4.4,27.72,124.55,4.4,28.19,124.8,4.4,27.96,124.81,4.4,27.97,124.81,4.4,29.29,124.2,4.4,29.26,124.16,4.4,28.19,124.8,4.4,34.37,36.94,-0.04,34.5,36.93,-0.04,34.37,36.94,-3,33.55,36.87,-0.04,33.68,36.9,-0.04,33.55,36.87,-3,32.79,36.56,-0.04,32.79,36.56,-3,32.67,36.49,-3,32.06,35.93,-0.04,32.15,36.04,-3,32.06,35.93,-3,31.65,35.22,-0.04,31.7,35.35,-0.04,31.7,35.35,-3,31.46,34.43,-0.04,31.47,34.56,-0.04,31.47,34.56,-3,31.52,33.61,-0.04,31.49,33.74,-3,31.52,33.61,-3,31.7,35.35,-0.04,31.5,34.7,-0.04,31.47,34.56,-0.04,33.03,36.69,-0.04,32.91,36.63,-0.04,32.79,36.56,-0.04,34.77,36.89,-0.04,34.23,36.95,-0.04,34.09,36.95,-0.04,29.42,124.68,5.6,29.42,124.68,4.6,29.42,124.72,4.6,29.38,124.94,5.6,29.4,124.9,5.6,29.39,124.93,4.6,29.27,125.18,5.6,29.27,125.17,4.6,29.25,125.21,4.6,29.08,125.38,5.6,29.1,125.37,4.4,29.06,125.4,4.4,28.85,125.51,5.6,28.89,125.5,5.6,28.87,125.51,4.4,28.59,125.57,5.6,28.64,125.57,5.6,28.61,125.57,4.4,28.32,125.55,5.6,28.34,125.56,4.6,28.3,125.55,4.6,28.07,125.45,5.6,28.1,125.47,4.6,28.06,125.45,4.6,27.86,125.29,5.6,27.89,125.31,4.6,27.86,125.28,4.6,27.69,125.02,5.6,27.71,125.06,4.6,27.69,125.02,4.6,27.63,124.76,5.6,27.63,124.81,5.6,27.63,124.81,4.6,27.63,124.54,5.6,27.63,124.54,4.6,27.64,124.5,4.6,27.71,124.28,5.6,27.69,124.33,5.6,27.71,124.29,4.4,27.86,124.06,5.6,27.83,124.1,5.6,27.86,124.07,4.4,28.07,123.9,5.6,28.07,123.9,4.4,28.11,123.88,4.4,28.32,123.8,5.6,28.28,123.81,5.6,28.32,123.8,4.4,28.64,123.78,5.6,28.63,123.78,4.4,28.67,123.79,4.4,28.89,123.85,5.6,28.89,123.85,4.4,28.93,123.87,4.4,29.12,124,5.6,29.08,123.97,5.6,29.11,123.99,4.4,29.29,124.21,5.6,29.29,124.2,4.4,29.31,124.24,4.4,29.4,124.45,5.6,29.38,124.41,5.6,29.39,124.43,4.6,27.96,123.97,5.6,27.89,124.03,5.6,27.93,124,5.6,27.81,125.22,5.6,27.78,125.18,5.6,27.76,125.14,5.6,29.27,124.17,5.6,29.21,124.1,5.6,29.24,124.13,5.6,28.37,125.56,5.6,28.32,125.55,5.6,28.24,125.53,5.6,28.72,125.55,5.6,28.68,125.56,5.6,28.64,125.57,5.6,28.77,125.54,5.6,27.62,124.63,5.6,27.63,124.59,5.6,28.77,125.54,5.6,27.78,124.17,5.6,27.81,124.13,5.6,28.77,125.54,5.6,28.37,123.79,5.6,28.41,123.78,5.6,29.27,125.18,5.6,29.31,125.11,5.6,29.29,125.14,5.6,29.15,125.32,5.6,29.42,124.68,5.6,29.41,124.85,5.6,29.15,125.32,5.6,28.72,123.8,5.6,28.77,123.81,5.6,28.51,125.56,3,29.19,125.28,4.4,62.84,111.28,3,62.85,111.28,4.49,62.53,110.52,4.47,62.85,111.28,4.47,28.52,125.57,4.4,28.5,125.56,4.4,28.49,125.57,4.4,29.03,125.42,4.4,28.51,125.56,4.4,28.99,125.45,4.4,62.88,111.26,4.6,29.39,124.93,4.6,29.4,124.89,4.6,62.88,111.26,4.6,29.19,125.28,4.6,29.22,125.24,4.6,26.97,124.91,3,26.95,124.86,3,26.97,124.91,4.6,27.14,125.21,3,27.14,125.2,4.6,27.17,125.25,4.6,27.4,125.45,3,27.39,125.44,4.6,27.43,125.47,4.6,27.77,125.61,3,27.75,125.61,4.6,27.8,125.62,4.6,28.11,125.65,3,28.08,125.65,4.6,28.14,125.65,4.6,28.4,125.6,3,28.37,125.61,4.6,28.42,125.59,4.6,0.33,2.43,3,0.38,2.46,3,0.38,2.46,4.6,0.08,2.29,3,0.08,2.29,4.6,0.02,2.27,4.6,-0.26,2.22,3,-0.26,2.22,4.6,-0.32,2.21,4.6,-0.66,2.26,3,-0.61,2.24,4.6,-0.66,2.26,4.6,-0.98,2.4,3,-0.93,2.37,3,-0.98,2.4,4.6,-1.24,2.63,3,-1.2,2.58,3,-1.24,2.63,4.6,-1.43,2.92,3,-1.4,2.87,4.6,-1.43,2.92,4.6,-1.52,3.25,3,-1.52,3.25,4.6,-1.52,3.31,4.6,-1.5,3.6,3,-1.51,3.54,3,-1.51,3.54,4.6,34.45,35.11,3,34.45,35.11,4.4,0.46,2.54,3,33.88,35.71,1.79,31.55,33.47,-0.04,33.88,35.71,1.8,33.93,35.76,1.54,31.55,33.47,-0.04,33.93,35.75,1.56,34.07,35.89,1.36,31.55,33.47,-0.04,34.06,35.88,1.37,35.04,36.82,-0.04,31.55,33.47,-0.04,34.09,35.91,1.35,96.55,96.36,-3,96.57,96.35,1.3,96.55,96.36,1.3,96.63,96.29,-3,96.63,96.29,1.3,96.62,96.3,-3,96.69,96.18,-3,96.69,96.17,1.3,96.69,96.18,1.3,96.71,96.08,-3,96.71,96.06,1.3,96.71,96.08,1.3,96.7,95.98,-3,96.7,95.98,1.3,96.7,95.99,-3,96.66,95.88,-3,96.66,95.88,1.3,96.66,95.9,1.3,29.35,124.32,4.6,62.55,110.51,4.56,62.56,110.5,4.58,29.35,124.32,4.4,62.54,110.51,1.69,62.53,110.51,1.71,28.19,124.8,-3,62.61,110.48,1.51,62.6,110.49,1.53,28.19,124.8,-3,62.82,110.39,1.33,62.81,110.4,1.34,63.22,112.18,1.78,63.22,112.18,1.8,62.53,110.52,1.8,63.24,112.17,1.65,63.23,112.17,1.67,62.54,110.51,1.67,63.29,112.15,1.53,63.28,112.15,1.54,62.59,110.49,1.54,63.38,112.11,1.42,63.36,112.12,1.44,62.67,110.46,1.44,63.48,112.07,1.35,63.46,112.08,1.36,62.77,110.42,1.36,63.62,112.01,1.3,63.6,112.02,1.31,62.9,110.36,1.31,28.88,126.46,3,63.22,112.18,1.78,63.22,112.18,1.76,28.88,126.46,-4.26,63.28,112.15,1.54,63.29,112.15,1.53,28.88,126.46,-4.26,63.46,112.08,1.36,63.48,112.07,1.35,28.88,126.46,-4.26,63.54,112.05,1.33,63.56,112.04,1.32,-0.86,1.86,-4.8,-1.15,1.99,-4.8,-1.21,2.03,-4.8,-0.39,1.78,-4.8,-0.47,1.78,-4.8,-0.55,1.79,-4.8,0.08,1.84,-4.8,-0.07,1.8,-4.8,-0.23,1.78,-4.8,0.76,2.23,-4.8,0.71,2.17,-4.8,0.65,2.12,-4.8,26.91,125.6,-4.8,26.8,125.48,-4.8,26.86,125.54,-4.8,27.74,126.05,-4.8,26.49,124.84,-4.8,27.66,126.03,-4.8,28.68,125.96,-4.8,26.49,124.84,-4.8,28.14,126.08,-4.8,97.97,95.97,-4.8,97.96,95.89,-4.8,97.95,95.81,-4.8,97.7,96.95,-4.8,97.79,96.81,-4.8,97.88,96.59,-4.8,97.39,97.31,-4.8,96.98,97.55,-4.8,97.32,97.36,-4.8,26.06,125.27,-4.26,26.02,125.17,-4.26,26.06,125.27,3,26.45,125.9,-4.26,26.38,125.82,-4.26,26.45,125.9,3,26.94,126.31,-4.26,26.85,126.25,-4.26,26.85,126.25,3,27.53,126.56,-4.26,27.42,126.53,-4.26,27.42,126.53,3,28.27,126.61,-4.26,28.16,126.62,3,28.27,126.61,3,28.88,126.46,-4.26,28.79,126.5,-4.26,28.79,126.5,3,-1.03,2.43,3,-1.08,2.47,3,-1.68,1.7,3,-0.88,2.34,3,-0.93,2.37,3,-1.41,1.52,3,-0.72,2.27,3,-0.77,2.29,3,-1.13,1.38,3,-0.55,2.23,3,-0.72,1.27,3,-0.61,1.26,3,-0.38,2.21,3,-0.51,1.24,3,-0.4,1.24,3,-1.51,3.54,3,-2.49,3.57,3,-1.52,3.49,3,-0.03,2.26,3,-0.09,2.24,3,0.12,1.29,3,0.28,2.4,3,0.23,2.37,3,0.81,1.58,3,26.95,124.86,3,26.02,125.17,3,26.93,124.8,3,27.11,125.16,3,26.32,125.74,3,27.07,125.12,3,26.76,126.19,3,26.68,126.12,3,27.31,125.38,3,27.42,126.53,3,27.66,125.58,3,27.71,125.6,3,28.05,126.62,3,27.95,126.62,3,28,125.65,3,28.68,126.53,3,28.58,126.56,3,28.34,125.61,3,0.71,1.73,-4.44,0.89,1.63,-4.26,0.81,1.58,-4.26,0.61,1.88,-4.62,0.58,2.08,-4.8,0.76,1.98,-4.62,0.18,1.49,-4.44,0.33,1.35,-4.26,0.23,1.32,-4.26,0.13,1.66,-4.62,0.08,1.84,-4.8,0.16,1.86,-4.8,-0.4,1.42,-4.44,-0.4,1.24,-4.26,-0.51,1.24,-4.26,-0.39,1.6,-4.62,-0.39,1.78,-4.8,-0.31,1.78,-4.8,-0.97,1.52,-4.44,-1.03,1.35,-4.26,-1.13,1.38,-4.26,-0.91,1.69,-4.62,-0.93,1.89,-4.8,-0.86,1.86,-4.8,-1.49,1.78,-4.44,-1.59,1.64,-4.26,-1.68,1.7,-4.26,-1.39,1.93,-4.62,-1.34,2.12,-4.8,-1.28,2.08,-4.8,-1.65,2.16,-4.62,-1.64,1.9,-4.44,-1.78,2.04,-4.44,-1.77,2.29,-4.62,-1.67,2.47,-4.8,-1.62,2.4,-4.8,-1.95,2.59,-4.62,-1.75,2.6,-4.8,-1.87,2.44,-4.62,-2.02,2.76,-4.62,-1.88,2.89,-4.8,-1.85,2.82,-4.8,-2.11,3.1,-4.62,-1.92,3.05,-4.8,-2.08,2.92,-4.62,-2.14,3.27,-4.62,-1.96,3.28,-4.8,-1.95,3.2,-4.8,-2.12,3.62,-4.62,-2.32,3.45,-4.44,-2.3,3.65,-4.44,35.13,34.41,1.73,35.13,34.41,1.75,33.71,33.05,0.4,35.21,34.49,1.49,35.2,34.48,1.5,33.71,33.05,0.4,35.37,34.64,0.4,35.32,34.59,1.36,35.3,34.58,1.37,36.49,35.72,-0.04,35.37,34.64,0.4,35.37,34.64,-0.04,33.71,33.05,0.4,33.26,33.38,0.4,33.22,33.43,0.4,33.02,34.61,0.4,32.96,34.36,0.4,32.97,34.43,0.4,33.67,35.33,0.4,33.56,35.27,0.4,33.61,35.3,0.4,34.58,35.39,0.4,33.9,35.41,0.4,33.96,35.43,0.4,35.19,34.97,0.4,35.35,34.7,0.4,33.71,33.05,0.4,35.06,35.11,0.4,34.92,35.22,0.4,34.97,35.19,0.4,35.11,35.06,0.4,33.73,35.36,0.4,34.81,35.29,0.4,33.94,32.98,-0.04,33.57,31.52,-0.04,33.71,31.49,-0.04,34.31,32.96,-0.04,34.39,31.46,-0.04,34.52,31.47,-0.04,34.67,33.04,-0.04,34.61,33.02,-0.04,35.19,31.63,-0.04,34.99,33.23,-0.04,35.9,32.04,-0.04,36,32.12,-0.04,36.53,32.74,-0.04,35.27,33.55,-0.04,35.24,33.5,-0.04,36.86,33.49,-0.04,35.4,33.84,-0.04,36.82,33.36,-0.04,36.95,34.3,-0.04,35.45,34.2,-0.04,36.95,34.17,-0.04,36.8,35.11,-0.04,35.37,34.64,-0.04,35.39,34.59,-0.04,33.71,33.05,-3.2,33.44,33.21,-3.2,33.49,33.17,-3.2,33.19,34.94,-3.2,33.16,34.89,-3.2,33.12,34.83,-3.2,33.73,35.36,-3.2,33.51,35.24,-3.2,33.36,35.12,-3.2,34.58,35.39,-3.2,34.52,35.41,-3.2,34.21,35.45,-3.2,35.19,34.97,-3.2,32.97,33.99,-3.2,32.98,33.93,-3.2,35.11,35.06,-3.2,35.19,34.97,-3.2,35.15,35.02,-3.2,35.44,34.31,-0.04,35.45,34.26,-3.1,35.45,34.26,-0.04,35.39,34.59,-0.04,35.37,34.64,-3.1,35.39,34.59,-3.1,35.22,34.92,0.4,35.22,34.92,-3.2,35.26,34.86,-3.2,34.97,35.19,0.4,34.97,35.19,-3.2,35.02,35.15,0.4,34.64,35.37,0.4,34.58,35.39,-3.2,34.64,35.37,-3.2,34.28,35.45,0.4,34.21,35.45,-3.2,34.28,35.45,-3.2,33.84,35.4,0.4,33.9,35.41,-3.2,33.9,35.41,0.4,33.51,35.24,0.4,33.51,35.24,-3.2,33.56,35.27,-3.2,33.23,34.99,0.4,33.23,34.99,-3.2,33.27,35.04,-3.2,33.04,34.67,0.4,33.04,34.67,-3.2,33.06,34.72,0.4,32.95,34.3,0.4,32.95,34.3,-3.2,32.96,34.36,0.4,32.98,33.93,0.4,32.98,33.93,-3.2,32.97,33.99,-3.2,33.11,33.58,0.4,33.11,33.58,-3.2,33.08,33.64,-3.2,33.35,33.29,0.4,33.3,33.33,-3.2,33.3,33.33,0.4,33.65,33.08,0.4,33.65,33.08,-3.2,33.6,33.1,0.4,34.01,32.97,-0.04,33.94,32.98,-3.1,33.94,32.98,-0.04,34.37,32.96,-0.04,34.37,32.96,-3.1,34.31,32.96,-3.1,34.73,33.07,-0.04,34.73,33.07,-3.1,34.67,33.04,-3.1,35.04,33.27,-0.04,35.04,33.27,-3.1,34.99,33.23,-0.04,35.27,33.55,-0.04,35.24,33.5,-3.1,35.24,33.5,-0.04,35.43,33.95,-0.04,35.43,33.95,-3.1,35.41,33.89,-3.1,33.71,33.05,-3.1,32.93,31.76,-3.1,32.81,31.82,-3.1,34.07,32.96,-3.1,33.98,31.46,-3.1,33.84,31.47,-3.1,34.43,32.97,-3.1,34.79,31.51,-3.1,34.66,31.49,-3.1,34.78,33.09,-3.1,35.56,31.81,-3.1,35.44,31.74,-3.1,36.2,32.31,-3.1,36.1,32.21,-3.1,35.08,33.31,-3.1,36.67,32.98,-3.1,36.6,32.86,-3.1,35.3,33.61,-3.1,36.91,33.76,-3.1,35.43,33.95,-3.1,35.44,34.02,-3.1,36.92,34.58,-3.1,35.44,34.31,-3.1,35.44,34.37,-3.1,36.63,35.48,-3.1,36.69,35.36,-3.1,35.37,34.64,-3.1,33.18,31.64,-0.04,33.06,31.7,-0.04,33.18,31.64,-3.1,33.98,31.46,-0.04,33.98,31.46,-3.1,34.11,31.45,-3.1,34.79,31.51,-0.04,34.66,31.49,-0.04,34.66,31.49,-3.1,35.56,31.81,-0.04,35.44,31.74,-3.1,35.56,31.81,-3.1,36.29,32.41,-0.04,36.2,32.31,-3.1,36.29,32.41,-3.1,36.72,33.11,-0.04,36.67,32.98,-0.04,36.67,32.98,-3.1,36.93,33.9,-0.04,36.91,33.76,-0.04,36.91,33.76,-3.1,36.9,34.71,-0.04,36.9,34.71,-3.1,36.87,34.85,-3.1,36.57,35.6,-0.04,36.63,35.48,-3.1,36.57,35.6,-3.1,120.86,34.88,-0.04,120.9,34.74,-3.1,120.86,34.88,-3.1,120.55,35.63,-0.04,120.62,35.52,-0.04,120.62,35.52,-3.1,120.02,36.26,-0.04,120.12,36.17,-0.04,120.02,36.26,-3.1,119.33,36.71,-0.04,119.33,36.71,-3.1,119.2,36.76,-3.1,118.54,36.93,-0.04,118.54,36.93,-3.1,118.41,36.94,-3.1,117.72,36.91,-0.04,117.86,36.93,-0.04,117.72,36.91,-3.1,116.82,36.58,-0.04,116.95,36.65,-0.04,116.95,36.65,-3.1,116.18,36.07,-0.04,116.28,36.17,-0.04,116.28,36.17,-3.1,115.78,35.52,-0.04,115.78,35.52,-3.1,115.72,35.39,-3.1,115.48,34.61,-0.04,115.5,34.74,-0.04,115.48,34.61,-3.1,115.48,33.79,-0.04,115.46,33.93,-3.1,115.48,33.79,-3.1,115.72,33.01,-0.04,115.67,33.13,-3.1,115.72,33.01,-3.1,116.28,32.23,-0.04,116.18,32.33,-3.1,116.28,32.23,-3.1,116.82,31.82,-0.04,116.71,31.89,-0.04,116.71,31.89,-3.1,117.72,31.49,-0.04,117.59,31.52,-0.04,117.59,31.52,-3.1,118.54,31.47,-0.04,118.41,31.46,-0.04,118.41,31.46,-3.1,119.33,31.69,-0.04,119.33,31.69,-3.1,119.45,31.75,-3.1,120.02,32.14,-0.04,119.91,32.05,-0.04,119.91,32.05,-3.1,120.62,32.88,-0.04,120.55,32.77,-0.04,120.55,32.77,-3.1,120.86,33.52,-0.04,120.86,33.52,-3.1,120.9,33.66,-3.1,117.37,33.26,-3.1,116.28,32.23,-3.1,117.33,33.31,-3.1,117.52,33.15,-3.1,116.59,31.97,-3.1,117.47,33.19,-3.1,117.69,33.06,-3.1,117.07,31.69,-3.1,116.95,31.75,-3.1,117.86,33,-3.1,117.46,31.55,-3.1,117.32,31.59,-3.1,118.04,32.96,-3.1,117.72,31.49,-3.1,117.98,32.97,-3.1,116.95,34.26,-3.1,116.95,34.2,-3.1,115.45,34.2,-3.1,116.97,34.45,-3.1,116.96,34.39,-3.1,115.48,34.61,-3.1,117.03,34.63,-3.1,117.01,34.57,-3.1,115.57,35.01,-3.1,117.1,34.8,-3.1,115.72,35.39,-3.1,115.78,35.52,-3.1,117.2,34.95,-3.1,117.17,34.9,-3.1,115.93,35.75,-3.1,116.28,36.17,-3.1,117.28,35.05,-3.1,116.18,36.07,-3.1,120.47,32.65,-3.1,120.39,32.54,-3.1,119.2,33.45,-3.1,120.68,33.01,-3.1,119.3,33.6,-3.1,119.33,33.66,-3.1,120.83,33.39,-3.1,119.37,33.77,-3.1,119.39,33.83,-3.1,120.92,33.79,-3.1,120.9,33.66,-3.1,119.43,33.95,-3.1,120.95,34.2,-3.1,119.45,34.14,-3.1,119.45,34.2,-3.1,120.92,34.61,-3.1,119.44,34.32,-3.1,119.44,34.39,-3.1,120.83,35.01,-3.1,119.39,34.57,-3.1,119.37,34.63,-3.1,120.68,35.39,-3.1,119.33,34.74,-3.1,119.3,34.8,-3.1,119.81,36.43,-3.1,118.88,35.25,-3.1,119.69,36.51,-3.1,120.22,36.07,-3.1,119.12,35.05,-3.1,119.07,35.09,-3.1,119.41,34.51,-0.04,119.43,34.45,-3.1,119.43,34.45,-0.04,119.27,34.85,-0.04,119.27,34.85,-3.1,119.3,34.8,-3.1,119.03,35.14,-0.04,119.03,35.14,-3.1,119.07,35.09,-0.04,118.71,35.34,-0.04,118.71,35.34,-3.1,118.77,35.31,-0.04,118.36,35.44,-0.04,118.42,35.43,-3.1,118.42,35.43,-0.04,117.92,35.42,-0.04,117.98,35.43,-3.1,117.98,35.43,-0.04,117.57,35.28,-0.04,117.57,35.28,-3.1,117.63,35.31,-3.1,117.28,35.05,-0.04,117.28,35.05,-3.1,117.33,35.09,-3.1,117.07,34.74,-0.04,117.07,34.74,-3.1,117.1,34.8,-0.04,116.96,34.32,-0.04,116.96,34.32,-3.1,116.96,34.39,-3.1,116.97,33.95,-0.04,116.96,34.01,-3.1,116.96,34.01,-0.04,117.1,33.6,-0.04,117.07,33.66,-3.1,117.07,33.66,-0.04,117.33,33.31,-0.04,117.33,33.31,-3.1,117.28,33.35,-3.1,117.63,33.09,-0.04,117.63,33.09,-3.1,117.57,33.12,-0.04,117.98,32.97,-0.04,117.98,32.97,-3.1,117.92,32.98,-3.1,118.36,32.96,-0.04,118.29,32.95,-3.1,118.29,32.95,-0.04,118.71,33.06,-0.04,118.66,33.04,-3.1,118.66,33.04,-0.04,119.07,33.31,-0.04,119.07,33.31,-3.1,119.03,33.26,-3.1,119.3,33.6,-0.04,119.27,33.55,-3.1,119.27,33.55,-0.04,119.43,33.95,-0.04,119.43,33.95,-3.1,119.41,33.89,-0.04,117.37,33.26,-0.04,116.28,32.23,-0.04,116.38,32.14,-0.04,117.52,33.15,-0.04,116.59,31.97,-0.04,116.71,31.89,-0.04,117.05,33.71,-0.04,115.72,33.01,-0.04,117.07,33.66,-0.04,116.99,33.89,-0.04,115.57,33.39,-0.04,117.01,33.83,-0.04,116.96,34.08,-0.04,115.48,33.79,-0.04,116.96,34.01,-0.04,116.95,34.26,-0.04,115.45,34.34,-0.04,115.45,34.2,-0.04,116.97,34.45,-0.04,115.5,34.74,-0.04,115.48,34.61,-0.04,117.03,34.63,-0.04,115.62,35.14,-0.04,115.57,35.01,-0.04,117.1,34.8,-0.04,115.78,35.52,-0.04,115.72,35.39,-0.04,118.98,33.22,-0.04,119.81,31.97,-0.04,119.91,32.05,-0.04,119.12,33.35,-0.04,119.07,33.31,-0.04,120.12,32.23,-0.04,120.47,32.65,-0.04,119.2,33.45,-0.04,120.39,32.54,-0.04,120.68,33.01,-0.04,119.35,33.71,-0.04,119.33,33.66,-0.04,120.83,33.39,-0.04,119.37,33.77,-0.04,120.78,33.26,-0.04,120.92,33.79,-0.04,119.43,33.95,-0.04,120.9,33.66,-0.04,120.95,34.2,-0.04,119.45,34.14,-0.04,120.95,34.06,-0.04,120.92,34.61,-0.04,119.43,34.45,-0.04,119.44,34.39,-0.04,120.83,35.01,-0.04,119.39,34.57,-0.04,120.86,34.88,-0.04,119.45,36.65,-0.04,119.33,36.71,-0.04,118.71,35.34,-0.04,119.81,36.43,-0.04,118.88,35.25,-0.04,118.93,35.21,-0.04,120.22,36.07,-0.04,119.16,35,-0.04,120.31,35.97,-0.04,120.83,119.01,-0.04,120.86,118.88,-3.1,120.83,119.01,-3.1,120.47,119.75,-0.04,120.55,119.63,-0.04,120.55,119.63,-3.1,120.02,120.26,-0.04,120.02,120.26,-3.1,119.91,120.35,-3.1,119.33,120.71,-0.04,119.45,120.65,-0.04,119.33,120.71,-3.1,118.41,120.94,-0.04,118.41,120.94,-3.1,118.27,120.95,-3.1,117.59,120.88,-0.04,117.72,120.91,-3.1,117.59,120.88,-3.1,116.82,120.58,-0.04,116.95,120.65,-3.1,116.82,120.58,-3.1,116.18,120.07,-0.04,116.18,120.07,-3.1,116.09,119.97,-3.1,115.67,119.27,-0.04,115.72,119.39,-0.04,115.72,119.39,-3.1,115.46,118.47,-0.04,115.48,118.61,-3.1,115.46,118.47,-3.1,115.5,117.66,-0.04,115.48,117.79,-3.1,115.5,117.66,-3.1,115.78,116.88,-0.04,115.72,117.01,-3.1,115.78,116.88,-3.1,116.28,116.23,-0.04,116.18,116.33,-0.04,116.18,116.33,-3.1,117.07,115.69,-0.04,116.95,115.75,-3.1,117.07,115.69,-3.1,117.86,115.47,-0.04,117.72,115.49,-3.1,117.86,115.47,-3.1,118.68,115.49,-0.04,118.54,115.47,-3.1,118.68,115.49,-3.1,119.45,115.75,-0.04,119.33,115.69,-0.04,119.45,115.75,-3.1,120.12,116.23,-0.04,120.02,116.14,-0.04,120.02,116.14,-3.1,120.62,116.88,-0.04,120.55,116.77,-3.1,120.62,116.88,-3.1,120.9,117.66,-0.04,120.86,117.52,-0.04,120.9,117.66,-3.1,117.24,117.4,-3.1,117.28,117.35,-3.1,116.18,116.33,-3.1,117.13,117.55,-3.1,117.17,117.5,-3.1,115.93,116.65,-3.1,117.69,117.06,-3.1,116.95,115.75,-3.1,117.63,117.09,-3.1,116.99,117.89,-3.1,117.01,117.83,-3.1,115.57,117.39,-3.1,116.96,118.08,-3.1,116.96,118.01,-3.1,115.48,117.79,-3.1,116.95,118.26,-3.1,115.45,118.2,-3.1,115.45,118.34,-3.1,118.48,116.98,-3.1,118.68,115.49,-3.1,118.42,116.97,-3.1,118.66,117.04,-3.1,119.2,115.64,-3.1,119.08,115.59,-3.1,117.1,118.8,-3.1,117.07,118.74,-3.1,115.72,119.39,-3.1,118.98,117.22,-3.1,119.81,115.97,-3.1,118.93,117.19,-3.1,120.22,116.33,-3.1,120.12,116.23,-3.1,119.07,117.31,-3.1,120.47,116.65,-3.1,119.2,117.45,-3.1,119.23,117.5,-3.1,117.07,120.71,-3.1,117.69,119.34,-3.1,117.63,119.31,-3.1,120.83,117.39,-3.1,119.39,117.83,-3.1,119.41,117.89,-3.1,117.86,120.93,-3.1,118.04,119.44,-3.1,117.98,119.43,-3.1,120.95,118.2,-3.1,120.95,118.06,-3.1,119.45,118.14,-3.1,118.68,120.91,-3.1,118.42,119.43,-3.1,118.54,120.93,-3.1,119.08,120.81,-3.1,118.66,119.36,-3.1,118.6,119.38,-3.1,120.68,119.39,-3.1,120.73,119.27,-3.1,119.35,118.69,-3.1,119.81,120.43,-3.1,118.93,119.21,-3.1,118.88,119.25,-3.1,120.12,120.17,-3.1,120.22,120.07,-3.1,119.12,119.05,-3.1,119.39,118.57,-0.04,119.39,118.57,-3.1,119.41,118.51,-3.1,119.23,118.9,-0.04,119.23,118.9,-3.1,119.27,118.85,-3.1,118.98,119.18,-0.04,118.98,119.18,-3.1,119.03,119.14,-0.04,118.66,119.36,-0.04,118.66,119.36,-3.1,118.71,119.34,-0.04,118.29,119.45,-0.04,118.29,119.45,-3.1,118.36,119.44,-0.04,117.86,119.4,-0.04,117.92,119.42,-3.1,117.92,119.42,-0.04,117.57,119.28,-0.04,117.52,119.25,-3.1,117.57,119.28,-3.1,117.24,119,-0.04,117.24,119,-3.1,117.28,119.05,-0.04,117.05,118.69,-0.04,117.05,118.69,-3.1,117.07,118.74,-3.1,116.96,118.32,-0.04,116.95,118.26,-3.1,116.96,118.32,-3.1,116.97,117.95,-0.04,116.97,117.95,-3.1,116.96,118.01,-3.1,117.13,117.55,-0.04,117.1,117.6,-3.1,117.1,117.6,-0.04,117.37,117.26,-0.04,117.37,117.26,-3.1,117.33,117.31,-3.1,117.69,117.06,-0.04,117.69,117.06,-3.1,117.63,117.09,-3.1,118.04,116.96,-0.04,117.98,116.97,-3.1,117.98,116.97,-0.04,118.42,116.97,-0.04,118.36,116.96,-3.1,118.36,116.96,-0.04,118.77,117.09,-0.04,118.77,117.09,-3.1,118.71,117.06,-0.04,119.12,117.35,-0.04,119.12,117.35,-3.1,119.07,117.31,-3.1,119.3,117.6,-0.04,119.33,117.66,-3.1,119.3,117.6,-3.1,119.44,118.01,-0.04,119.43,117.95,-3.1,119.43,117.95,-0.04,117.24,117.4,-0.04,116.09,116.43,-0.04,116.18,116.33,-0.04,117.13,117.55,-0.04,115.85,116.77,-0.04,115.93,116.65,-0.04,117.05,117.71,-0.04,115.67,117.13,-0.04,117.07,117.66,-0.04,117.92,116.98,-0.04,117.86,117,-0.04,117.46,115.55,-0.04,116.96,118.08,-0.04,115.46,117.93,-0.04,115.48,117.79,-0.04,118.29,116.95,-0.04,118.23,116.95,-0.04,118.27,115.45,-0.04,118.48,116.98,-0.04,118.42,116.97,-0.04,118.68,115.49,-0.04,118.66,117.04,-0.04,119.2,115.64,-0.04,119.33,115.69,-0.04,118.82,117.12,-0.04,119.45,115.75,-0.04,119.57,115.82,-0.04,118.98,117.22,-0.04,118.93,117.19,-0.04,119.81,115.97,-0.04,116.38,120.26,-0.04,116.28,120.17,-0.04,117.33,119.09,-0.04,116.71,120.51,-0.04,116.59,120.43,-0.04,117.47,119.21,-0.04,117.07,120.71,-0.04,117.63,119.31,-0.04,117.69,119.34,-0.04,120.83,117.39,-0.04,119.37,117.77,-0.04,120.78,117.26,-0.04,117.86,120.93,-0.04,117.72,120.91,-0.04,117.98,119.43,-0.04,118.27,120.95,-0.04,118.13,120.95,-0.04,118.23,119.45,-0.04,120.9,118.74,-0.04,119.43,118.45,-0.04,119.44,118.39,-0.04,119.08,120.81,-0.04,118.54,119.4,-0.04,118.6,119.38,-0.04,119.45,120.65,-0.04,119.33,120.71,-0.04,118.77,119.31,-0.04,120.39,119.86,-0.04,119.2,118.95,-0.04,120.47,119.75,-0.04,120.12,120.17,-0.04,120.02,120.26,-0.04,119.03,119.14,-0.04,50.56,1.71,4.45,45.46,1.71,4.45,45.46,1.71,3.5],"normals":[0.67,-0.74,0,0.43,-0.9,0,0.15,-0.99,0,-0.15,-0.99,0,-0.43,-0.9,0,-0.71,-0.7,0,-0.86,-0.51,0,-0.97,-0.24,0,-0.99,0.11,0,-0.66,0.25,-0.71,-0.64,0.31,-0.71,-0.54,0.46,-0.71,-0.54,0.46,-0.71,-0.41,0.57,-0.71,-0.38,0.59,-0.71,-0.29,0.64,-0.71,-0.09,0.7,-0.71,-0.1,0.7,-0.71,-0.03,0.71,-0.71,0.17,0.68,-0.71,0.27,0.65,-0.71,0.3,0.64,-0.71,0.42,0.57,-0.71,0.58,0.4,-0.71,0.57,0.42,-0.7,0.64,0.3,-0.71,0.68,0.18,-0.71,0.71,-0.03,-0.71,0.71,0.01,-0.71,0.68,-0.18,-0.71,0.67,-0.23,-0.71,0.59,-0.39,-0.71,0.59,-0.39,-0.71,0.41,0.91,0,0.66,0.75,0,0.85,0.53,0,0.97,0.26,0,1,-0.04,0,0.94,-0.33,0,0.78,-0.63,0,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0.71,0.68,0.16,0.66,0.63,0.42,0.55,0.53,0.64,0.41,0.39,0.82,0.24,0.23,0.94,0.02,0.02,1,0.71,0.68,-0.16,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,-0.6,0.8,0,-0.34,0.94,0,-0.05,1,0,0.24,0.97,0,0.56,0.83,0,0.78,0.63,0,0.93,0.38,0,1,0.09,0,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0.98,0.17,0,0.87,0.5,0,0.68,0.73,0,0.43,0.9,0,0.15,0.99,0,-0.2,0.98,0,-0.43,0.9,0,-0.72,0.7,0,-0.89,0.46,0,-0.98,0.17,0,-0.99,-0.12,0,-0.91,-0.41,0,-0.72,-0.7,0,-0.48,-0.88,0,-0.2,-0.98,0,0.1,-1,0,0.39,-0.92,0,0.64,-0.77,0,0.84,-0.54,0,0.96,-0.27,0,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,-0.97,-0.22,0,-0.87,-0.5,0,-0.68,-0.73,0,-0.43,-0.9,0,-0.1,-1,0,0.2,-0.98,0,0.48,-0.88,0,0.72,-0.7,0,0.89,-0.46,0,0.98,-0.17,0,0.99,0.12,0,0.89,0.46,0,0.72,0.7,0,0.52,0.85,0,0.2,0.98,0,-0.1,1,0,-0.39,0.92,0,-0.64,0.77,0,-0.87,0.5,0,-0.97,0.22,0,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0.95,-0.3,0,0.82,-0.57,0,0.62,-0.78,0,0.37,-0.93,0,0.08,-1,0,-0.22,-0.98,0,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0.09,1,0,-0.21,0.98,0,-0.53,0.85,0,-0.76,0.65,0,-0.92,0.4,0,-0.99,0.11,0,-0.98,-0.19,0,0,0,1,0,0,1,0,0,1,1,0.02,0,0.96,0.27,0,0.82,0.57,0,0.62,0.79,0,0.39,0.92,0,0.1,1,0,-0.22,0.97,0,-0.5,0.87,0,-0.73,0.69,0,-0.91,0.4,0,-0.99,0.12,0,-0.99,-0.17,0,-0.91,-0.41,0,-0.75,-0.66,0,-0.49,-0.87,0,-0.25,-0.97,0,0.14,-0.99,0,0.43,-0.9,0,0.64,-0.77,0,0.86,-0.51,0,0.96,-0.27,0,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0.38,0.92,0,0.91,-0.38,-0.16,0,0,-1,0,0,-1,0,0,1,0,0,1,-0.94,0.35,0,-0.77,0.64,0,-0.55,0.83,0,-0.24,0.97,0,0.05,1,0,0.29,0.96,0,0.6,-0.8,0,0.34,-0.94,0,0.05,-1,0,-0.24,-0.97,0,-0.52,-0.86,0,-0.74,-0.67,0,-0.91,-0.42,0,-1,-0.09,0,-0.99,0.16,0,0.69,-0.72,0,-0.69,0.72,0,-0.69,0.72,0,-0.69,0.72,0,-0.69,0.72,0,-0.58,-0.82,0,-0.76,-0.65,0,-0.95,-0.3,0,-1,-0.01,0,-0.97,0.23,0,-0.86,0.51,0,-0.38,-0.92,0,-0.38,-0.92,0,-0.38,-0.92,0,-0.38,-0.92,0,0.92,-0.38,0.02,0.88,-0.37,0.29,0.78,-0.33,0.53,0.62,-0.26,0.74,0.42,-0.18,0.89,0.15,-0.06,0.99,0.38,0.92,0,0.38,0.92,0,0.38,0.92,0,0.38,0.92,0,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,-0.94,0.35,0,-0.76,0.65,0,-0.54,0.84,0,-0.27,0.96,0,0.07,1,0,0.36,0.93,0,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0.39,-0.59,-0.71,0.41,-0.58,-0.7,0.21,-0.68,-0.71,0.21,-0.68,-0.71,-0.04,-0.71,-0.71,0,-0.71,-0.71,-0.24,-0.67,-0.71,-0.24,-0.67,-0.71,-0.42,-0.57,-0.71,-0.42,-0.57,-0.71,-0.49,-0.51,-0.71,-0.57,-0.42,-0.71,-0.62,-0.35,-0.7,-0.67,-0.23,-0.71,-0.7,-0.15,-0.7,-0.7,-0.06,-0.71,-0.71,0.06,-0.71,0.69,-0.72,0,0.69,-0.72,0,0.69,-0.72,0,0.69,-0.72,0,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,-1,-0.07,0,-0.94,-0.33,0,-0.83,-0.55,0,-0.63,-0.77,0,-0.33,-0.94,0,-0.04,-1,0,0.26,-0.97,0,0.53,-0.84,0,0.76,-0.65,0,0.92,-0.4,0,0.99,-0.11,0,0.98,0.19,0,0.88,0.47,0,0.7,0.71,0,0.46,0.89,0,0.18,0.98,0,-0.11,0.99,0,-0.4,0.92,0,-0.65,0.76,0,-0.84,0.54,0,-0.98,0.22,0,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,-0.39,-0.92,0,-0.06,-1,0,0.19,-0.98,0,0.47,-0.88,0,0.74,-0.67,0,0.91,-0.42,0,0.99,-0.14,0,0.98,0.21,0,0.87,0.49,0,0.97,0.22,0,0.87,0.5,0,0.68,0.73,0,0.39,0.92,0,0.1,1,0,-0.15,0.99,0,-0.48,0.88,0,-0.72,0.7,0,-0.89,0.46,0,-0.98,0.17,0,-0.99,-0.12,0,-0.91,-0.41,0,-0.72,-0.7,0,-0.52,-0.85,0,-0.2,-0.98,0,0.1,-1,0,0.43,-0.9,0,0.64,-0.77,0,0.87,-0.5,0,0.97,-0.22,0,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,-0.97,-0.22,0,-0.87,-0.5,0,-0.68,-0.73,0,-0.43,-0.9,0,-0.15,-0.99,0,0.2,-0.98,0,0.48,-0.88,0,0.72,-0.7,0,0.89,-0.46,0,0.99,-0.12,0,0.98,0.17,0,0.89,0.46,0,0.72,0.7,0,0.48,0.88,0,0.2,0.98,0,-0.1,1,0,-0.39,0.92,0,-0.68,0.73,0,-0.87,0.5,0,-0.97,0.22,0,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0.96,0.27,0,0.84,0.54,0,0.64,0.77,0,0.43,0.9,0,0.05,1,0,-0.2,0.98,0,-0.48,0.88,0,-0.75,0.66,0,-0.91,0.41,0,-0.99,0.12,0,-0.98,-0.17,0,-0.89,-0.46,0,-0.72,-0.7,0,-0.43,-0.9,0,-0.15,-0.99,0,0.15,-0.99,0,0.43,-0.9,0,0.68,-0.73,0,0.87,-0.5,0,0.97,-0.22,0,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,-0.96,-0.27,0,-0.84,-0.54,0,-0.64,-0.77,0,-0.39,-0.92,0,-0.1,-1,0,0.25,-0.97,0,0.52,-0.85,0,0.75,-0.66,0,0.91,-0.41,0,1,-0.07,0,0.98,0.17,0,0.87,0.5,0,0.68,0.73,0,0.43,0.9,0,0.15,0.99,0,-0.15,0.99,0,-0.43,0.9,0,-0.72,0.7,0,-0.89,0.46,0,-0.98,0.17,0,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,-1,0],"bbox":{"min":[-2.5,1.24,-4.8],"max":[120.95,126.62,5.6]},"role":"bottom"},"top":{"source_triangles":3446,"triangle_count":550,"verts":[1.14,1.84,3,1.14,1.84,11.88,1.06,1.77,11.88,0.89,1.63,3,0.98,1.7,3,0.89,1.63,11.88,0.62,1.47,3,0.71,1.52,3,0.62,1.47,11.88,0.33,1.35,3,0.43,1.38,3,0.33,1.35,11.88,-0.09,1.26,3,0.02,1.27,3,0.02,1.27,11.88,-0.4,1.24,3,-0.3,1.24,3,-0.3,1.24,11.88,-0.72,1.27,3,-0.61,1.26,3,-0.61,1.26,11.88,-1.03,1.35,3,-0.93,1.32,3,-0.93,1.32,11.88,-1.41,1.52,3,-1.32,1.47,3,-1.32,1.47,11.88,-1.68,1.7,3,-1.59,1.64,3,-1.59,1.64,11.88,-1.84,1.84,3,-1.84,1.84,11.88,-1.91,1.91,11.88,-2.11,2.16,3,-2.05,2.07,11.88,-2.11,2.16,11.88,-2.28,2.43,3,-2.23,2.34,3,-2.23,2.34,11.88,-2.4,2.73,3,-2.36,2.63,3,-2.36,2.63,11.88,-2.47,3.04,3,-2.45,2.93,3,-2.45,2.93,11.88,-2.5,3.35,3,-2.49,3.25,3,-2.5,3.35,11.88,-2.46,3.78,3,-2.48,3.67,3,-2.48,3.67,11.88,26.67,124.8,12.6,-2.44,3.88,11.88,-1.74,3.72,12.6,26.26,125.28,12.06,26.15,125.46,11.88,26.1,125.37,11.88,26.43,125.21,12.24,26.26,125.28,12.06,26.19,125.11,12.06,26.45,125.61,12.06,26.32,125.74,11.88,26.26,125.65,11.88,26.59,125.14,12.42,26.36,125.05,12.24,26.53,124.99,12.42,26.57,125.76,12.06,26.38,125.82,11.88,26.45,125.61,12.06,26.66,125.27,12.42,26.59,125.14,12.42,26.79,125.13,12.6,26.74,125.41,12.42,26.66,125.27,12.42,26.86,125.26,12.6,26.84,126.02,12.06,26.85,126.25,11.88,26.76,126.19,11.88,26.84,125.53,12.42,26.99,125.42,12.6,27.04,125.48,12.6,26.95,125.88,12.24,26.84,126.02,12.06,26.82,125.77,12.24,27.16,126.23,12.06,27.03,126.36,11.88,27,126.13,12.06,27.06,125.74,12.42,27.14,125.57,12.6,27.2,125.62,12.6,27.24,126.07,12.24,27.33,126.31,12.06,27.16,126.23,12.06,27.19,125.83,12.42,27.09,125.98,12.24,26.95,125.88,12.24,27.33,125.91,12.42,27.38,125.73,12.6,27.44,125.76,12.6,27.56,126.2,12.24,27.33,126.31,12.06,27.4,126.14,12.24,27.89,126.44,12.06,27.84,126.61,11.88,27.74,126.6,11.88,27.61,126.02,12.42,27.47,125.97,12.42,27.57,125.82,12.6,28.08,126.44,12.06,27.95,126.62,11.88,27.89,126.44,12.06,27.76,126.06,12.42,27.56,126.2,12.24,27.61,126.02,12.42,27.92,126.08,12.42,27.9,126.26,12.24,27.73,126.23,12.24,28.45,126.41,12.06,28.58,126.56,11.88,28.48,126.58,11.88,28.07,126.08,12.42,27.92,126.08,12.42,27.98,125.9,12.6,28.64,126.36,12.06,28.58,126.56,11.88,28.45,126.41,12.06,28.23,126.08,12.42,28.07,126.08,12.42,28.13,125.9,12.6,28.38,126.05,12.42,28.27,125.89,12.6,28.34,125.88,12.6,28.53,126.01,12.42,28.47,125.84,12.6,28.54,125.82,12.6,96.91,97.39,12.6,97.18,98.05,11.88,28.88,126.46,11.88,97.21,97.64,12.24,97.18,98.05,11.88,96.91,97.39,12.6,97.36,97.55,12.24,97.46,97.7,12.06,97.29,97.8,12.06,97.76,97.45,12.06,97.96,97.5,11.88,97.89,97.58,11.88,97.26,97.4,12.42,97.16,97.25,12.6,97.22,97.21,12.6,97.63,97.33,12.24,97.76,97.45,12.06,97.62,97.58,12.06,98.01,97.15,12.06,98.16,97.25,11.88,98.09,97.34,11.88,97.5,97.2,12.42,97.5,97.45,12.24,97.39,97.31,12.42,97.85,97.05,12.24,97.89,97.31,12.06,97.75,97.19,12.24,97.61,97.08,12.42,97.47,96.97,12.6,97.51,96.91,12.6,97.94,96.9,12.24,98.01,97.15,12.06,97.85,97.05,12.24,98.25,96.62,12.06,98.45,96.57,11.88,98.42,96.67,11.88,97.79,96.81,12.42,97.63,96.73,12.6,97.66,96.67,12.6,98.08,96.57,12.24,98.19,96.8,12.06,98.02,96.74,12.24,98.32,96.24,12.06,98.5,96.25,11.88,98.49,96.36,11.88,97.9,96.52,12.42,98.08,96.57,12.24,98.02,96.74,12.24,98.33,96.04,12.06,98.5,95.93,11.88,98.51,96.04,11.88,97.94,96.36,12.42,97.75,96.4,12.6,97.76,96.33,12.6,98.15,96.04,12.24,98.33,96.04,12.06,98.32,96.24,12.06,98.29,95.65,12.06,98.44,95.51,11.88,98.46,95.62,11.88,97.97,96.05,12.42,97.79,96.12,12.6,97.79,96.05,12.6,98.11,95.69,12.24,98.32,95.85,12.06,98.14,95.87,12.24,98.17,95.28,12.06,98.37,95.31,11.88,98.23,95.46,12.06,97.93,95.73,12.42,97.77,95.84,12.6,97.76,95.77,12.6,98,95.35,12.24,98.23,95.46,12.06,98.06,95.52,12.24,97.89,95.57,12.42,98.11,95.69,12.24,97.93,95.73,12.42,97.84,95.43,12.42,97.89,95.57,12.42,97.7,95.56,12.6,97.86,94.79,12.06,97.85,94.51,11.88,97.92,94.59,11.88,97.76,95.28,12.42,97.64,95.43,12.6,97.61,95.37,12.6,97.72,94.9,12.24,97.35,95.03,12.6,97.85,94.51,11.88,97.58,95.02,12.42,97.72,94.9,12.24,97.83,95.04,12.24,0.64,2.36,12.6,97.85,94.51,11.88,97.35,95.03,12.6,97.38,97.96,4.9,97.28,98.01,4.9,97.38,97.96,11.88,97.65,97.79,4.9,97.65,97.79,11.88,97.73,97.72,11.88,97.89,97.58,4.9,97.89,97.58,11.88,97.96,97.5,11.88,98.16,97.25,4.9,98.09,97.34,11.88,98.16,97.25,11.88,98.31,96.97,4.9,98.26,97.06,11.88,98.31,96.97,11.88,98.42,96.67,4.9,98.39,96.77,4.9,98.39,96.77,11.88,98.49,96.36,4.9,98.47,96.46,4.9,98.49,96.36,11.88,98.51,96.04,4.9,98.51,96.14,4.9,98.51,96.14,11.88,98.48,95.72,4.9,98.5,95.83,4.9,98.48,95.72,11.88,98.37,95.31,4.9,98.41,95.41,4.9,98.41,95.41,11.88,98.24,95.02,4.9,98.29,95.11,4.9,98.24,95.02,11.88,98.06,94.75,4.9,98.12,94.84,4.9,98.06,94.75,11.88,97.85,94.51,4.9,97.92,94.59,4.9,97.85,94.51,11.88,97.38,97.96,4.9,96.51,96.38,4.9,97.28,98.01,4.9,97.65,97.79,4.9,96.57,96.35,4.9,97.56,97.85,4.9,97.85,94.51,4.9,34.24,36.06,4.9,96.6,95.81,4.9,98.03,97.42,4.9,96.63,96.29,4.9,96.62,96.3,4.9,98.09,97.34,4.9,96.64,96.27,4.9,96.63,96.29,4.9,98.21,97.16,4.9,96.66,96.24,4.9,98.16,97.25,4.9,98.24,95.02,4.9,98.18,94.93,4.9,96.66,95.9,4.9,98.35,96.87,4.9,96.68,96.2,4.9,96.68,96.21,4.9,98.37,95.31,4.9,96.69,95.94,4.9,96.69,95.96,4.9,98.44,95.51,4.9,98.41,95.41,4.9,96.69,95.96,4.9,98.46,95.62,4.9,96.7,95.98,4.9,96.7,95.99,4.9,98.5,96.25,4.9,96.71,96.1,4.9,96.71,96.11,4.9,98.51,96.04,4.9,98.5,95.93,4.9,96.71,96.04,4.9,96.52,96.38,4.9,96.51,96.38,10.8,96.51,96.38,4.9,96.57,96.35,4.9,96.57,96.35,10.8,96.55,96.36,10.8,96.61,96.31,4.9,96.61,96.31,10.8,96.6,96.33,10.8,96.65,96.26,4.9,96.64,96.27,10.8,96.64,96.27,4.9,96.68,96.21,4.9,96.67,96.23,10.8,96.67,96.23,4.9,96.69,96.17,4.9,96.69,96.17,10.8,96.69,96.18,10.8,96.71,96.11,4.9,96.71,96.11,10.8,96.7,96.13,10.8,96.71,96.06,4.9,96.71,96.08,10.8,96.71,96.08,4.9,96.7,96.01,4.9,96.71,96.03,10.8,96.71,96.03,4.9,96.69,95.96,4.9,96.69,95.96,10.8,96.7,95.98,10.8,96.67,95.91,4.9,96.67,95.91,10.8,96.68,95.93,10.8,96.64,95.85,4.9,96.65,95.87,10.8,96.65,95.87,4.9,96.6,95.81,4.9,96.61,95.83,10.8,96.61,95.83,4.9,-0.65,3.2,10.8,-0.57,3.11,10.8,-0.63,3.18,10.8,-0.46,3.06,10.8,-0.48,3.06,10.8,-0.49,3.07,10.8,-0.41,3.04,10.8,-0.44,3.05,10.8,-0.46,3.06,10.8,-0.36,3.04,10.8,-0.38,3.04,10.8,-0.39,3.04,10.8,-0.7,3.4,10.8,-0.7,3.37,10.8,-0.7,3.38,10.8,-0.69,3.45,10.8,-0.41,3.04,10.8,-0.7,3.4,10.8,-0.15,3.1,10.8,-0.16,3.09,10.8,-0.18,3.08,10.8,-0.12,3.12,10.8,-0.15,3.1,10.8,-0.21,3.07,10.8,30.5,47.82,10.8,31.5,46.09,10.8,28.46,41.24,10.8,36.71,47.82,10.8,34.51,47.82,10.8,33.51,49.56,10.8,27.41,63.93,10.8,28.48,53.21,10.8,-0.69,3.47,10.8,36.71,58.56,10.8,33.51,56.83,10.8,34.51,58.56,10.8,33.6,63.93,10.8,33.51,60.29,10.8,31.5,60.29,10.8,34.6,65.66,10.8,33.6,63.93,10.8,31.41,63.93,10.8,27.41,74.67,10.8,28.41,72.94,10.8,28.46,68.37,10.8,42.81,62.2,10.8,40.71,58.56,10.8,40.81,62.2,10.8,34.6,72.94,10.8,28.46,68.37,10.8,30.41,72.94,10.8,46.01,63.93,10.8,47.01,62.2,10.8,45.9,60.29,10.8,28.48,82.54,10.8,30.41,76.4,10.8,28.41,76.4,10.8,28.46,84.14,10.8,28.48,82.54,10.8,27.41,74.67,10.8,52.21,63.93,10.8,52.1,60.29,10.8,50.1,60.29,10.8,55.21,62.2,10.8,53.1,58.56,10.8,53.21,62.2,10.8,28.5,93.9,10.8,28.46,84.14,10.8,27.41,74.67,10.8,45.9,78.31,10.8,47.01,76.4,10.8,46.01,74.67,10.8,49.1,80.04,10.8,47.01,76.4,10.8,46.9,80.04,10.8,50.1,81.77,10.8,49.1,80.04,10.8,46.9,80.04,10.8,66.61,67.42,10.8,55.21,62.2,10.8,56.21,63.93,10.8,28.5,107.47,10.8,28.45,95.5,10.8,-0.69,3.47,10.8,64.61,74.67,10.8,65.61,72.94,10.8,61.4,72.94,10.8,61.51,80.04,10.8,62.51,78.31,10.8,61.4,76.4,10.8,62.51,81.77,10.8,61.51,80.04,10.8,59.31,80.04,10.8,70.71,78.31,10.8,68.31,69.05,10.8,68.61,74.67,10.8,27.73,124.59,10.8,27.72,124.55,10.8,27.72,124.57,10.8,27.79,124.69,10.8,27.77,124.67,10.8,27.78,124.68,10.8,27.88,124.77,10.8,27.8,124.71,10.8,27.81,124.72,10.8,27.99,124.82,10.8,27.94,124.8,10.8,27.96,124.81,10.8,28.06,124.82,10.8,27.72,124.55,10.8,28.04,124.82,10.8,28.18,124.8,10.8,28.09,124.82,10.8,28.16,124.81,10.8,83.35,83.47,10.8,71.71,80.04,10.8,70.71,81.77,10.8,94.64,94.28,10.8,85.05,85.1,10.8,85.98,93.9,10.8,96.65,95.87,10.8,96.64,95.85,10.8,96.39,95.95,10.8,96.69,95.96,10.8,96.69,95.94,10.8,96.39,95.95,10.8,96.71,96.06,10.8,96.71,96.04,10.8,96.39,95.95,10.8,96.69,96.18,10.8,96.69,96.17,10.8,96.39,95.95,10.8,96.52,96.38,10.8,96.39,95.95,10.8,96.51,96.38,10.8,96.57,96.35,10.8,96.39,95.95,10.8,96.55,96.36,10.8,-0.11,3.14,10.8,85.05,85.1,10.8,96.6,95.81,10.8,-0.11,3.14,10.8,39.49,41.43,10.8,52.2,53.61,10.8,28.46,41.24,10.8,37.71,46.09,10.8,39.49,41.43,10.8,52.2,53.61,10.8,40.71,47.82,10.8,39.71,49.56,10.8,28.46,54.81,10.8,33.51,56.83,10.8,37.71,56.83,10.8,66.61,67.42,10.8,42.81,65.66,10.8,40.81,65.66,10.8,28.46,68.37,10.8,65.61,72.94,10.8,68.31,69.05,10.8,28.46,68.37,10.8,47.01,72.94,10.8,49.01,72.94,10.8,42.9,80.04,10.8,36.6,76.4,10.8,28.48,82.54,10.8,83.35,83.47,10.8,58.31,81.77,10.8,56.31,81.77,10.8,28.5,93.9,10.8,78.48,95.5,10.8,85.05,85.1,10.8,96.39,95.95,10.8,85.91,95.5,9,85.91,95.5,10.8,94.64,94.28,10.8,85.98,93.9,9,94.64,94.28,9,28.5,107.47,10.8,28.45,109.07,9,28.5,107.47,9,32.58,122.7,10.8,32.58,122.7,9,28.46,122.63,9,32.58,122.7,9,36.28,121.17,10.8,36.28,121.17,9,78.43,97.1,9,78.48,95.5,9,28.45,95.5,9,78.48,95.5,10.8,28.5,93.9,10.8,28.5,93.9,9,28.48,82.54,10.8,28.46,84.14,10.8,28.46,84.14,9,71.71,80.04,10.8,70.71,78.31,10.8,70.71,78.31,12.6,67.71,80.04,10.8,68.71,81.77,10.8,68.71,81.77,12.6,65.5,80.04,10.8,64.5,78.31,10.8,64.5,78.31,12.6,61.51,80.04,10.8,62.51,81.77,10.8,62.51,81.77,12.6,68.61,74.67,10.8,67.61,72.94,12.6,68.61,74.67,12.6,64.61,74.67,10.8,65.61,76.4,12.6,64.61,74.67,12.6,59.31,80.04,10.8,58.31,78.31,12.6,59.31,80.04,12.6,55.31,80.04,10.8,56.31,81.77,12.6,55.31,80.04,12.6,61.4,72.94,10.8,59.4,72.94,10.8,59.4,72.94,12.6,59.4,76.4,10.8,61.4,76.4,10.8,61.4,76.4,12.6,55.21,72.94,10.8,53.21,72.94,10.8,53.21,72.94,12.6,53.21,76.4,10.8,55.21,76.4,10.8,55.21,76.4,12.6,52.1,78.31,10.8,50.1,78.31,12.6,52.1,78.31,12.6,50.1,81.77,10.8,52.1,81.77,12.6,50.1,81.77,12.6,45.9,78.31,10.8,43.9,78.31,12.6,45.9,78.31,12.6,49.01,76.4,10.8,50.01,74.67,10.8,50.01,74.67,12.6,47.01,72.94,10.8,46.01,74.67,10.8,46.01,74.67,12.6,55.21,65.66,10.8,56.21,63.93,10.8,56.21,63.93,12.6,53.21,62.2,10.8,52.21,63.93,10.8,52.21,63.93,12.6,68.31,69.05,10.8,28.46,68.37,9,28.46,68.37,10.8,68.31,69.05,9,68.31,69.05,10.8,66.61,67.42,10.8,50.01,63.93,10.8,49.01,62.2,12.6,50.01,63.93,12.6,46.01,63.93,10.8,47.01,65.66,12.6,46.01,63.93,12.6,42.81,72.94,10.8,40.81,72.94,10.8,40.81,72.94,12.6,40.81,76.4,10.8,42.81,76.4,10.8,42.81,76.4,12.6,36.6,72.94,10.8,34.6,72.94,10.8,34.6,72.94,12.6,34.6,76.4,10.8,36.6,76.4,10.8,36.6,76.4,12.6,30.41,72.94,10.8,28.41,72.94,12.6,30.41,72.94,12.6,28.41,76.4,10.8,30.41,76.4,12.6,28.41,76.4,12.6,42.81,62.2,10.8,40.81,62.2,12.6,42.81,62.2,12.6,36.6,65.66,10.8,37.6,63.93,10.8,37.6,63.93,12.6,34.6,62.2,10.8,33.6,63.93,10.8,33.6,63.93,12.6,30.41,65.66,10.8,31.41,63.93,10.8,31.41,63.93,12.6,28.41,62.2,10.8,27.41,63.93,10.8,27.41,63.93,12.6,52.1,60.29,10.8,53.1,58.56,12.6,52.1,60.29,12.6,50.1,56.83,10.8,49.1,58.56,12.6,50.1,56.83,12.6,45.9,60.29,10.8,46.9,58.56,12.6,45.9,60.29,12.6,43.9,56.83,10.8,42.9,58.56,12.6,43.9,56.83,12.6,40.71,58.56,10.8,39.71,56.83,10.8,39.71,56.83,12.6,36.71,58.56,10.8,37.71,60.29,10.8,37.71,60.29,12.6,52.2,53.61,9,28.48,53.21,9,28.46,54.81,9,52.2,53.61,10.8,28.48,53.21,9,52.2,53.61,9,33.51,56.83,10.8,31.5,56.83,12.6,33.51,56.83,12.6,31.5,60.29,10.8,33.51,60.29,12.6,31.5,60.29,12.6,39.71,46.09,10.8,37.71,46.09,12.6,39.71,46.09,12.6,37.71,49.56,10.8,39.71,49.56,12.6,37.71,49.56,12.6,31.5,46.09,10.8,30.5,47.82,10.8,30.5,47.82,12.6,39.49,41.43,9,28.46,41.24,9,28.46,41.24,10.8,39.49,41.43,9,37.79,39.8,10.8,37.79,39.8,9,27.73,124.59,5.85,27.73,124.6,10.8,27.73,124.59,10.8,27.75,124.64,5.85,27.76,124.65,10.8,27.75,124.64,10.8,27.78,124.68,5.85,27.78,124.68,10.8,27.77,124.67,5.85,27.81,124.72,5.85,27.81,124.72,10.8,27.8,124.71,5.85,27.86,124.76,5.85,27.85,124.75,10.8,27.85,124.75,5.85,27.91,124.79,5.85,27.89,124.78,10.8,27.89,124.78,5.85,27.96,124.81,5.85,27.96,124.81,10.8,27.94,124.8,10.8,28.01,124.82,5.85,28.01,124.82,10.8,27.99,124.82,10.8,28.06,124.82,5.85,28.08,124.82,10.8,28.06,124.82,10.8,28.11,124.82,5.85,28.11,124.82,10.8,28.09,124.82,5.85,28.16,124.81,5.85,28.14,124.81,10.8,28.14,124.81,5.85,27.72,124.55,5.85,27.49,124.48,5.85,27.48,124.53,5.85,27.72,124.55,5.85,27.62,124.14,5.85,27.6,124.18,5.85,27.74,124.62,5.85,27.73,124.6,5.85,27.47,124.69,5.85,27.78,124.68,5.85,27.77,124.67,5.85,27.48,124.79,5.85,27.82,124.73,5.85,27.81,124.72,5.85,27.5,124.9,5.85,27.88,124.77,5.85,27.86,124.76,5.85,27.54,125.05,5.85,27.61,125.19,5.85,27.94,124.8,5.85,27.92,124.8,5.85,27.66,125.28,5.85,27.97,124.81,5.85,27.63,125.23,5.85,27.8,125.43,5.85,28.06,124.82,5.85,28.04,124.82,5.85,27.92,125.53,5.85,28.11,124.82,5.85,28.09,124.82,5.85,28.05,125.61,5.85,28.14,124.81,5.85,28.01,125.59,5.85,28.2,125.67,5.85,28.18,124.8,5.85,28.15,125.66,5.85,28.35,125.71,5.85,28.19,124.8,5.85,28.3,125.7,5.85,28.51,125.72,5.85,28.19,124.8,5.85,28.46,125.72,5.85,28.66,125.72,5.85,28.19,124.8,5.85,28.61,125.72,5.85,28.82,125.68,5.85,28.19,124.8,5.85,28.77,125.7,5.85,29.47,125.12,5.85,29.49,125.07,5.85,28.19,124.8,5.85,29.4,125.26,5.85,29.42,125.21,5.85,28.19,124.8,5.85,29.3,125.38,5.85,29.33,125.34,5.85,28.19,124.8,5.85,29.52,124.36,5.85,29.54,124.4,4.8,29.52,124.36,4.8,29.56,124.51,5.85,29.56,124.5,4.8,29.55,124.46,5.85,29.57,124.67,5.85,29.57,124.71,4.8,29.57,124.66,4.8,29.56,124.82,5.85,29.56,124.86,4.8,29.56,124.81,4.8,29.51,125.03,5.85,29.52,125.01,4.8,29.53,124.98,5.85,29.45,125.17,5.85,29.43,125.2,4.8,29.46,125.15,4.8,29.37,125.3,5.85,29.35,125.32,4.8,29.38,125.28,4.8,29.3,125.38,5.85,29.32,125.36,4.8,29.33,125.34,5.85,29.14,125.52,5.85,29.13,125.53,4.3,29.17,125.5,4.3,29.01,125.6,5.85,28.99,125.61,4.3,29.04,125.59,4.3,28.87,125.67,5.85,28.9,125.65,4.3,28.92,125.65,5.85,28.72,125.71,5.85,28.7,125.71,4.3,28.75,125.7,4.3,28.56,125.72,5.85,28.55,125.72,4.3,28.6,125.72,4.3,28.4,125.72,5.85,28.4,125.72,4.8,28.45,125.72,4.8,28.25,125.69,5.85,28.24,125.69,4.8,28.29,125.7,4.8,28.1,125.64,5.85,28.14,125.65,4.8,28.15,125.66,5.85,27.96,125.56,5.85,28,125.59,4.8,28.01,125.59,5.85,27.84,125.47,5.85,27.87,125.5,4.8,27.88,125.5,5.85,27.73,125.36,5.85,27.72,125.35,4.8,27.76,125.39,4.8,27.61,125.19,5.85,27.63,125.23,4.8,27.63,125.23,5.85,27.54,125.05,5.85,27.56,125.09,4.8,27.56,125.09,5.85,27.5,124.9,5.85,27.51,124.94,4.8,27.51,124.95,5.85,27.48,124.74,5.85,27.48,124.74,4.8,27.48,124.79,4.8,27.48,124.58,5.85,27.47,124.63,4.8,27.47,124.64,5.85,27.5,124.43,5.85,27.49,124.48,4.8,27.49,124.48,5.85,27.55,124.28,5.85,27.53,124.33,4.8,27.53,124.33,5.85,27.62,124.14,5.85,27.62,124.14,4.8,27.6,124.18,4.8,-0.62,3.16,4.8,-1.36,2.53,4.8,-1.4,2.58,4.8,-0.64,3.19,4.8,-1.4,2.58,4.8,-1.44,2.63,4.8,-0.52,3.09,4.8,-1.01,2.24,4.8,-1.06,2.27,4.8,-0.51,3.08,4.8,-0.95,2.21,4.8,-1.01,2.24,4.8,-0.67,3.25,4.8,-0.66,3.23,4.8,-1.56,2.86,4.8,-0.68,3.28,4.8,-1.61,2.98,4.8,-1.63,3.04,4.8,-0.43,3.05,4.8,-0.64,2.1,4.8,-0.7,2.11,4.8,-0.69,3.33,4.8,-1.66,3.17,4.8,-1.67,3.24,4.8,-0.38,3.04,4.8,-0.45,2.07,4.8,-0.51,2.07,4.8,-0.7,3.38,4.8,-1.67,3.37,4.8,-1.67,3.43,4.8,-0.32,3.04,4.8,-0.25,2.07,4.8,-0.32,2.06,4.8,-0.7,3.43,4.8,-0.7,3.42,4.8,-1.67,3.5,4.8,-0.69,3.47,4.8,-0.69,3.45,4.8,-1.65,3.63,4.8,-0.22,3.06,4.8,0.13,2.15,4.8,0.07,2.13,4.8,-0.18,3.08,4.8,0.31,2.24,4.8,0.25,2.21,4.8,-0.13,3.11,4.8,0.42,2.31,4.8,-0.15,3.1,4.8,27.6,124.18,4.8,27.62,124.14,4.8,26.77,124.78,4.8,27.49,124.48,4.8,27.5,124.43,4.8,26.77,124.78,4.8,27.48,124.74,4.8,27.47,124.69,4.8,26.79,124.84,4.8,27.5,124.89,4.8,27.49,124.84,4.8,26.88,125.08,4.8,27.52,124.99,4.8,26.98,125.25,4.8,27.02,125.3,4.8,27.58,125.14,4.8,27.11,125.4,4.8,27.16,125.45,4.8,27.37,125.6,4.8,27.66,125.27,4.8,27.31,125.57,4.8,27.54,125.69,4.8,27.72,125.35,4.8,27.48,125.67,4.8,27.73,125.76,4.8,27.83,125.47,4.8,27.66,125.74,4.8,27.92,125.79,4.8,28,125.59,4.8,27.96,125.56,4.8,28.18,125.79,4.8,28.24,125.69,4.8,28.19,125.67,4.8,28.31,125.78,4.8,28.29,125.7,4.8,28.25,125.79,4.8,-0.69,3.47,4.8,-1.64,3.69,4.8,27.62,124.14,4.8,34.64,35.08,4.71,0.57,2.43,4.8,34.65,35.09,4.73,34.6,35.04,4.63,0.57,2.43,4.8,34.61,35.05,4.65,34.57,35.02,4.52,0.57,2.43,4.8,34.57,35.02,4.54,34.56,35.01,4.4,0.57,2.43,3,0.57,2.43,4.8,-1.64,3.69,3,26.77,124.78,4.8,-1.64,3.69,4.8,0.36,2.27,3,0.42,2.31,4.8,0.42,2.31,3,0.19,2.18,3,0.25,2.21,4.8,0.25,2.21,3,0.01,2.11,3,0.07,2.13,4.8,0.07,2.13,3,-0.19,2.07,3,-0.19,2.07,4.8,-0.12,2.08,3,-0.38,2.06,3,-0.38,2.06,4.8,-0.32,2.06,3,-0.58,2.08,3,-0.51,2.07,4.8,-0.51,2.07,3,-0.77,2.13,3,-0.7,2.11,4.8,-0.7,2.11,3,-1.01,2.24,3,-0.95,2.21,4.8,-0.95,2.21,3,-1.17,2.35,3,-1.12,2.31,4.8,-1.12,2.31,3,-1.31,2.48,3,-1.27,2.43,4.8,-1.27,2.43,3,-1.44,2.63,3,-1.4,2.58,4.8,-1.4,2.58,3,-1.54,2.8,3,-1.54,2.8,4.8,-1.51,2.74,4.8,-1.61,2.98,3,-1.61,2.98,4.8,-1.59,2.92,4.8,-1.66,3.17,3,-1.66,3.17,4.8,-1.64,3.11,4.8,-1.67,3.37,3,-1.67,3.3,4.8,-1.67,3.3,3,-1.65,3.63,3,-1.65,3.63,4.8,-1.66,3.56,4.8,26.79,124.84,3,26.79,124.84,4.8,26.77,124.78,3,26.85,125.03,3,26.85,125.02,4.8,26.83,124.97,3,26.95,125.2,3,26.98,125.25,4.8,26.95,125.2,4.8,27.11,125.4,3,27.11,125.4,4.8,27.07,125.35,3,27.26,125.53,3,27.26,125.53,4.8,27.21,125.49,3,27.43,125.64,3,27.42,125.64,4.8,27.37,125.61,3,27.61,125.72,3,27.6,125.72,4.8,27.54,125.7,3,27.8,125.77,3,27.79,125.77,4.8,27.73,125.76,3,27.99,125.8,3,27.98,125.8,4.8,27.92,125.79,3,28.19,125.79,3,28.18,125.79,4.8,28.12,125.8,3,28.5,125.72,4.3,28.5,125.72,4.8,28.44,125.74,4.8,28.57,125.7,3,28.55,125.71,4.3,28.51,125.72,3,28.65,125.72,4.3,28.6,125.72,4.3,28.57,125.7,4.3,28.95,125.64,4.3,28.9,125.65,4.3,28.57,125.7,4.3,29.25,125.44,4.3,29.21,125.47,4.3,28.57,125.7,4.3,29.28,125.4,4.8,63.02,111.37,4.73,63.03,111.36,4.75,29.28,125.4,4.8,62.96,111.4,4.63,62.96,111.39,4.65,29.28,125.4,4.8,62.92,111.41,4.52,62.92,111.41,4.54,29.28,125.4,4.8,62.9,111.42,4.4,62.9,111.42,4.41,63.22,112.18,4.4,62.9,111.42,4.4,62.9,111.42,3,63.09,111.34,4.8,29.56,124.5,4.8,29.57,124.56,4.8,63.09,111.34,4.8,29.56,124.86,4.8,29.55,124.91,4.8,63.09,111.34,4.8,29.35,125.32,4.8,29.32,125.36,4.8,63.09,111.34,4.8,29.5,125.06,4.8,29.48,125.11,4.8,-0.12,3.12,4.8,-0.12,3.12,10.8,-0.11,3.14,10.8,-0.18,3.08,4.8,-0.16,3.09,10.8,-0.16,3.09,4.8,-0.22,3.06,4.8,-0.21,3.07,10.8,-0.21,3.07,4.8,-0.27,3.05,4.8,-0.26,3.05,10.8,-0.26,3.05,4.8,-0.32,3.04,4.8,-0.31,3.04,10.8,-0.31,3.04,4.8,-0.38,3.04,4.8,-0.36,3.04,10.8,-0.36,3.04,4.8,-0.43,3.05,4.8,-0.41,3.04,10.8,-0.41,3.04,4.8,-0.48,3.06,4.8,-0.46,3.06,10.8,-0.46,3.06,4.8,-0.52,3.09,4.8,-0.52,3.09,10.8,-0.51,3.08,10.8,-0.58,3.12,4.8,-0.57,3.11,10.8,-0.57,3.11,4.8,-0.62,3.16,4.8,-0.6,3.15,10.8,-0.6,3.15,4.8,-0.65,3.2,4.8,-0.64,3.19,10.8,-0.64,3.19,4.8,-0.67,3.25,4.8,-0.67,3.25,10.8,-0.66,3.23,10.8,-0.69,3.3,4.8,-0.69,3.3,10.8,-0.68,3.28,10.8,-0.7,3.35,4.8,-0.7,3.35,10.8,-0.69,3.33,10.8,-0.7,3.4,4.8,-0.7,3.38,10.8,-0.7,3.38,4.8,-0.69,3.47,4.8,-0.69,3.45,10.8,-0.69,3.45,4.8,28.19,124.8,10.8,62.9,110.36,4.89,62.92,110.35,4.89,28.19,124.8,10.8,62.77,110.42,4.84,62.79,110.41,4.85,29.49,124.26,5.85,62.71,110.44,4.8,28.19,124.8,10.8,63.22,112.18,4.43,62.9,111.42,4.42,63.22,112.18,4.41,63.23,112.18,4.49,62.91,111.41,4.5,62.91,111.42,4.48,63.24,112.17,4.56,62.93,111.41,4.56,62.92,111.41,4.54,63.26,112.16,4.62,62.96,111.4,4.63,62.95,111.4,4.62,63.3,112.15,4.68,62.97,111.39,4.67,63.28,112.15,4.66,63.33,112.13,4.73,63.01,111.37,4.72,63.32,112.14,4.71,63.38,112.11,4.78,63.07,111.35,4.79,63.06,111.35,4.77,63.41,112.1,4.81,63.09,111.34,4.8,63.39,112.11,4.79,63.48,112.07,4.85,62.79,110.41,4.85,62.77,110.42,4.84,63.54,112.05,4.88,62.84,110.39,4.87,63.52,112.05,4.87,63.6,112.02,4.89,62.9,110.36,4.89,63.58,112.03,4.89,63.66,112,4.9,62.99,110.33,4.9,62.97,110.33,4.9,35.13,34.41,4.44,35.13,34.41,4.42,34.56,35.01,4.44,35.14,34.42,4.51,34.56,35.01,4.5,34.57,35.02,4.52,35.15,34.43,4.58,34.58,35.03,4.58,34.59,35.03,4.59,35.17,34.45,4.64,35.16,34.44,4.62,34.6,35.04,4.63,35.2,34.48,4.69,35.19,34.47,4.67,34.62,35.07,4.68,35.23,34.51,4.74,34.66,35.1,4.74,34.67,35.11,4.76,34.7,35.14,4.8,34.03,35.85,4.8,34.04,35.86,4.81,35.29,34.56,4.82,35.28,34.55,4.8,34.7,35.14,4.8,35.35,34.62,4.86,34.09,35.9,4.85,34.1,35.92,4.86,35.39,34.66,4.88,35.38,34.65,4.87,34.13,35.95,4.88,35.44,34.71,4.9,35.42,34.69,4.89,34.18,36,4.89,35.48,34.75,4.9,34.23,36.04,4.9,34.24,36.06,4.9,34.09,35.9,4.85,34.07,35.89,4.84,-0.11,3.14,10.8,34.18,36,4.89,34.17,35.98,4.89,-0.11,3.14,10.8,63.68,111.99,4.9,97.18,98.05,11.88,97.18,98.05,4.9,28.88,126.46,11.88,63.58,112.03,4.89,63.56,112.04,4.88,28.88,126.46,11.88,63.46,112.08,4.84,63.44,112.09,4.83,28.88,126.46,11.88,63.36,112.12,4.76,63.35,112.13,4.75,28.88,126.46,11.88,63.27,112.16,4.64,63.26,112.16,4.62,28.88,126.46,11.88,63.23,112.17,4.51,63.23,112.18,4.49,28.88,126.46,3,63.22,112.18,4.43,63.22,112.18,4.41,-1.18,2.22,12.6,-1.29,2.31,12.6,-1.23,2.27,12.6,-0.87,2.06,12.6,-1.12,2.18,12.6,-1.06,2.15,12.6,-1.73,3.02,12.6,-1.66,2.82,12.6,-1.6,2.69,12.6,-1.78,3.3,12.6,-1.75,3.09,12.6,-1.73,3.02,12.6,-0.17,1.97,12.6,-0.53,1.97,12.6,-0.46,1.96,12.6,-0.03,1.99,12.6,-0.17,1.97,12.6,-0.1,1.98,12.6,0.42,2.18,12.6,-0.66,1.99,12.6,-0.17,1.97,12.6,0.64,2.36,12.6,0.42,2.18,12.6,0.48,2.22,12.6,37.71,46.09,12.6,33.51,46.09,12.6,0.64,2.36,12.6,30.5,58.56,12.6,30.5,47.82,12.6,31.5,49.56,12.6,27.41,63.93,12.6,-1.74,3.72,12.6,30.5,47.82,12.6,36.71,58.56,12.6,34.51,58.56,12.6,33.51,56.83,12.6,33.6,63.93,12.6,33.51,60.29,12.6,34.6,62.2,12.6,43.9,56.83,12.6,39.71,56.83,12.6,39.71,49.56,12.6,37.6,63.93,12.6,36.6,62.2,12.6,37.71,60.29,12.6,30.41,72.94,12.6,30.41,65.66,12.6,34.6,65.66,12.6,40.81,65.66,12.6,37.6,63.93,12.6,39.81,63.93,12.6,43.81,63.93,12.6,43.9,60.29,12.6,45.9,60.29,12.6,47.01,62.2,12.6,45.9,60.29,12.6,46.9,58.56,12.6,34.6,76.4,12.6,30.41,76.4,12.6,31.41,74.67,12.6,40.81,72.94,12.6,40.81,65.66,12.6,42.81,65.66,12.6,42.81,72.94,12.6,40.81,72.94,12.6,42.81,65.66,12.6,40.81,76.4,12.6,37.6,74.67,12.6,39.81,74.67,12.6,46.01,74.67,12.6,43.81,74.67,12.6,47.01,72.94,12.6,42.9,80.04,12.6,42.81,76.4,12.6,43.9,78.31,12.6,43.9,81.77,12.6,28.41,76.4,12.6,30.41,76.4,12.6,46.9,80.04,12.6,45.9,78.31,12.6,47.01,76.4,12.6,52.1,78.31,12.6,50.1,78.31,12.6,50.01,74.67,12.6,59.4,72.94,12.6,55.21,65.66,12.6,56.21,63.93,12.6,55.31,80.04,12.6,53.1,80.04,12.6,55.21,76.4,12.6,56.31,81.77,12.6,53.1,80.04,12.6,55.31,80.04,12.6,67.61,72.94,12.6,53.1,58.56,12.6,52.1,56.83,12.6,61.51,80.04,12.6,59.4,76.4,12.6,61.4,76.4,12.6,68.71,78.31,12.6,67.61,76.4,12.6,68.61,74.67,12.6,68.71,81.77,12.6,64.5,81.77,12.6,65.5,80.04,12.6,26.79,125.13,12.6,26.76,125.07,12.6,26.67,124.8,12.6,27.09,125.53,12.6,27.04,125.48,12.6,26.99,125.42,12.6,27.44,125.76,12.6,27.26,125.66,12.6,27.14,125.57,12.6,27.77,125.88,12.6,27.64,125.84,12.6,27.14,125.57,12.6,28.34,125.88,12.6,28.27,125.89,12.6,27.77,125.88,12.6,28.61,125.8,12.6,58.31,81.77,12.6,62.51,81.77,12.6,28.61,125.8,12.6,27.77,125.88,12.6,26.67,124.8,12.6,97.49,95.19,12.6,97.35,95.03,12.6,97.45,95.14,12.6,97.7,95.56,12.6,97.35,95.03,12.6,97.67,95.5,12.6,97.79,96.05,12.6,97.35,95.03,12.6,97.78,95.91,12.6,97.71,96.54,12.6,97.78,96.19,12.6,97.75,96.4,12.6,97.04,97.33,12.6,97.35,95.03,12.6,97.78,96.19,12.6,97.1,97.29,12.6,97.04,97.33,12.6,97.78,96.19,12.6,97.32,97.12,12.6,97.27,97.17,12.6,97.22,97.21,12.6,52.1,56.83,12.6,97.35,95.03,12.6,67.61,72.94,12.6,26.06,125.27,3,26.02,125.17,3,26.02,125.17,11.88,26.2,125.56,3,26.15,125.46,11.88,26.2,125.56,11.88,26.38,125.82,3,26.32,125.74,3,26.32,125.74,11.88,26.6,126.05,3,26.52,125.98,3,26.52,125.98,11.88,26.85,126.25,3,26.76,126.19,3,26.85,126.25,11.88,27.13,126.41,3,27.03,126.36,3,27.03,126.36,11.88,27.42,126.53,3,27.32,126.5,3,27.42,126.53,11.88,27.84,126.61,3,27.84,126.61,11.88,27.95,126.62,11.88,28.16,126.62,3,28.05,126.62,3,28.16,126.62,11.88,28.48,126.58,3,28.37,126.6,3,28.48,126.58,11.88,28.79,126.5,3,28.68,126.53,3,28.79,126.5,11.88,-1.36,2.53,3,-1.91,1.91,3,-1.98,1.99,3,-1.4,2.58,3,-1.36,2.53,3,-2.05,2.07,3,-1.06,2.27,3,-1.51,1.58,3,-1.59,1.64,3,-0.95,2.21,3,-1.32,1.47,3,-1.41,1.52,3,-1.56,2.86,3,-1.54,2.8,3,-2.28,2.43,3,-0.77,2.13,3,-1.03,1.35,3,-1.13,1.38,3,-1.63,3.04,3,-1.61,2.98,3,-2.4,2.73,3,-1.64,3.11,3,-1.63,3.04,3,-2.43,2.83,3,-1.67,3.24,3,-2.48,3.14,3,-2.49,3.25,3,-0.38,2.06,3,-0.51,1.24,3,-0.45,2.07,3,-0.25,2.07,3,-0.09,1.26,3,-0.19,1.24,3,-0.19,2.07,3,-0.09,1.26,3,-0.25,2.07,3,-0.06,2.1,3,0.02,1.27,3,-0.12,2.08,3,0.07,2.13,3,0.33,1.35,3,0.01,2.11,3,0.25,2.21,3,0.53,1.42,3,0.19,2.18,3,0.47,2.35,3,0.98,1.7,3,0.89,1.63,3,35.13,34.41,3,1.14,1.84,3,0.57,2.43,3,26.83,124.97,3,26.81,124.9,3,26.02,125.17,3,26.91,125.14,3,26.88,125.08,3,26.15,125.46,3,27.03,125.3,3,26.32,125.74,3,26.38,125.82,3,26.6,126.05,3,27.11,125.4,3,26.52,125.98,3,26.85,126.25,3,27.26,125.53,3,26.76,126.19,3,27.13,126.41,3,27.43,125.64,3,27.03,126.36,3,27.42,126.53,3,27.61,125.72,3,27.32,126.5,3,27.84,126.61,3,27.86,125.78,3,27.74,126.6,3,28.16,126.62,3,28.12,125.8,3,28.06,125.8,3,28.48,126.58,3,28.32,125.77,3,28.25,125.79,3,28.79,126.5,3,28.51,125.72,3,28.44,125.74,3,-2.44,3.88,3,25.97,124.97,3,26.77,124.78,3,0.71,1.73,12.06,0.89,1.63,11.88,0.87,1.84,12.06,0.61,1.88,12.24,0.71,1.73,12.06,0.87,1.84,12.06,0.36,1.55,12.06,0.33,1.35,11.88,0.43,1.38,11.88,0.52,2.03,12.42,0.42,2.18,12.6,0.36,2.15,12.6,0.3,1.72,12.24,0.54,1.63,12.06,0.46,1.79,12.24,-0.01,1.45,12.06,0.02,1.27,11.88,0.12,1.29,11.88,0.23,1.89,12.42,0.3,1.72,12.24,0.46,1.79,12.24,-0.2,1.42,12.06,-0.09,1.26,11.88,-0.01,1.45,12.06,0.08,1.84,12.42,0.3,1.72,12.24,0.23,1.89,12.42,-0.07,1.8,12.42,0.08,1.84,12.42,-0.03,1.99,12.6,-0.59,1.43,12.06,-0.72,1.27,11.88,-0.61,1.26,11.88,-0.23,1.78,12.42,-0.17,1.97,12.6,-0.24,1.96,12.6,-0.57,1.61,12.24,-0.59,1.43,12.06,-0.4,1.42,12.06,-0.39,1.78,12.42,-0.39,1.6,12.24,-0.22,1.6,12.24,-0.55,1.79,12.42,-0.57,1.61,12.24,-0.39,1.78,12.42,-1.15,1.59,12.06,-1.13,1.38,11.88,-0.97,1.52,12.06,-0.7,1.82,12.42,-0.6,1.98,12.6,-0.66,1.99,12.6,-0.86,1.86,12.42,-0.91,1.69,12.24,-0.74,1.64,12.24,-1.49,1.78,12.06,-1.59,1.64,11.88,-1.51,1.58,11.88,-1.01,1.92,12.42,-0.86,1.86,12.42,-0.87,2.06,12.6,-1.39,1.93,12.24,-1.33,1.68,12.06,-1.24,1.83,12.24,-1.78,2.04,12.06,-1.84,1.84,11.88,-1.64,1.9,12.06,-1.28,2.08,12.42,-1.15,1.99,12.42,-1.12,2.18,12.6,-1.91,2.18,12.06,-1.98,1.99,11.88,-1.78,2.04,12.06,-1.41,2.17,12.42,-1.23,2.27,12.6,-1.29,2.31,12.6,-1.52,2.28,12.42,-1.52,2.04,12.24,-1.41,2.17,12.42,-2.11,2.51,12.06,-2.28,2.43,11.88,-2.23,2.34,11.88,-1.62,2.4,12.42,-1.52,2.28,12.42,-1.44,2.46,12.6,-1.95,2.59,12.24,-2.02,2.34,12.06,-1.87,2.44,12.24,-2.25,2.88,12.06,-2.43,2.83,11.88,-2.4,2.73,11.88,-1.79,2.67,12.42,-1.87,2.44,12.24,-1.71,2.54,12.42,-2.08,2.92,12.24,-2.25,2.88,12.06,-2.19,2.69,12.06,-1.85,2.82,12.42,-1.66,2.82,12.6,-1.69,2.88,12.6,-1.9,2.97,12.42,-2.02,2.76,12.24,-1.85,2.82,12.42,-2.32,3.45,12.06,-2.5,3.35,11.88,-2.31,3.26,12.06,-1.94,3.13,12.42,-2.08,2.92,12.24,-1.9,2.97,12.42,-2.3,3.65,12.06,-2.44,3.88,11.88,-2.46,3.78,11.88,-1.96,3.28,12.42,-2.14,3.27,12.24,-2.11,3.1,12.24,-1.96,3.44,12.42,-2.14,3.45,12.24,-1.96,3.28,12.42,-1.95,3.6,12.42,-1.74,3.72,12.6,-2.12,3.62,12.24,35.22,34.49,4.73,35.23,34.51,4.74,1.14,1.84,11.88,35.19,34.47,4.67,35.2,34.48,4.69,1.14,1.84,11.88,35.16,34.44,4.62,35.17,34.45,4.64,1.14,1.84,11.88,35.39,34.66,4.88,1.14,1.84,11.88,35.38,34.65,4.87,35.44,34.71,4.9,1.14,1.84,11.88,35.42,34.69,4.89,35.13,34.41,4.42,35.13,34.41,4.44,1.14,1.84,3],"normals":[0.67,-0.74,0,0.6,-0.8,0,0.47,-0.88,0,0.34,-0.94,0,0.15,-0.99,0,0,-1,0,-0.15,-0.99,0,-0.29,-0.96,0,-0.47,-0.88,0,-0.6,-0.8,0,-0.71,-0.7,0,-0.81,-0.59,0,-0.88,-0.47,0,-0.94,-0.33,0,-0.98,-0.19,0,-1,-0.04,0,-0.99,0.16,0,-0.69,0.16,0.71,-0.64,0.31,0.71,-0.66,0.26,0.71,-0.58,0.4,0.71,-0.66,0.26,0.71,-0.55,0.43,0.71,-0.63,0.32,0.7,-0.6,0.38,0.7,-0.41,0.57,0.71,-0.52,0.48,0.71,-0.46,0.53,0.71,-0.35,0.61,0.71,-0.44,0.55,0.71,-0.29,0.64,0.71,-0.41,0.58,0.71,-0.32,0.63,0.71,-0.23,0.67,0.71,-0.09,0.7,0.71,-0.23,0.67,0.7,-0.03,0.7,0.71,-0.16,0.69,0.71,-0.1,0.7,0.71,0.15,0.69,0.71,-0.03,0.71,0.7,0.17,0.68,0.71,0.04,0.71,0.7,0.12,0.7,0.71,0.22,0.67,0.71,0.27,0.65,0.71,0.3,0.64,0.71,0.37,0.61,0.71,0.51,0.48,0.71,0.41,0.58,0.71,0.48,0.52,0.71,0.58,0.4,0.71,0.48,0.52,0.71,0.57,0.42,0.71,0.56,0.43,0.71,0.61,0.36,0.71,0.68,0.18,0.71,0.63,0.31,0.71,0.67,0.23,0.71,0.7,0.08,0.71,0.67,0.23,0.71,0.71,-0.03,0.71,0.69,0.15,0.71,0.71,0.03,0.71,0.69,-0.17,0.71,0.71,0.01,0.71,0.7,-0.11,0.71,0.66,-0.25,0.71,0.69,-0.13,0.71,0.66,-0.25,0.71,0.68,-0.18,0.71,0.67,-0.25,0.7,0.5,-0.49,0.72,0.63,-0.33,0.71,0.51,-0.49,0.71,0.56,-0.43,0.71,0.49,-0.51,0.71,0.45,0.89,0,0.62,0.79,0,0.73,0.69,0,0.82,0.57,0,0.9,0.44,0,0.95,0.3,0,0.99,0.16,0,1,0.01,0,0.99,-0.14,0,0.94,-0.33,0,0.88,-0.47,0,0.81,-0.59,0,0.71,-0.7,0,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,-0.45,-0.89,0,-0.58,-0.82,0,-0.69,-0.72,0,-0.82,-0.57,0,-0.9,-0.44,0,-0.95,-0.3,0,-0.99,-0.16,0,-1,-0.01,0,-0.99,0.14,0,-0.96,0.28,0,-0.91,0.42,0,-0.81,0.59,0,-0.71,0.7,0,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,-0.04,1,0,0.04,-1,0,-1,-0.03,0,-0.02,1,0,0.38,0.92,0,0,0,-1,0.03,-1,0,-1,-0.02,0,-0.87,0.5,0,0.87,-0.5,0,-0.87,0.5,0,0.87,-0.5,0,-0.87,0.5,0,0.87,-0.5,0,-0.87,0.5,0,0.87,-0.5,0,0,1,0,0,-1,0,0,1,0,0,-1,0,0,1,0,0,-1,0,0,1,0,-0.87,-0.5,0,0.87,0.5,0,-0.87,-0.5,0,0.87,0.5,0,-0.02,1,0,0.69,-0.72,0,-0.87,0.5,0,0.87,-0.5,0,0,1,0,0,-1,0,0,1,0,0,-1,0,0,1,0,0,-1,0,0,1,0,-0.87,-0.5,0,0.87,0.5,0,-0.87,-0.5,0,0.87,0.5,0,-0.87,-0.5,0,0.87,0.5,0,-0.87,-0.5,0,0.87,0.5,0,-0.87,0.5,0,0.87,-0.5,0,0,0,-1,0.02,-1,0,0,1,0,0,-1,0,0,1,0,0,-1,0,0.87,0.5,0,-0.02,1,0,0.69,-0.72,0,0.94,-0.35,0,0.88,-0.48,0,0.82,-0.57,0,0.73,-0.68,0,0.58,-0.81,0,0.46,-0.89,0,0.32,-0.95,0,0.18,-0.98,0,-0.02,-1,0,-0.12,-0.99,0,-0.27,-0.96,0,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,-0.96,0.28,0,-0.98,0.18,0,-1,-0.01,0,-0.99,-0.15,0,-0.95,-0.31,0,-0.88,-0.48,0,-0.8,-0.6,0,-0.76,-0.65,0,-0.59,-0.8,0,-0.47,-0.88,0,-0.35,-0.94,0,-0.2,-0.98,0,-0.05,-1,0,0.1,-1,0,0.24,-0.97,0,0.38,-0.93,0,0.51,-0.86,0,0.63,-0.77,0,0.75,-0.67,0,0.86,-0.51,0,0.93,-0.38,0,0.97,-0.23,0,1,-0.08,0,1,0.06,0,0.98,0.21,0,0.94,0.35,0,0.87,0.49,0,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,-0.69,0.72,0,-0.69,0.72,0,-0.69,0.72,0,-0.69,0.72,0,0.97,-0.23,0,-0.56,0.83,0,-0.43,0.9,0,-0.29,0.96,0,-0.15,0.99,0,0,1,0,0.15,0.99,0,0.29,0.96,0,0.47,0.88,0,0.6,0.8,0,0.71,0.7,0,0.81,0.59,0,0.88,0.47,0,0.94,0.33,0,0.98,0.19,0,1,0.04,0,0.99,-0.16,0,0.97,-0.25,0,0.92,-0.39,0,0.82,-0.57,0,0.73,-0.68,0,0.62,-0.78,0,0.5,-0.87,0,0.37,-0.93,0,0.22,-0.97,0,0.08,-1,0,-0.07,-1,0,-0.31,-0.95,0,-0.36,-0.93,0,0,0,1,0,0,1,0,0,1,-0.38,-0.92,0,-0.38,-0.92,0,-0.38,-0.92,0,-0.38,-0.92,0,0.92,-0.38,0,0,0,-1,0,0,-1,0,0,-1,0,0,-1,-0.67,0.74,0,-0.52,0.86,0,-0.38,0.92,0,-0.24,0.97,0,-0.1,1,0,0.05,1,0,0.2,0.98,0,0.34,0.94,0,0.47,0.88,0,0.64,0.77,0,0.74,0.67,0,0.83,0.55,0,0.91,0.42,0,0.96,0.28,0,0.99,0.14,0,1,-0.01,0,0.98,-0.2,0,-0.38,-0.92,0,-0.38,-0.92,0,-0.38,-0.92,0,0.92,-0.38,-0.04,0.91,-0.38,-0.19,0.88,-0.37,-0.3,0.82,-0.34,-0.45,0.78,-0.32,-0.53,0.71,-0.29,-0.64,0.6,-0.25,-0.76,0.56,-0.23,-0.8,0.41,-0.17,-0.9,0.3,-0.13,-0.94,0.18,-0.08,-0.98,0.02,-0.01,-1,0.72,0.69,-0.07,0.7,0.68,-0.22,0.67,0.64,-0.37,0.64,0.62,-0.45,0.59,0.57,-0.57,0.51,0.49,-0.7,0.42,0.4,-0.81,0.41,0.4,-0.82,0.3,0.29,-0.91,0.21,0.2,-0.96,0.12,0.11,-0.99,0.01,0.01,-1,-0.69,0.72,0,-0.69,0.72,0,0.38,0.92,0,0.38,0.92,0,0.38,0.92,0,0.38,0.92,0,0.38,0.92,0,0.38,0.92,0,0.38,0.92,0,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,-0.94,0.35,0,-0.88,0.48,0,-0.8,0.61,0,-0.7,0.72,0,-0.58,0.81,0,-0.46,0.89,0,-0.32,0.95,0,-0.08,1,0,0.02,1,0,0.17,0.99,0,0.31,0.95,0,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0.41,-0.57,0.71,0.41,-0.58,0.71,0.24,-0.67,0.71,0.36,-0.61,0.71,0.29,-0.65,0.71,0.14,-0.69,0.71,0.29,-0.65,0.71,0.09,-0.7,0.71,0.22,-0.67,0.71,0.16,-0.69,0.7,-0.1,-0.7,0.71,0.07,-0.7,0.71,-0.05,-0.71,0.71,0.02,-0.71,0.71,-0.05,-0.71,0.71,-0.25,-0.65,0.71,-0.14,-0.69,0.71,-0.19,-0.68,0.71,-0.39,-0.59,0.71,-0.26,-0.66,0.7,-0.38,-0.6,0.71,-0.49,-0.51,0.71,-0.38,-0.6,0.7,-0.53,-0.46,0.71,-0.45,-0.54,0.71,-0.49,-0.51,0.71,-0.63,-0.33,0.71,-0.54,-0.46,0.7,-0.62,-0.35,0.71,-0.68,-0.2,0.71,-0.62,-0.35,0.71,-0.67,-0.22,0.71,-0.66,-0.27,0.71,-0.67,-0.22,0.71,-0.7,-0.01,0.71,-0.69,-0.15,0.71,-0.68,0.14,0.72,-0.7,-0.08,0.71,-0.71,-0.01,0.71,-0.7,0.13,0.71,0.69,-0.72,0,0.69,-0.72,0,0.69,-0.72,0,0.69,-0.72,0,0.69,-0.72,0,0.69,-0.72,0],"bbox":{"min":[-2.5,1.24,3],"max":[98.51,126.62,12.6]},"role":"top"}},"thermal":{"component_temps_c":{"AE1":86.86,"AE2":86.86,"BT1":86.86,"BZ1":86.86,"C1":86.86,"C2":86.86,"C3":86.86,"C4":86.86,"C5":86.86,"C6":86.86,"C7":86.86,"C8":86.86,"C9":86.86,"C10":86.86,"C11":86.86,"C12":86.86,"C13":86.86,"C14":86.86,"C15":86.86,"C16":86.86,"C17":86.86,"C18":86.86,"C19":86.86,"C20":86.86,"C21":86.86,"C22":86.86,"C23":86.86,"C24":86.86,"C25":86.86,"C26":86.86,"C27":86.86,"C28":86.86,"C29":86.86,"C30":86.86,"C31":86.86,"C32":86.86,"C33":86.86,"C34":86.86,"C35":86.86,"C36":86.86,"C37":86.86,"C38":86.86,"C39":86.86,"C40":86.86,"C41":86.86,"C42":86.86,"C43":86.86,"C44":86.86,"C45":86.86,"C46":86.86,"C47":86.86,"C48":86.86,"C49":86.86,"C50":86.86,"C51":86.86,"C52":86.86,"C53":86.86,"C54":86.86,"C55":86.86,"C56":86.86,"C57":86.86,"C58":86.86,"C59":86.86,"C60":86.86,"C61":86.86,"C62":86.86,"C63":86.86,"C64":86.86,"C65":86.86,"C66":86.86,"C67":86.86,"C68":86.86,"C69":86.86,"C70":86.86,"C71":86.86,"C72":86.86,"C73":86.86,"C74":86.86,"C75":86.86,"C76":86.86,"C77":86.86,"C78":86.86,"C79":86.86,"C80":86.86,"C81":86.86,"C82":86.86,"C83":86.86,"C84":86.86,"C85":86.86,"C86":86.86,"C87":86.86,"C88":86.86,"C89":86.86,"C90":86.86,"C91":86.86,"C92":86.86,"C93":86.86,"C94":86.86,"C95":86.86,"C96":86.86,"C97":86.86,"C98":86.86,"C99":86.86,"C100":86.86,"C101":86.86,"C102":86.86,"C103":86.86,"C104":86.86,"C105":86.86,"C106":86.86,"C107":86.86,"C108":86.86,"D1":86.86,"D2":86.86,"D3":86.86,"D4":86.86,"EC1":86.86,"FB1":86.86,"J1":86.86,"J2":86.86,"J3":86.86,"J4":86.86,"J5":86.86,"J6":86.86,"J7":86.86,"J8":86.86,"J9":86.86,"J10":86.86,"J11":86.86,"J12":86.86,"L1":101.12,"L2":101.12,"L3":101.99,"L4":86.86,"L5":86.86,"L6":86.86,"L7":86.86,"L8":110.12,"L9":110.12,"LED1":92.78,"LED2":92.78,"LED3":92.78,"LED4":92.78,"LED5":92.78,"LED6":92.78,"LED7":92.78,"LED8":92.78,"Q1":97.77,"Q2":97.77,"Q3":97.77,"R1":86.86,"R2":86.86,"R3":86.86,"R4":86.86,"R5":86.86,"R6":86.86,"R7":86.86,"R8":86.86,"R9":86.86,"R10":86.86,"R11":86.86,"R12":86.86,"R13":86.86,"R14":86.86,"R15":86.86,"R16":86.86,"R17":86.86,"R18":86.86,"R19":86.86,"R20":86.86,"R21":86.86,"R22":86.86,"R23":86.86,"R24":86.86,"R25":86.86,"R26":86.86,"R27":86.86,"R28":86.86,"R29":86.86,"R30":86.86,"R31":86.86,"R32":86.86,"R33":86.86,"R34":86.86,"R35":86.86,"R36":86.86,"R37":86.86,"R38":86.86,"R39":86.86,"R40":86.86,"R41":86.86,"R42":86.86,"R43":86.86,"R44":86.86,"R45":86.86,"R46":86.86,"R47":86.86,"R48":86.86,"R49":86.86,"R50":86.86,"R51":86.86,"R52":86.86,"R53":86.86,"R54":86.86,"R55":86.86,"R56":86.86,"R57":86.86,"R58":86.86,"R59":86.86,"R60":86.86,"R61":86.86,"R62":86.86,"R63":86.86,"R64":86.86,"R65":86.86,"R66":86.86,"R67":86.86,"R68":86.86,"R69":86.86,"R70":86.86,"R71":86.86,"R72":86.86,"R73":86.86,"R74":86.86,"R75":86.86,"R76":86.86,"R77":86.86,"R78":86.86,"R79":86.86,"SW1":86.86,"SW2":86.86,"SW3":86.86,"SW4":86.86,"SW5":86.86,"T1":86.86,"U1":94.43,"U2":98.94,"U3":98.31,"U4":99.04,"U5":100.88,"U6":101.14,"U7":101.14,"U8":104.06,"U9":100.82,"U10":99.78,"U11":98.31,"U12":99.9,"U13":101.63,"U14":99.83,"U15":101.14,"U16":99.04,"U17":106.77,"U18":101.58,"U19":100.83,"Y1":86.86,"Y2":86.86,"Y3":86.86,"Y4":86.86,"Y5":86.86},"component_powers_w":{},"hotspots":[{"designator":"L8","temp_c":110.12,"power_w":null},{"designator":"L9","temp_c":110.12,"power_w":null},{"designator":"U17","temp_c":106.77,"power_w":null}],"t_ambient_c":25.0,"t_air_internal_c":68.7,"air_rise_c":43.7,"max_junction_c":110.12,"max_wall_c":57.35,"material_hdt_c":95.0,"chimney_flow_cm3_s":9.74,"total_power_w":8.83,"hdt_cls":"ok","hdt_text":"安全 (57.4/95°C)"},"evidence":{"local_static":["非支配 Pareto 前沿: S2_CHIMNEY_VENTED, S3_AL6061_TIM_COLD","热分析口径: 1D 热阻网络经验估算（带 ±25% / ≥±2°C 误差带，未经红外/热电偶实测标定）","成本口径: 参数化参考估算（参考 docs/SOURCES.md）"],"client_required":["实际量产前需红外热像仪/热电偶实测标定与模具厂 DFM 核价"]}};
+(function(){
+'use strict';
+var DATA = window.__SCENE_DATA__;
+var HAS_MESH = !!(DATA.shell_meshes && Object.keys(DATA.shell_meshes).length);
+var HAS_THERMAL = !!DATA.thermal;
+var canvas = document.getElementById('scene');
+var wrap = canvas.parentElement;
+var ctx = canvas.getContext('2d');
+var W = 0, H = 0, scale = 1, cam = 1, bnd = null;
+var state = {
+  key: DATA.scenes.before ? 'before' : (DATA.scenes.after ? 'after' : 'single'),
+  yaw: -0.85,
+  pitch: 0.95,
+  zoom: 1,
+  showMesh: HAS_MESH,
+  showThermal: HAS_THERMAL,
+  showShell: !HAS_MESH,
+  showRegions: true,
+  showMating: true,
+  hover: null,
+  selected: null,
+  t: 0,
+  clipX: 1.0,
+  clipY: 1.0,
+  clipZ: 1.0,
+  copyMsg: ''
+};
+var VIEWS = { iso: [-0.85, 0.95], top: [0, 0.001], front: [0, 1.54], side: [1.5708, 1.54] };
+
+function esc(str){
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function scene(){ return DATA.scenes[state.key]; }
+function setText(id, value){ var el = document.getElementById(id); if (el) el.textContent = value; }
+
+function syncThermalScale(){
+  var el = document.getElementById('thermalScale');
+  if (!el) return;
+  if (HAS_THERMAL && state.showThermal){
+    el.classList.add('show');
+    var amb = document.getElementById('thermalAmbLbl');
+    if (amb && DATA.thermal.t_air_internal_c != null){
+      amb.textContent = '壳内 ' + Number(DATA.thermal.t_air_internal_c).toFixed(1) + '°C';
+    }
+  } else {
+    el.classList.remove('show');
+  }
+}
+
+function thermalRgb(tempC){
+  var t = Number(tempC);
+  if (!isFinite(t) || t <= 25) return [37, 99, 235];
+  var u;
+  if (t <= 50){
+    u = (t - 25) / 25;
+    return [Math.round(37 + (16 - 37) * u), Math.round(99 + (185 - 99) * u), Math.round(235 + (129 - 235) * u)];
+  }
+  if (t <= 70){
+    u = (t - 50) / 20;
+    return [Math.round(16 + (245 - 16) * u), Math.round(185 + (158 - 185) * u), Math.round(129 + (11 - 129) * u)];
+  }
+  if (t < 90){
+    u = (t - 70) / 20;
+    return [Math.round(245 + (220 - 245) * u), Math.round(158 + (38 - 158) * u), Math.round(11 + (38 - 11) * u)];
+  }
+  return [220, 38, 38];
+}
+
+function thermalRgba(tempC, alpha){
+  var c = thermalRgb(tempC);
+  return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + alpha + ')';
+}
+
+function getCompTemp(des){
+  if (!HAS_THERMAL) return null;
+  var map = DATA.thermal.component_temps_c || {};
+  if (Object.prototype.hasOwnProperty.call(map, des)) return Number(map[des]);
+  if (DATA.thermal.t_air_internal_c != null) return Number(DATA.thermal.t_air_internal_c);
+  return 25.0;
+}
+
+function getCompPower(des){
+  if (!HAS_THERMAL) return null;
+  var map = DATA.thermal.component_powers_w || {};
+  return Object.prototype.hasOwnProperty.call(map, des) ? Number(map[des]) : null;
+}
+
+function bounds(s){
+  var mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+  function add(p){ for (var i = 0; i < 3; i++){ if (p[i] < mn[i]) mn[i] = p[i]; if (p[i] > mx[i]) mx[i] = p[i]; } }
+  var th = s.pcb_thickness_mm || 1.6;
+  (s.board_outline_mm || []).forEach(function(p){ add([p[0], p[1], 0]); add([p[0], p[1], th]); });
+  (s.components || []).forEach(function(c){ add([c.min_x, c.min_y, c.min_z]); add([c.max_x, c.max_y, c.max_z]); });
+  (s.height_regions || []).forEach(function(r){ add([r.x_mm, r.y_mm, 0]); add([r.x_mm + r.w_mm, r.y_mm + r.h_mm, r.ceiling_z_mm]); });
+  if (s.shell_bbox_mm){ add(s.shell_bbox_mm.min); add(s.shell_bbox_mm.max); }
+  if (HAS_MESH){
+    Object.keys(DATA.shell_meshes).forEach(function(k){
+      var mb = DATA.shell_meshes[k] && DATA.shell_meshes[k].bbox;
+      if (mb && mb.min && mb.max){ add(mb.min); add(mb.max); }
+    });
+  }
+  if (!isFinite(mn[0])){ mn = [0, 0, 0]; mx = [50, 50, 20]; }
+  return { mn: mn, mx: mx, c: [(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2], r: Math.max(1, Math.hypot(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]) / 2) };
+}
+
+function fit(){
+  var dpr = window.devicePixelRatio || 1;
+  W = Math.max(320, wrap.clientWidth); H = Math.max(240, wrap.clientHeight);
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  bnd = bounds(scene());
+  scale = Math.min(W, H) / (bnd.r * 2.7);
+  cam = bnd.r * 4.0;
+}
+
+function rot(p){
+  var x = p[0] - bnd.c[0], y = p[1] - bnd.c[1], z = p[2] - bnd.c[2];
+  var cy = Math.cos(state.yaw), sy = Math.sin(state.yaw);
+  var x1 = x * cy - y * sy, y1 = x * sy + y * cy;
+  var cp = Math.cos(state.pitch), sp = Math.sin(state.pitch);
+  return { x: x1, y: y1 * cp - z * sp, z: y1 * sp + z * cp };
+}
+
+function rotN(nx, ny, nz){
+  var cy = Math.cos(state.yaw), sy = Math.sin(state.yaw);
+  var x1 = nx * cy - ny * sy, y1 = nx * sy + ny * cy;
+  var cp = Math.cos(state.pitch), sp = Math.sin(state.pitch);
+  return { x: x1, y: y1 * cp - nz * sp, z: y1 * sp + nz * cp };
+}
+
+function proj(p){
+  var q = rot(p), k = scale * state.zoom;
+  var persp = cam / Math.max(cam * 0.35, cam - q.z);
+  return { x: W / 2 + q.x * k * persp, y: H / 2 - q.y * k * persp, z: q.z };
+}
+
+function clipPolyMax(poly, axis, limit){
+  if (!poly || !poly.length) return [];
+  var out = [], n = poly.length;
+  for (var i = 0; i < n; i++){
+    var a = poly[i], b = poly[(i + 1) % n];
+    var ina = a[axis] <= limit, inb = b[axis] <= limit;
+    if (ina && inb){
+      out.push(b);
+    } else if (ina && !inb){
+      var t1 = (limit - a[axis]) / (b[axis] - a[axis]);
+      out.push([a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1, a[2] + (b[2] - a[2]) * t1]);
+    } else if (!ina && inb){
+      var t2 = (limit - a[axis]) / (b[axis] - a[axis]);
+      out.push([a[0] + (b[0] - a[0]) * t2, a[1] + (b[1] - a[1]) * t2, a[2] + (b[2] - a[2]) * t2]);
+      out.push(b);
+    }
+  }
+  return out;
+}
+
+function addFace(list, pts, opt){
+  var depth = 0;
+  for (var i = 0; i < pts.length; i++) depth += rot(pts[i]).z;
+  depth /= pts.length;
+  list.push({ sp: pts.map(proj), depth: depth, fill: opt.fill, stroke: opt.stroke, lw: opt.lw || 1, dash: opt.dash });
+}
+
+function boxFaces(mn, mx){
+  var x0 = mn[0], y0 = mn[1], z0 = mn[2], x1 = mx[0], y1 = mx[1], z1 = mx[2];
+  var v = [[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]];
+  var idx = [[0,1,2,3],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]];
+  return idx.map(function(f){ return f.map(function(i){ return v[i]; }); });
+}
+
+function statusText(s){
+  if (s === 'collision_substrate') return '撞基板';
+  if (s === 'collision_shell') return '撞壳/超高';
+  return '正常';
+}
+
+function addShellMeshes(F, limX, limY, limZ){
+  if (!HAS_MESH || !state.showMesh) return;
+  var LX = -0.36, LY = 0.58, LZ = 0.73;
+  Object.keys(DATA.shell_meshes).forEach(function(key){
+    var m = DATA.shell_meshes[key];
+    if (!m || !m.verts || !m.normals) return;
+    var isTop = m.role === 'top';
+    var baseR = isTop ? 64 : 148;
+    var baseG = isTop ? 172 : 163;
+    var baseB = isTop ? 228 : 184;
+    var alpha = isTop ? 0.28 : 0.55;
+    var strokeCol = isTop ? 'rgba(125,211,252,0.18)' : 'rgba(148,163,184,0.22)';
+    var vs = m.verts, ns = m.normals, triCount = (vs.length / 9) | 0;
+    for (var t = 0; t < triCount; t++){
+      var vi = t * 9, ni = t * 3;
+      var x0 = vs[vi], y0 = vs[vi + 1], z0 = vs[vi + 2];
+      var x1 = vs[vi + 3], y1 = vs[vi + 4], z1 = vs[vi + 5];
+      var x2 = vs[vi + 6], y2 = vs[vi + 7], z2 = vs[vi + 8];
+      if (x0 > limX && x1 > limX && x2 > limX) continue;
+      if (y0 > limY && y1 > limY && y2 > limY) continue;
+      if (z0 > limZ && z1 > limZ && z2 > limZ) continue;
+      var pts;
+      if (x0 <= limX && x1 <= limX && x2 <= limX &&
+          y0 <= limY && y1 <= limY && y2 <= limY &&
+          z0 <= limZ && z1 <= limZ && z2 <= limZ){
+        pts = [[x0, y0, z0], [x1, y1, z1], [x2, y2, z2]];
+      } else {
+        pts = clipPolyMax([[x0, y0, z0], [x1, y1, z1], [x2, y2, z2]], 0, limX);
+        if (pts.length >= 3) pts = clipPolyMax(pts, 1, limY);
+        if (pts.length >= 3) pts = clipPolyMax(pts, 2, limZ);
+        if (pts.length < 3) continue;
+      }
+      var vn = rotN(ns[ni], ns[ni + 1], ns[ni + 2]);
+      var dot = vn.x * LX + vn.y * LY + vn.z * LZ;
+      var shade = vn.z >= 0 ? (0.44 + 0.56 * Math.max(0, dot)) : (0.30 + 0.38 * Math.max(0, -dot));
+      var r = Math.min(255, Math.round(baseR * shade));
+      var g = Math.min(255, Math.round(baseG * shade));
+      var b = Math.min(255, Math.round(baseB * shade));
+      addFace(F, pts, {
+        fill: 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')',
+        stroke: strokeCol,
+        lw: 0.55
+      });
+    }
+  });
+}
+
+function drawHotspots(s, limX, limY, limZ){
+  if (!HAS_THERMAL || !state.showThermal) return;
+  var hs = DATA.thermal.hotspots || [];
+  if (!hs.length) return;
+  var compMap = {};
+  (s.components || []).forEach(function(c){ compMap[c.designator] = c; });
+  ctx.save();
+  ctx.font = '600 11.5px Consolas, "Cascadia Mono", ui-monospace, monospace';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  hs.forEach(function(h, idx){
+    var c = compMap[h.designator];
+    if (!c) return;
+    var cx = (c.min_x + c.max_x) / 2, cy = (c.min_y + c.max_y) / 2, cz = c.max_z;
+    if (c.min_x > limX || c.min_y > limY || c.min_z > limZ) return;
+    var anchor = proj([Math.min(cx, limX), Math.min(cy, limY), Math.min(cz, limZ) + 1.2]);
+    var label = h.designator + ' ' + Number(h.temp_c).toFixed(1) + '°C';
+    var tw = ctx.measureText(label).width;
+    var bx = anchor.x - tw / 2 - 6, by = anchor.y - 16 - (idx === 0 ? 2 : 0), bw = tw + 12, bh = 20;
+    ctx.fillStyle = 'rgba(17,21,29,0.92)';
+    ctx.strokeStyle = thermalRgba(h.temp_c, 1);
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.rect(bx, by, bw, bh);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f3f4f6';
+    ctx.fillText(label, bx + 6, by + bh / 2 + 0.5);
+  });
+  ctx.restore();
+}
+
+function draw(){
+  state.t += 0.016;
+  if (!bnd) fit();
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#11151d';
+  ctx.fillRect(0, 0, W, H);
+
+  var s = scene(), F = [], th = s.pcb_thickness_mm || 1.6;
+  var limX = bnd.mn[0] + (bnd.mx[0] - bnd.mn[0]) * state.clipX + 0.05;
+  var limY = bnd.mn[1] + (bnd.mx[1] - bnd.mn[1]) * state.clipY + 0.05;
+  var limZ = bnd.mn[2] + (bnd.mx[2] - bnd.mn[2]) * state.clipZ + 0.05;
+
+  var outline = s.board_outline_mm || [];
+  if (outline.length >= 3){
+    var topPoly = clipPolyMax(clipPolyMax(outline.map(function(p){ return [p[0], p[1], th]; }), 0, limX), 1, limY);
+    var botPoly = clipPolyMax(clipPolyMax(outline.map(function(p){ return [p[0], p[1], 0]; }), 0, limX), 1, limY);
+    if (th <= limZ && topPoly.length >= 3){
+      addFace(F, topPoly, { fill: 'rgba(21,128,61,0.52)', stroke: '#22c55e', lw: 1.4 });
+    }
+    if (0 <= limZ && botPoly.length >= 3){
+      addFace(F, botPoly, { fill: 'rgba(20,83,45,0.74)', stroke: '#16a34a', lw: 1.1 });
+    }
+    for (var i = 0; i < outline.length; i++){
+      var a = outline[i], b = outline[(i + 1) % outline.length];
+      var wall = clipPolyMax(clipPolyMax(clipPolyMax([[a[0],a[1],0],[b[0],b[1],0],[b[0],b[1],th],[a[0],a[1],th]], 0, limX), 1, limY), 2, limZ);
+      if (wall.length >= 3){
+        addFace(F, wall, { fill: 'rgba(22,101,52,0.78)', stroke: '#15803d', lw: 1 });
+      }
+    }
+  }
+
+  if (state.showRegions){
+    (s.height_regions || []).forEach(function(r){
+      var mn = [r.x_mm, r.y_mm, 0], mx = [r.x_mm + r.w_mm, r.y_mm + r.h_mm, r.ceiling_z_mm];
+      boxFaces(mn, mx).forEach(function(pts, k){
+        addFace(F, pts, { fill: k === 1 ? 'rgba(245,158,11,0.14)' : 'rgba(245,158,11,0.05)', stroke: '#f59e0b', lw: 1, dash: [4,4] });
+      });
+    });
+  }
+
+  if (state.showMating){
+    (s.mating_overlays || []).forEach(function(ov){
+      var isClash = !!ov.clash;
+      var fill = isClash ? 'rgba(249,115,22,0.22)' : 'rgba(6,182,212,0.12)';
+      var stroke = isClash ? '#f97316' : '#06b6d4';
+      boxFaces(ov.min, ov.max).forEach(function(pts){
+        addFace(F, pts, { fill: fill, stroke: stroke, lw: isClash ? 2.0 : 1.0, dash: [3,3] });
+      });
+    });
+  }
+
+  var useThermal = HAS_THERMAL && state.showThermal;
+  (s.components || []).forEach(function(c){
+    if (c.min_x > limX || c.min_y > limY || c.min_z > limZ) return;
+    var cx1 = Math.min(c.max_x, limX), cy1 = Math.min(c.max_y, limY), cz1 = Math.min(c.max_z, limZ);
+    var fill, stroke, lw, dash = null, st = c.status;
+    var hi = c.designator === state.hover || c.designator === state.selected;
+    if (useThermal){
+      var tc = getCompTemp(c.designator);
+      fill = thermalRgba(tc, hi ? 0.92 : 0.78);
+      stroke = (st === 'collision_substrate' || st === 'collision_shell') ? '#fecaca' : thermalRgba(tc, 1.0);
+      lw = (st === 'collision_substrate' || st === 'collision_shell') ? 2.6 : (hi ? 2.2 : 1.2);
+      if (st === 'collision_substrate' || st === 'collision_shell') dash = [4, 2];
+    } else if (st === 'collision_substrate'){
+      fill = 'rgba(220,38,38,0.48)'; stroke = '#dc2626'; lw = 2.6;
+    } else if (st === 'collision_shell'){
+      fill = 'rgba(220,38,38,0.44)'; stroke = '#ef4444'; lw = 2.6;
+    } else {
+      fill = hi ? 'rgba(29,78,216,0.78)' : 'rgba(56,189,248,0.48)';
+      stroke = hi ? '#93c5fd' : '#38bdf8'; lw = hi ? 2.2 : 1.2;
+    }
+    var sel = c.designator === state.selected;
+    boxFaces([c.min_x, c.min_y, c.min_z], [cx1, cy1, cz1]).forEach(function(pts){
+      addFace(F, pts, { fill: fill, stroke: sel ? '#f8fafc' : stroke, lw: sel ? 3.0 : lw, dash: dash });
+    });
+  });
+
+  addShellMeshes(F, limX, limY, limZ);
+
+  F.sort(function(a, b){ return a.depth - b.depth; });
+  F.forEach(function(f){
+    ctx.beginPath();
+    f.sp.forEach(function(p, i){ if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); });
+    ctx.closePath();
+    if (f.fill){ ctx.fillStyle = f.fill; ctx.fill(); }
+    if (f.stroke){
+      ctx.strokeStyle = f.stroke; ctx.lineWidth = f.lw;
+      ctx.setLineDash(f.dash || []); ctx.stroke(); ctx.setLineDash([]);
+    }
+  });
+
+  if (state.showShell && s.shell_bbox_mm){
+    var b = s.shell_bbox_mm, x0 = b.min[0], y0 = b.min[1], z0 = b.min[2];
+    var x1 = Math.max(x0 + 0.5, Math.min(b.max[0], limX));
+    var y1 = Math.max(y0 + 0.5, Math.min(b.max[1], limY));
+    var z1 = Math.max(z0 + 0.5, Math.min(b.max[2], limZ));
+    var edges = [
+      [[x0,y0,z0],[x1,y0,z0]], [[x1,y0,z0],[x1,y1,z0]], [[x1,y1,z0],[x0,y1,z0]], [[x0,y1,z0],[x0,y0,z0]],
+      [[x0,y0,z1],[x1,y0,z1]], [[x1,y0,z1],[x1,y1,z1]], [[x1,y1,z1],[x0,y1,z1]], [[x0,y1,z1],[x0,y0,z1]],
+      [[x0,y0,z0],[x0,y0,z1]], [[x1,y0,z0],[x1,y0,z1]], [[x1,y1,z0],[x1,y1,z1]], [[x0,y1,z0],[x0,y1,z1]]
+    ];
+    ctx.save();
+    ctx.strokeStyle = 'rgba(148,163,184,0.55)'; ctx.lineWidth = 1; ctx.setLineDash([5,4]);
+    edges.forEach(function(e){
+      var p1 = proj(e[0]), p2 = proj(e[1]);
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  var hsSet = {};
+  if (useThermal && DATA.thermal.hotspots){
+    DATA.thermal.hotspots.forEach(function(h){ hsSet[h.designator] = true; });
+  }
+
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  (s.components || []).forEach(function(c){
+    if (c.min_x > limX || c.min_y > limY || c.min_z > limZ) return;
+    if (useThermal && hsSet[c.designator]) return;
+    var p = proj([(c.min_x + c.max_x) / 2, (c.min_y + c.max_y) / 2, Math.min(c.max_z, limZ) + 0.6]);
+    var sel = c.designator === state.selected || c.designator === state.hover;
+    ctx.font = (sel ? '700 ' : '600 ') + (sel ? 13 : 11) + 'px Consolas, "Cascadia Mono", ui-monospace, monospace';
+    ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(17,21,29,0.92)';
+    ctx.strokeText(c.designator, p.x, p.y);
+    ctx.fillStyle = c.status === 'ok' ? (sel ? '#f3f4f6' : '#bae6fd') : '#fecaca';
+    ctx.fillText(c.designator, p.x, p.y);
+  });
+
+  drawHotspots(s, limX, limY, limZ);
+
+  if (s.height_regions && s.height_regions.length && state.showRegions){
+    s.height_regions.forEach(function(r){
+      var p = proj([r.x_mm + r.w_mm / 2, r.y_mm + r.h_mm / 2, r.ceiling_z_mm + 0.4]);
+      ctx.font = '600 10.5px Consolas, "Cascadia Mono", ui-monospace, monospace';
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(17,21,29,0.92)';
+      ctx.strokeText(r.name, p.x, p.y);
+      ctx.fillStyle = '#fcd34d'; ctx.fillText(r.name, p.x, p.y);
+    });
+  }
+}
+
+function pick(mx, my){
+  var best = null, bestD = -Infinity;
+  (scene().components || []).forEach(function(c){
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, d = 0, n = 0;
+    [c.min_x, c.max_x].forEach(function(x){
+      [c.min_y, c.max_y].forEach(function(y){
+        [c.min_z, c.max_z].forEach(function(z){
+          var p = proj([x, y, z]);
+          x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x);
+          y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
+          d += p.z; n++;
+        });
+      });
+    });
+    if (mx >= x0 && mx <= x1 && my >= y0 && my <= y1){
+      d /= n;
+      if (d > bestD){ bestD = d; best = c; }
+    }
+  });
+  return best;
+}
+
+function copyCompCoords(c){
+  if (!c) return;
+  var cx = ((c.min_x + c.max_x) / 2).toFixed(2), cy = ((c.min_y + c.max_y) / 2).toFixed(2);
+  var txt = c.designator + ' (' + cx + ', ' + cy + ') mm';
+  state.copyMsg = '已复制：' + txt;
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).catch(function(){});
+  }
+}
+
+function showInfo(designator){
+  var el = document.getElementById('info');
+  var c = designator ? (scene().components || []).filter(function(x){ return x.designator === designator; })[0] : null;
+  if (!c){ el.innerHTML = '<div class="hint">拖动旋转 · 滚轮缩放 · 点击器件查看尺寸与温升并复制坐标</div>'; return; }
+  var col = (scene().collisions || []).filter(function(x){ return x.designator === designator; })[0];
+  var cls = c.status === 'collision_substrate' ? 'red' : (c.status === 'collision_shell' ? 'rose' : 'blue');
+  var tc = getCompTemp(c.designator);
+  var pw = getCompPower(c.designator);
+  var tCls = tc != null ? (tc >= 85 ? ' class="danger"' : (tc >= 70 ? ' class="warn"' : '')) : '';
+  el.innerHTML =
+    '<div class="info-h"><b>' + esc(c.designator) + '</b><span class="tag ' + cls + '">' + esc(statusText(c.status)) + '</span></div>' +
+    '<div class="kv"><span>X 范围</span><b>' + c.min_x.toFixed(3) + ' → ' + c.max_x.toFixed(3) + ' mm</b></div>' +
+    '<div class="kv"><span>Y 范围</span><b>' + c.min_y.toFixed(3) + ' → ' + c.max_y.toFixed(3) + ' mm</b></div>' +
+    '<div class="kv"><span>Z 范围</span><b>' + c.min_z.toFixed(3) + ' → ' + c.max_z.toFixed(3) + ' mm</b></div>' +
+    '<div class="kv"><span>尺寸</span><b>' + (c.max_x - c.min_x).toFixed(2) + ' × ' + (c.max_y - c.min_y).toFixed(2) + ' × ' + (c.max_z - c.min_z).toFixed(2) + ' mm</b></div>' +
+    (tc != null ? '<div class="kv"><span>稳态温度</span><b' + tCls + '>' + tc.toFixed(1) + ' °C</b></div>' : '') +
+    (pw != null ? '<div class="kv"><span>器件功耗</span><b>' + pw.toFixed(2) + ' W</b></div>' : '') +
+    (col ? '<div class="kv"><span>干涉体积</span><b class="danger">' + col.volume_mm3.toFixed(3) + ' mm³</b></div>' : '') +
+    (col ? '<div class="kv"><span>Z 侵入</span><b class="danger">' + col.z_intrusion_mm.toFixed(2) + ' mm</b></div>' : '') +
+    (col ? '<div class="fix">建议处理：' + esc(col.recommended_text) + '</div>' : '') +
+    (state.copyMsg ? '<div class="kv" style="margin-top:4px;"><span>剪贴板</span><b>' + esc(state.copyMsg) + '</b></div>' : '');
+}
+
+function renderMetrics(){
+  var m = scene().metrics;
+  setText('mComp', m.component_count);
+  setText('mColl', m.collision_count);
+  var volEl = document.getElementById('mVol');
+  if (volEl) volEl.innerHTML = m.total_volume_mm3.toFixed(3) + '<small>mm³</small>';
+  setText('mFmt', m.format_text);
+  setText('mDrc', m.drc_text);
+  var collCard = document.getElementById('mColl').parentElement;
+  collCard.className = 'card ' + (m.collision_count ? 'bad' : 'ok');
+}
+
+function renderSide(){
+  var s = scene(), el = document.getElementById('collisionList');
+  if (!s.collisions.length){
+    el.innerHTML = DATA.coverage_incomplete
+      ? '<div class="cov-alert" style="margin-bottom:0;">未完成：存在未覆盖器件，暂不判定零干涉</div>'
+      : '<div class="empty">当前场景未检测到碰撞（0.000 mm³）</div>';
+  } else {
+    el.innerHTML = s.collisions.map(function(c){
+      return '<div class="coll" data-desig="' + esc(c.designator) + '">' +
+        '<div class="coll-h"><b>' + esc(c.designator) + '</b><span>' + esc(c.label) + '</span></div>' +
+        '<div class="coll-m">' + c.volume_mm3.toFixed(3) + ' mm³ · Z 侵入 ' + c.z_intrusion_mm.toFixed(2) + ' mm</div>' +
+        '<div class="coll-r">' + esc(c.recommended_text) + '</div></div>';
+    }).join('');
+  }
+  el.querySelectorAll('.coll').forEach(function(node){
+    var d = node.getAttribute('data-desig');
+    node.addEventListener('mouseenter', function(){ state.hover = d; showInfo(d); });
+    node.addEventListener('mouseleave', function(){ state.hover = null; showInfo(state.selected); });
+    node.addEventListener('click', function(){
+      state.selected = state.selected === d ? null : d;
+      var compObj = (scene().components || []).filter(function(x){ return x.designator === d; })[0];
+      copyCompCoords(compObj);
+      showInfo(state.selected || d);
+    });
+  });
+}
+
+function updateBadge(){
+  var el = document.getElementById('compareBadge'), c = DATA.compare;
+  if (!c){ el.textContent = '单场景 · 无对比'; return; }
+  el.innerHTML = c.before_volume.toFixed(3) + ' mm³ → ' + c.after_volume.toFixed(3) + ' mm³ <span>·</span> ' +
+    c.before_collisions + ' 处 → ' + c.after_collisions + ' 处';
+}
+
+function renderSwitch(){
+  var sw = document.getElementById('sceneSwitch');
+  if (!DATA.scenes.before){ sw.style.display = 'none'; return; }
+  sw.innerHTML = '<button data-scene="before" class="' + (state.key === 'before' ? 'active' : '') + '">修复前 · 冲突标红</button>' +
+                 '<button data-scene="after" class="' + (state.key === 'after' ? 'active' : '') + '">修复后 · 清零通过</button>';
+  sw.querySelectorAll('button').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      state.key = btn.getAttribute('data-scene');
+      state.selected = null; state.hover = null;
+      fit(); renderSwitch(); renderSide(); renderMetrics(); showInfo(null);
+    });
+  });
+}
+
+document.querySelectorAll('[data-view]').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    var v = btn.getAttribute('data-view');
+    document.querySelectorAll('[data-view]').forEach(function(b){ b.classList.remove('active'); });
+    btn.classList.add('active');
+    if (v === 'reset'){ state.yaw = -0.85; state.pitch = 0.95; state.zoom = 1; }
+    else { state.yaw = VIEWS[v][0]; state.pitch = VIEWS[v][1]; }
+  });
+});
+
+document.querySelectorAll('[data-toggle]').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    var which = btn.getAttribute('data-toggle');
+    if (which === 'mesh'){
+      state.showMesh = !state.showMesh;
+      btn.textContent = '外壳实体：' + (state.showMesh ? '显示' : '隐藏');
+      btn.classList.toggle('on', state.showMesh);
+    } else if (which === 'thermal'){
+      state.showThermal = !state.showThermal;
+      btn.textContent = '温度热力场：' + (state.showThermal ? '显示' : '隐藏');
+      btn.classList.toggle('on', state.showThermal);
+      syncThermalScale();
+    } else if (which === 'shell'){
+      state.showShell = !state.showShell;
+      btn.textContent = '外壳线框：' + (state.showShell ? '显示' : '隐藏');
+      btn.classList.toggle('on', state.showShell);
+    } else if (which === 'mating'){
+      state.showMating = !state.showMating;
+      btn.textContent = '插拔包络：' + (state.showMating ? '显示' : '隐藏');
+      btn.classList.toggle('on', state.showMating);
+    } else {
+      state.showRegions = !state.showRegions;
+      btn.textContent = '限高区：' + (state.showRegions ? '显示' : '隐藏');
+      btn.classList.toggle('on', state.showRegions);
+    }
+  });
+});
+
+var drag = null;
+canvas.addEventListener('pointerdown', function(e){
+  drag = { x: e.clientX, y: e.clientY, moved: false };
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', function(e){
+  if (drag){
+    var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true;
+    state.yaw += dx * 0.008;
+    state.pitch = Math.max(0.0001, Math.min(1.54, state.pitch + dy * 0.008));
+    drag.x = e.clientX; drag.y = e.clientY;
+  } else {
+    var r = canvas.getBoundingClientRect();
+    var c = pick(e.clientX - r.left, e.clientY - r.top);
+    var d = c ? c.designator : null;
+    if (d !== state.hover){ state.hover = d; showInfo(d || state.selected); }
+  }
+});
+canvas.addEventListener('pointerup', function(e){
+  if (drag && !drag.moved){
+    var r = canvas.getBoundingClientRect();
+    var c = pick(e.clientX - r.left, e.clientY - r.top);
+    state.selected = c ? c.designator : null;
+    if (c) copyCompCoords(c);
+    showInfo(state.selected);
+  }
+  drag = null;
+});
+['X','Y','Z'].forEach(function(ax){
+  var inp = document.getElementById('clip' + ax), lbl = document.getElementById('clip' + ax + 'v');
+  if (inp){
+    inp.addEventListener('input', function(){
+      state['clip' + ax] = Number(inp.value) / 100.0;
+      if (lbl) lbl.textContent = inp.value + '%';
+    });
+  }
+});
+var clipReset = document.getElementById('clipReset');
+if (clipReset){
+  clipReset.addEventListener('click', function(){
+    ['X','Y','Z'].forEach(function(ax){
+      state['clip' + ax] = 1.0;
+      var inp = document.getElementById('clip' + ax), lbl = document.getElementById('clip' + ax + 'v');
+      if (inp) inp.value = 100;
+      if (lbl) lbl.textContent = '100%';
+    });
+  });
+}
+canvas.addEventListener('wheel', function(e){
+  e.preventDefault();
+  state.zoom = Math.max(0.35, Math.min(3.5, state.zoom * (e.deltaY < 0 ? 1.1 : 0.9)));
+}, { passive: false });
+
+window.addEventListener('resize', function(){ fit(); });
+
+fit(); renderSwitch(); renderSide(); renderMetrics(); updateBadge(); syncThermalScale();
+(function loop(){ state.t += 0.016; draw(); requestAnimationFrame(loop); })();
+})();
+</script>
+</body>
+</html>
