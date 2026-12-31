@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shell2eprj"
-version = "4.1.0rc1"
-description = "面向嘉立创 .eprj3 与 SolidWorks/STEP 的板壳机电热协同编译器（Lite 零依赖水密内核 + NSGA-II + 3D Hex8 FEM V&V + SARIF/下单包）"
+version = "5.0.0rc1"
+description = "Shell2Eprj Check — 嘉立创板壳一键三灯体检、三形态统一编译（3D打印/FR4夹心板/标准铝型材）、2.5D 铜皮焦耳热阻焊写回与机电热协同编译器"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }

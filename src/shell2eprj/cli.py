@@ -305,6 +305,43 @@ def build_parser() -> argparse.ArgumentParser:
     eimp_p.add_argument("--new", type=Path, required=True, help="新版 .eprj3 / .epcb2 / snapshot.json")
     eimp_p.add_argument("--out-dir", type=Path, default=None, help="输出目录（写出 JSON 与前后叠影 HTML）")
 
+    chk_p = subs.add_parser(
+        "check",
+        help="v5.0 WP24 一键三灯体检（单入口默认项，直接回答装得进吗/会发烫吗/能下单吗，支持 3 形态与裸板切换）",
+    )
+    chk_p.add_argument("--project", "--eprj3", dest="project", type=Path, required=True, help=".eprj3 / .epcb2 / snapshot.json")
+    chk_p.add_argument("--shell-form", choices=("3d_print", "fr4_sandwich", "alu_extrusion"), default="3d_print", help="外壳形态（默认 3d_print）")
+    chk_p.add_argument("--process", choices=("fdm", "sla", "mjf", "cnc", "injection"), default="fdm", help="制造工艺（默认 fdm）")
+    chk_p.add_argument("--bare-board", action="store_true", help="裸板自然散热模式（不装外壳）")
+    chk_p.add_argument("--alu-profile", default=None, help="指定铝型材型号（如 ALU-88x38，留空自动匹配最小规格）")
+    chk_p.add_argument("--wall-mm", type=float, default=2.0, help="外壳壁厚 mm（默认 2.0）")
+    chk_p.add_argument("--vent-ratio", type=float, default=0.0, help="顶盖散热格栅开孔率 0–0.45（默认 0）")
+    chk_p.add_argument("--copper-oz", type=float, default=1.0, help="铜厚 oz（默认 1.0）")
+    chk_p.add_argument("--out-dir", type=Path, default=None, help="可选输出目录（导出对应形态文件）")
+    chk_p.add_argument("--expert", action="store_true", help="附带详细工程数据字段")
+
+    sf_p = subs.add_parser(
+        "shell-form",
+        help="v5.0 WP23 三形态统一编译（3D 打印壳 / 嘉立创 FR4 夹心板 .epcb2 / 铝型材卡槽 + PCB 面板 .epcb2）",
+    )
+    sf_p.add_argument("--project", "--eprj3", dest="project", type=Path, required=True, help=".eprj3 / .epcb2 / snapshot.json")
+    sf_p.add_argument("--form", choices=("3d_print", "fr4_sandwich", "alu_extrusion"), default="fr4_sandwich", help="目标外壳形态")
+    sf_p.add_argument("--process", choices=("fdm", "sla", "mjf", "cnc", "injection"), default="fdm", help="工艺预设")
+    sf_p.add_argument("--out-dir", type=Path, required=True, help="输出目录")
+    sf_p.add_argument("--vent-ratio", type=float, default=0.15, help="散热格栅开孔率（默认 0.15）")
+    sf_p.add_argument("--fillet-mm", type=float, default=3.0, help="外轮廓大 R 圆角半径 mm（默认 3.0）")
+    sf_p.add_argument("--alu-profile", default=None, help="可选指定铝型材规格")
+
+    cu_p = subs.add_parser(
+        "copper-check",
+        help="v5.0 WP22 .epcb2 2.5D 铜皮直流压降与焦耳热分析 + 可选非破坏阻焊开窗加锡写回",
+    )
+    cu_p.add_argument("--project", "--eprj3", dest="project", type=Path, required=True, help=".eprj3 或 .epcb2 路径")
+    cu_p.add_argument("--copper-oz", type=float, default=1.0, help="铜厚 oz（默认 1.0）")
+    cu_p.add_argument("--enclosed", action="store_true", help="按装壳降额模式评估（默认裸板）")
+    cu_p.add_argument("--apply-soldermask-fix", action="store_true", help="显式将表层热点阻焊开窗写回 .epcb2（不改铜线）")
+    cu_p.add_argument("--out-epcb2", type=Path, default=None, help="写回输出 .epcb2 路径（默认原地更新）")
+
     return parser
 
 
@@ -414,6 +451,53 @@ def main(argv: list[str] | None = None) -> int:
         from .workflow import eco_impact_project
 
         res = eco_impact_project(old_project=args.old, new_project=args.new, out_dir=args.out_dir)
+        print(_pretty(res))
+        return 0
+
+    if args.command == "check":
+        from .workflow import check_project
+
+        res = check_project(
+            project_path=args.project,
+            shell_form=args.shell_form,
+            process=args.process,
+            bare_board=bool(args.bare_board),
+            alu_profile=args.alu_profile,
+            wall_mm=float(args.wall_mm),
+            vent_open_ratio=float(args.vent_ratio),
+            copper_oz=float(args.copper_oz),
+            out_dir=args.out_dir,
+            include_expert=bool(args.expert),
+        )
+        print(_pretty(res))
+        return 0 if res.get("overall_status") != "red" else 2
+
+    if args.command == "shell-form":
+        from .workflow import compile_shell_form_project
+
+        res = compile_shell_form_project(
+            project_path=args.project,
+            out_dir=args.out_dir,
+            shell_form=args.form,
+            process=args.process,
+            vent_open_ratio=float(args.vent_ratio),
+            corner_fillet_mm=float(args.fillet_mm),
+            alu_profile=args.alu_profile,
+        )
+        print(_pretty(res))
+        has_red = any(i.get("severity") == "red" for i in (res.get("fit_issues") or []))
+        return 0 if not has_red else 2
+
+    if args.command == "copper-check":
+        from .workflow import copper_check_project
+
+        res = copper_check_project(
+            project_path=args.project,
+            copper_oz=float(args.copper_oz),
+            bare_board=not bool(args.enclosed),
+            apply_soldermask_fix=bool(args.apply_soldermask_fix),
+            out_epcb2_path=args.out_epcb2,
+        )
         print(_pretty(res))
         return 0
 

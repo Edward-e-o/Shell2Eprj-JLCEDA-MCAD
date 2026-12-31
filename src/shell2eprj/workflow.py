@@ -2963,8 +2963,114 @@ def eco_impact_project(
 
 
 def fem_vv_project(report_path: str | Path | None = None) -> dict[str, Any]:
-    """WP19 run all 6 textbook 3D Hex8 FEM V&V analytical benchmarks + 1D/3D ranking consistency."""
+    """WP19/WP22 run all 8 textbook physics V&V benchmarks (V1-V6 3D FEM + V7-V8 Copper FVM/IPC-2152)."""
     from .sim_fem.vv_benchmarks import run_all_fem_vv_benchmarks
 
     root = Path(__file__).resolve().parents[2]
     return run_all_fem_vv_benchmarks(root, report_path=Path(report_path) if report_path else None)
+
+
+def check_project(
+    eprj3_path: str | Path | None = None,
+    project_path: str | Path | None = None,
+    *,
+    shell_form: str = "3d_print",
+    process: str = "fdm",
+    bare_board: bool = False,
+    alu_profile: str | None = None,
+    wall_mm: float = 2.0,
+    clearance_mm: float = 1.0,
+    vent_open_ratio: float = 0.0,
+    copper_oz: float = 1.0,
+    net_currents_a: dict[str, float] | None = None,
+    screw_length_mm: float = 8.0,
+    out_dir: str | Path | None = None,
+    include_expert: bool = False,
+) -> dict[str, Any]:
+    """WP24 unified single-entry 3-light board check (shell2eprj-check.v1)."""
+    from .check_engine import check
+
+    target = Path(eprj3_path or project_path or "")
+    return check(
+        target,
+        shell_form=shell_form,
+        process=process,
+        bare_board=bool(bare_board),
+        alu_profile=alu_profile,
+        wall_mm=float(wall_mm),
+        clearance_mm=float(clearance_mm),
+        vent_open_ratio=float(vent_open_ratio),
+        copper_oz=float(copper_oz),
+        net_currents_a=net_currents_a,
+        screw_length_mm=float(screw_length_mm),
+        out_dir=Path(out_dir) if out_dir else None,
+        include_expert=bool(include_expert),
+    )
+
+
+def compile_shell_form_project(
+    eprj3_path: str | Path | None = None,
+    project_path: str | Path | None = None,
+    out_dir: str | Path = "shell2eprj_form_out",
+    *,
+    shell_form: str = "fr4_sandwich",
+    process: str = "fdm",
+    wall_mm: float = 2.0,
+    clearance_mm: float = 1.0,
+    vent_open_ratio: float = 0.15,
+    corner_fillet_mm: float = 3.0,
+    alu_profile: str | None = None,
+) -> dict[str, Any]:
+    """WP23 unified 3-form shell compiler (3d_print / fr4_sandwich / alu_extrusion)."""
+    from .check_engine import load_board_context
+    from .shell_forms import compile_shell_form
+
+    target = Path(eprj3_path or project_path or "")
+    ctx = load_board_context(target)
+    return compile_shell_form(
+        ctx,
+        shell_form=shell_form,
+        process=process,
+        wall_mm=float(wall_mm),
+        clearance_mm=float(clearance_mm),
+        vent_open_ratio=float(vent_open_ratio),
+        corner_fillet_mm=float(corner_fillet_mm),
+        alu_profile_id=alu_profile,
+        out_dir=Path(out_dir),
+    )
+
+
+def copper_check_project(
+    eprj3_path: str | Path | None = None,
+    project_path: str | Path | None = None,
+    *,
+    copper_oz: float = 1.0,
+    bare_board: bool = True,
+    net_currents_a: dict[str, float] | None = None,
+    apply_soldermask_fix: bool = False,
+    out_epcb2_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """WP22 native .epcb2 2.5D copper IR-drop & Joule heating check with opt-in SolderMask tin-window writeback."""
+    from .check_engine import load_board_context
+    from .copper_ir_drop import analyze_copper_ir_drop, apply_soldermask_tin_windows
+
+    target = Path(eprj3_path or project_path or "")
+    ctx = load_board_context(target)
+    epcb2 = ctx.get("epcb2_path")
+    if not epcb2:
+        raise ValueError("铜皮压降与焦耳热分析需要真实的 .eprj3 或 .epcb2 工程文件")
+    res = analyze_copper_ir_drop(
+        Path(epcb2),
+        copper_oz=float(copper_oz),
+        net_currents_a=net_currents_a,
+        bare_board=bool(bare_board),
+    )
+    if apply_soldermask_fix and res.get("fix_proposals"):
+        wb = apply_soldermask_tin_windows(
+            Path(epcb2),
+            res["fix_proposals"],
+            out_epcb2_path=Path(out_epcb2_path) if out_epcb2_path else None,
+        )
+        res = dict(res)
+        res["writeback"] = wb
+    return res

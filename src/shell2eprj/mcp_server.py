@@ -20,13 +20,20 @@ import traceback
 from shell2eprj.model_compat import normalize_tool_call
 
 SERVER_NAME = "shell2eprj"
-SERVER_VERSION = "4.1.0-rc"
+SERVER_VERSION = "5.0.0-rc"
 PROTOCOL_VERSION = "2024-11-05"
 
 from pathlib import Path
 
 _SCHEMAS_DIR = Path(__file__).resolve().parents[2] / "schemas"
 MCP_RESOURCES = [
+    {
+        "uri": "shell2eprj://schemas/shell2eprj-check.v1",
+        "name": "shell2eprj-check.v1 JSON Schema",
+        "description": "Frozen single-entry 3-light board check result schema ($id: https://shell2eprj.dev/schemas/shell2eprj-check.v1.schema.json).",
+        "mimeType": "application/schema+json",
+        "file": _SCHEMAS_DIR / "shell2eprj-check.v1.schema.json",
+    },
     {
         "uri": "shell2eprj://schemas/shell-intent.v1",
         "name": "shell-intent.v1 JSON Schema",
@@ -48,6 +55,90 @@ MCP_RESOURCES = [
 # --------------------------------------------------------------------------- #
 
 TOOLS = [
+    {
+        "name": "check",
+        "description": (
+            "v5.0 WP24 默认单入口一键三灯体检：只需传工程或 .epcb2 路径，立刻返回红/黄/绿三灯"
+            "（装得进吗 / 会发烫吗 / 能下单吗）及修改坐标，支持 3D 打印 / FR4 夹心板 / 铝型材三形态与裸板切换。"
+            " Single-entry 3-light check (fit / thermal / order) with zero mandatory extra flags."
+            " 必填 required: eprj3_path；可选 optional: shell_form('3d_print'|'fr4_sandwich'|'alu_extrusion'),"
+            " process('fdm'|'sla'|'mjf'|'cnc'|'injection'), bare_board(bool), wall_mm, out_dir。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "eprj3_path": {"type": "string", "description": "Path to .eprj3, .epcb2, or board snapshot JSON."},
+                "shell_form": {
+                    "type": "string",
+                    "enum": ["3d_print", "fr4_sandwich", "alu_extrusion"],
+                    "default": "3d_print",
+                },
+                "process": {
+                    "type": "string",
+                    "enum": ["fdm", "sla", "mjf", "cnc", "injection"],
+                    "default": "fdm",
+                },
+                "bare_board": {"type": "boolean", "default": False},
+                "alu_profile": {"type": "string", "description": "Optional extruded aluminum profile ID (e.g. ALU-88x38)."},
+                "wall_mm": {"type": "number", "default": 2.0},
+                "vent_open_ratio": {"type": "number", "default": 0.0},
+                "copper_oz": {"type": "number", "default": 1.0},
+                "out_dir": {"type": "string", "description": "Optional output directory for STL/3MF or .epcb2 deliverables."},
+                "include_expert": {"type": "boolean", "default": False},
+            },
+            "required": ["eprj3_path"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "shell_form",
+        "description": (
+            "v5.0 WP23 三形态统一编译：从同一组接口开孔模型输出 3D 打印外壳、嘉立创 FR4 夹心板上下盖 .epcb2 或"
+            "标准铝型材卡槽匹配与 PCB 前后挡板 .epcb2（含大R圆角、止口、沉头孔、散热格栅与丝印标注）。"
+            " 必填 required: eprj3_path, out_dir；可选 optional: shell_form, process, vent_open_ratio, corner_fillet_mm, alu_profile。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "eprj3_path": {"type": "string"},
+                "out_dir": {"type": "string"},
+                "shell_form": {
+                    "type": "string",
+                    "enum": ["3d_print", "fr4_sandwich", "alu_extrusion"],
+                    "default": "fr4_sandwich",
+                },
+                "process": {
+                    "type": "string",
+                    "enum": ["fdm", "sla", "mjf", "cnc", "injection"],
+                    "default": "fdm",
+                },
+                "vent_open_ratio": {"type": "number", "default": 0.15},
+                "corner_fillet_mm": {"type": "number", "default": 3.0},
+                "alu_profile": {"type": "string"},
+            },
+            "required": ["eprj3_path", "out_dir"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "copper_check",
+        "description": (
+            "v5.0 WP22 原生 .epcb2 2.5D 铜皮压降与焦耳热检查（含 IPC-2152 载流温升），可选非破坏表层阻焊开窗加锡写回。"
+            " 必填 required: eprj3_path；可选 optional: copper_oz, bare_board, apply_soldermask_fix, out_epcb2_path。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "eprj3_path": {"type": "string"},
+                "copper_oz": {"type": "number", "default": 1.0},
+                "bare_board": {"type": "boolean", "default": True},
+                "apply_soldermask_fix": {"type": "boolean", "default": False},
+                "out_epcb2_path": {"type": "string"},
+            },
+            "required": ["eprj3_path"],
+            "additionalProperties": False,
+        },
+    },
     {
         "name": "shell2eprj_audit_3d",
         "description": (
@@ -515,6 +606,9 @@ TOOL_FUNCTIONS = {
     "lite_shell": "lite_shell_project",
     "ci_gate": "ci_gate_project",
     "eco_impact": "eco_impact_project",
+    "check": "check_project",
+    "shell_form": "compile_shell_form_project",
+    "copper_check": "copper_check_project",
 }
 
 _SCHEMA_BY_TOOL = {tool["name"]: tool["inputSchema"] for tool in TOOLS}

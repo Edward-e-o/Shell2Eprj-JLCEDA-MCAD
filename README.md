@@ -1,49 +1,53 @@
 # Shell2Eprj：嘉立创板壳防废板
 
-MIT License · Python 3.11+ · 当前版本 `v4.1-rc` · 仓库 `Edward-e-o/Shell2Eprj-JLCEDA-MCAD`
+MIT License · Python 3.11+ · 当前版本 `v5.0-rc` · 仓库 `Edward-e-o/Shell2Eprj-JLCEDA-MCAD`
 
 #嘉立创EDA AI生态热身赛 · 赛道：**工具生态赛道** · 方向：**板壳结构协同助手**
 
-> **零安装 30 秒体验入口**：无需装 Python / `build123d` / 嘉立创客户端，直接在浏览器打开仓内单文件 **[docs/index.html](docs/index.html)** 即可切换 6 块真实开源板（813 器件）交互旋转/剖切 3D 水密壳体、下载二进制 STL、查看 6 项 FEM 经典解析解 V&V 结果，或直接拖入任意本地 `.epcb2` 现场生成水密外壳并导出 STL。
+> **30 秒三灯零安装体检（v5.0 首选入口）**：直接用浏览器打开仓内单文件 **[docs/index.html](docs/index.html)**（`469 KB`），拖入本地嘉立创 `.epcb2` 或切换 6 块开源真板，**一键切换「3D 打印外壳 / 嘉立创 FR4 夹心板 / 标准铝型材」与「装壳 / 裸板散热」**，立刻看到红/黄/绿三灯结论（**装得进吗 / 会发烫吗 / 能下单吗**）、具体修改坐标并下载外壳 STL。
 
-> **诚实边界声明**：本工具编译的是机、电、热、结构约束与可制造 PCB 布局骨架（含板框、M3 安装孔、`PROHIBIT` 禁布区、限高规则、接插件开窗、TIM 散热区以及 **ECAD 原生 `VIA` 导热过孔阵列与双面 `POUR` 散热铺铜**），不做铜线自动布线，也不生成原理图；产出的 `.eprj3` 经嘉立创官方 `lceda-pro format validate` 实测 0 错，可直接在嘉立创 EDA 专业版中打开继续手工或 AI 辅助布线。物理求解采用**双层保真度架构**：快速寻优层（WP9/WP10/WP14）使用 1D 热阻网络与解析力学支撑秒级千次 NSGA-II 进化搜索（因接触热阻离散、局部气流绕流与铜箔分布差异，1D 估算预留 `±25%` 温升工程余量，并配 `calibrate` 接口支持实测导入收窄至 `≤10%`）；三维精算层（WP15/WP16/WP19）使用纯 NumPy/SciPy **边界贴合三维 8 节点六面体有限元（3D Hex8 FEM）**求解各向异性三维固体导热 PDE 与 30 N 线弹性 Von Mises 应力并导出 ParaView `.vtu`，已通过 5 项经典连续介质解析解验证（平壁导热 `2.06e-13°C`、MMS 收敛阶 `p=2.0014`、悬臂梁误差 `1.22%`）及 6 板 1D/3D 排序一致性验证（Kendall `τ=0.8039`），属三维固体传热+对流边界有限元，不构成三维 CFD 流体仿真。每项成本与省模金额均为**参数化模型估算**，一手来源见 [docs/SOURCES.md](docs/SOURCES.md) 或外置可覆盖项（[config/materials_override.json](config/materials_override.json) / [config/pricing_override.json](config/pricing_override.json)）。
+> **诚实边界声明**：本项目是面向嘉立创 EDA 专业版 `.eprj3`/`.epcb2` 的**开源板壳协同与验证工具原型**，编译机、电、热、结构约束与可制造 PCB 布局骨架（板框、M3 安装孔、`PROHIBIT` 禁布区、限高规则、接插件开窗、TIM 散热区、**原生 `VIA` 导热过孔阵列与双面 `POUR` 散热铺铜**，以及 **v5.0 FR4 夹心板/铝型材挡板 `.epcb2` 与表层阻焊开窗加锡写回**），不做铜线自动布线，也不生成原理图；全部生成与写回的 `.epcb2` 均经嘉立创官方 `lceda-pro format validate` 实测 0 新增错。物理求解用于**工程趋势排序与早期风险定位**：快速层（WP9/WP10/WP14）预留 `±25%` 工程余量并支持 `calibrate` 实测导入收窄至 `≤10%`；三维有限元（WP15/WP16/WP19）与 2.5D 铜皮有限体积法（WP22）已通过 **8 项经典解析解与相关性 V&V 验证**（平壁导热 `2.06e-13°C`、MMS 收敛阶 `p=2.0014`、悬臂梁 `1.22%`、6 板 1D/3D 排序 Kendall `τ=0.8039`、2.5D 铜皮直线电阻误差 `0.00087%`、IPC-2152 载流反演 `0.07%`），属三维固体传热与 2.5D 直流电热模型，不替代三维 CFD 流体仿真或物理热电偶实测。全部成本与省模金额均为**参数化模型参考估算**，来源与外置覆盖项见 [docs/SOURCES.md](docs/SOURCES.md)、[config/alu_profiles.json](config/alu_profiles.json)、[config/materials_override.json](config/materials_override.json) 与 [config/pricing_override.json](config/pricing_override.json)。
 
-`Shell2Eprj` 是面向嘉立创 EDA 专业版 `.eprj3`/`.epro2` 明文工程的机电热板壳协同编译器、下游生态 CI 门禁与防废板回写插件。与嘉立创官方正向造壳扩展 `eext-pcb-enclosure-generator`（“壳作”）及上游 AI 画板工具（`easyeda-agent` / `jlcmcp` / 官方 `lceda-pro` CLI）无缝互补，提供**零 `build123d` 依赖 Lite 水密流形内核**、**`shell-intent.v1` 标准协议 + SARIF 2.1.0 + `action.yml` + 嘉立创制造下单包 `jlc_order.zip`**、**整机指标正向骨架 + 导热过孔/铺铜协同生成**、**混合变量 NSGA-II 与滑块降本重排**、**边界贴合 3D Hex8 FEM（含 6 项经典解析解 V&V）**以及**ECO 改版外壳影响叠影 Diff**。
+`Shell2Eprj` 与嘉立创官方正向造壳扩展 `eext-pcb-enclosure-generator`（“壳作”）及上游 AI 画板工具（`easyeda-agent` / `jlcmcp` / 官方 `lceda-pro` CLI）互补协作，围绕统一的 **`check()` 单入口三灯体检** 提供 **三形态统一编译（3D 打印壳 / FR4 免费夹心板 `.epcb2` / 铝型材卡槽 + PCB 面板 `.epcb2`）**、**`.epcb2` 2.5D 铜皮直流压降与焦耳热检查 + 非破坏阻焊开窗加锡**、**零 `build123d` Lite 水密外壳内核**、**`shell-intent.v1` + SARIF 2.1.0 + `action.yml` + `jlc_order.zip` 下单包**、**NSGA-II 与滑块降本**、**3D Hex8 FEM（V1–V8 全通）** 及 **ECO 改版叠影 Diff**。
 
 ![Shell2Eprj v2.0 实测总览](docs/screenshots/v20_compiler_overview.png)
 
 ## 30 秒快速上手
 
 ```powershell
-# [v4.1] 0. 零安装 3D 体验：直接用浏览器打开 docs/index.html（或运行零 build123d 轻量水密出壳命令，<0.03 s）
-python -m shell2eprj.cli lite-shell --eprj3 tests/fixtures/industrial_controller_board/industrial_controller_board.eprj3 --out-dir out_lite --process cnc
+# [v5.0 首选] 0. 单入口一键三灯体检（只传板路径，零必填参数，支持 3 形态与裸板散热切换）
+python -m shell2eprj.cli check --project tests/fixtures/industrial_controller_board/industrial_controller_board.eprj3
+python -m shell2eprj.cli check --project tests/fixtures/industrial_controller_board/industrial_controller_board.eprj3 --shell-form fr4_sandwich --bare-board
 
-# [v4.1] 1. 生态下游一键门禁：零 build123d 输出 OASIS SARIF 2.1.0 + 嘉立创制造下单包 jlc_order.zip + WebGL 预览
+# [v5.0] 1. 三形态统一编译（输出可编辑 FR4 上下夹心板 .epcb2 或铝型材前后 PCB 面板 .epcb2，实测 lceda-pro format validate 0 错）
+python -m shell2eprj.cli shell-form --project tests/fixtures/industrial_controller_board/industrial_controller_board.eprj3 --form fr4_sandwich --out-dir out_fr4
+python -m shell2eprj.cli shell-form --project tests/fixtures/industrial_controller_board/industrial_controller_board.eprj3 --form alu_extrusion --out-dir out_alu
+
+# [v5.0] 2. 原生 .epcb2 2.5D 铜皮压降与焦耳热检查（加 --apply-soldermask-fix 可非破坏写回表层阻焊开窗，不改铜线）
+python -m shell2eprj.cli copper-check --project tests/fixtures/industrial_controller_board/industrial_controller_board.eprj3 --copper-oz 1.0
+
+# [v4.1] 3. 生态下游一键门禁：零 build123d 输出 OASIS SARIF 2.1.0 + 嘉立创制造下单包 jlc_order.zip + WebGL 预览
 python -m shell2eprj.cli ci-gate --project tests/fixtures/industrial_controller_board/industrial_controller_board.eprj3 --out-dir out_ci --process cnc
 
-# [v4.1] 2. 3D Hex8 FEM 六项经典解析解 V&V 基准 + 6 板 1D/3D 排序一致性自证（生成 docs/FEM_VV_REPORT.md）
+# [v4.1/v5.0] 4. 多物理场 8 项经典解析解 V&V 基准自证（V1–V6 3D FEM + V7–V8 铜皮 FVM / IPC-2152，生成 docs/FEM_VV_REPORT.md）
 python -m shell2eprj.cli fem-vv --report docs/FEM_VV_REPORT.md
 
-# [v4.1] 3. ECO 两版 PCB 改版外壳影响 Diff（精确检出开孔位移 mm、改模风险与前后叠影 HTML）
-python -m shell2eprj.cli eco-impact --old <rev_old.eprj3> --new <rev_new.eprj3> --out-dir out_diff
-
-# [v4.0] 4. 整机指标正向协同编译 .eprj3（板框/M3孔/PROHIBIT/限高/89颗导热VIA+双面铜皮POUR）+ 3D FEM(.vtu) + 2→0 溢出重排
-python -m shell2eprj.cli co-design --input tests/cases/case08_codesign_overflow/codesign_input.json --out-dir out_codesign --auto-relocate
-
-# [v4.0] 5. 边界贴合 3D Hex8 FEM 热-力联合求解 + 网格加密收敛校验（≤5%）+ 导出 ParaView .vtu 三维场
-python -m shell2eprj.cli sim-fem --eprj3 tests/fixtures/industrial_controller_board/industrial_controller_board.eprj3 --process cnc --check-convergence --out-dir out_fem
-
-# [v4.0] 6. 混合变量 NSGA-II 多目标进化寻优（4D Hypervolume 追踪 + 模具滑块降本重排 + 缩体/2×功耗压测）
-python -m shell2eprj.cli pareto --eprj3 tests/fixtures/industrial_controller_board/industrial_controller_board.eprj3 --nsga2 --out-dir out_pareto
-
-# [v4.0] 7. 一键离线复现 6 块开源真板（813 器件）全量基准（NSGA-II + 6/6 滑块降本 + 3D FEM + 网格收敛，无需外网/私有板）
+# [v4.0] 5. 一键离线复现 6 块开源真板（813 器件）全量基准（NSGA-II + 6/6 滑块降本 + 3D FEM + 网格收敛，无需外网/私有板）
 python tests/run_v40_6boards_offline_benchmark.py
 
-# 8. 全量快速自动化验收套件（全部单元测试 WP2/WP5–WP21 + MCP 16 工具与 resources/list + 8 案例与 6 板基准审计）
+# 6. 全量快速自动化验收套件（WP2/WP5–WP24 全量单测 + 19 MCP 工具与 resources/list + lceda-pro 实机 0 错校验 + 8 案例审计）
 python tests/run_full_verification.py --fast
 ```
 
-> 目标验收表与逐项运行证据见 [ACCEPTANCE_MATRIX.md](ACCEPTANCE_MATRIX.md)；**v4.1 3D FEM 经典解析解 V&V 报告**见 [docs/FEM_VV_REPORT.md](docs/FEM_VV_REPORT.md)；**v4.0 6 块开源真板（813 器件）离线一键全量基准**见 [docs/V40_6BOARDS_FULL_BENCHMARK.md](docs/V40_6BOARDS_FULL_BENCHMARK.md)；零安装浏览器沙盒见 [docs/index.html](docs/index.html)。
+> 目标验收表与逐项运行证据见 [ACCEPTANCE_MATRIX.md](ACCEPTANCE_MATRIX.md)；**v5.0 多物理场 V1–V8 解析解 V&V 报告**见 [docs/FEM_VV_REPORT.md](docs/FEM_VV_REPORT.md)；**v4.0 6 块开源真板（813 器件）离线一键全量基准**见 [docs/V40_6BOARDS_FULL_BENCHMARK.md](docs/V40_6BOARDS_FULL_BENCHMARK.md)；零安装三灯浏览器工作台见 [docs/index.html](docs/index.html)。
+
+## v5.0 极简三灯入口、三形态统一编译与铜皮电热闭环（WP22–WP24）
+
+| 模块 | 实现文件与入口 | 核心能力与量化实测证据 |
+| --- | --- | --- |
+| **WP24 `Shell2Eprj Check` 单入口三灯与零术语页面** | [check_engine.py](src/shell2eprj/check_engine.py) · [shell2eprj-check.v1.schema.json](schemas/shell2eprj-check.v1.schema.json) · [docs/index.html](docs/index.html) · [ui_studio.html](src/shell2eprj/ui_studio.html) · CLI `check` / MCP `check` / HTTP `POST /api/check` | 冻结 `shell2eprj-check.v1` 单入口三灯契约：仅传板文件路径即可在 `< 1.0 s` 内输出红/黄/绿三灯（**装得进吗 / 会发烫吗 / 能下单吗**）及具体 `(x, y)` 修改坐标；默认界面经自动化扫描确认 **0 条学术术语泄漏**（隐藏底层算法名于折叠抽屉），`docs/index.html` 单文件 `469 KB`（`< 500 KB`）且通过 `node --check` 0 错 |
+| **WP23 三形态统一编译 + 5 项工程美学精修** | [shell_forms.py](src/shell2eprj/shell_forms.py) · [config/alu_profiles.json](config/alu_profiles.json) · CLI `shell-form` / MCP `shell_form` | 基于统一的“面 + 切口列表（`CutoutSpec`）”约束模型，同步编译 **① 3D 打印/CNC 一体壳**（含 R3 大圆角、止口台阶、DIN 7991 M3 沉头孔、参数散热格栅）、**② 嘉立创免费券/彩印 FR4 夹心板上下盖 `.epcb2`**（≤100×100 mm 自动识别免费券资格、孔位 0 偏差对齐、顶层丝印端口标注、铜柱螺丝 BOM）、**③ 标准 6063 铝型材卡槽匹配与 FR4 前后挡板 `.epcb2`**（外置规格库零虚构料号，自动拦左右 2.5 mm 导轨侵入器件，6/6 开源真板全匹配）；生成的 4 份 `.epcb2` 全部通过实机 **`lceda-pro format validate --file` `ok=true, error=0`** |
+| **WP22 原生 `.epcb2` 2.5D 铜皮压降焦耳热与非破坏阻焊写回** | [copper_ir_drop.py](src/shell2eprj/copper_ir_drop.py) · CLI `copper-check` / MCP `copper_check` | 直接解析真实 `.epcb2` 铜线 `LINE`、铺铜 `POUR`、过孔 `VIA` 与焊盘 `PAD`：① 纯 NumPy/SciPy 2.5D 正交体素 FVM 求解压降与焦耳热，**V7** 直线铜条解析解误差 **`0.00087%`（`< 0.5%`）**、功率守恒残差 `0.0`、精准定位缩颈拐角热点；② **V8** IPC-2152 1A–20A（1oz/2oz，表层/内层）载流温升反演最大误差 **`0.07%`（`< 5%`）**，支持**裸板散热 ↔ 装壳散热**切换；③ **非破坏写回**：绝不静默改动铜线走线，仅在显式开启时往 `TOP/BOT_SOLDER_MASK`（5/6 层）写入幂等开窗加锡 `FILL`，实机 `lceda-pro format validate` **0 新增错**且 `copper_lines_modified = 0` |
 
 ## v4.1 工具生态与零门槛体验突破（WP18–WP21）
 
@@ -238,6 +242,12 @@ shell2eprj/
 
 </details>
 
-## 数据脱敏与开源合规声明
+## 开源设计思想致谢与合规声明
 
-公开仓库仅包含开源合成测试夹具与脱敏统计报告；真实产品板（Case 05 智能护膝 V11、Case 06 覆盖率审计板）的原始原理图、BOM、Gerber 及本机路径均已剥离，不含任何密钥、账号或个人隐私信息。项目按 MIT 协议开源，第三方开源参考详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+公开仓库仅包含开源合成测试夹具与脱敏统计报告；真实产品板（Case 05 智能护膝 V11、Case 06 覆盖率审计板）的原始原理图、BOM、Gerber 及本机路径均已剥离，不含任何密钥、账号或个人隐私信息。
+
+本项目全部源码按 **MIT 协议原创编写**，未复制任何 GPL/LGPL 或闭源插件源码。在交互与数据建模设计上，特向以下开源社区先驱的**工程思想**致谢（详细许可证追溯见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与 [benchmarks/oss_boards_snapshots/MANIFEST.json](benchmarks/oss_boards_snapshots/MANIFEST.json)）：
+- 嘉立创官方 `easyeda/eext-pcb-enclosure-generator`（“壳作”）：借鉴了面向电子工程师的“所见即所得”即时预览节奏；
+- `mrWheel/YAPP_Box`（MIT）：借鉴了用“面 + 切口列表（Face + Cutout List）”统一组织多侧壁开孔的参数化数据建模思路；
+- `somebox/pcb-kit`：借鉴了从板框和接插件位置自动推导外壳开孔与 CLI/Agent 串联的工作流思想；
+- `easyw/kicadStepUpMod`：借鉴了 ECAD 与 MCAD 双向协同同步理念（本项目全部 `.epcb2`/B-Rep/Lite 内核均为独立 MIT 重写，未引用其代码）。

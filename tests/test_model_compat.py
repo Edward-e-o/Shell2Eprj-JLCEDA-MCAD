@@ -69,7 +69,8 @@ assert init["result"]["protocolVersion"] == "2024-11-05", init
 
 listing = mcp_server.handle_request({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
 names = [tool["name"] for tool in listing["result"]["tools"]]
-assert names == ["shell2eprj_audit_3d", "shell2eprj_import_shell",
+assert names == ["check", "shell_form", "copper_check",
+                 "shell2eprj_audit_3d", "shell2eprj_import_shell",
                  "shell2eprj_build_enclosure", "shell2eprj_resolve_conflict",
                  "shell2eprj_inspect_eprj3", "shell2eprj_gate_check",
                  "shell2eprj_export_step", "design_enclosure",
@@ -80,10 +81,14 @@ assert ci_gate_schema.get("$id") == "https://shell2eprj.dev/schemas/shell-intent
 
 res_list = mcp_server.handle_request({"jsonrpc": "2.0", "id": 20, "method": "resources/list"})
 res_uris = [r["uri"] for r in res_list["result"]["resources"]]
+assert "shell2eprj://schemas/shell2eprj-check.v1" in res_uris, res_uris
 assert "shell2eprj://schemas/shell-intent.v1" in res_uris, res_uris
 res_read = mcp_server.handle_request({"jsonrpc": "2.0", "id": 21, "method": "resources/read", "params": {"uri": "shell2eprj://schemas/shell-intent.v1"}})
 schema_obj = json.loads(res_read["result"]["contents"][0]["text"])
 assert schema_obj["$id"] == "https://shell2eprj.dev/schemas/shell-intent.v1.schema.json", schema_obj
+# Verify v5.0 Chinese aliases normalize cleanly
+r_v5 = normalize_tool_call("三灯体检", {"project_path": "C:/a.eprj3"}, TOOLS)
+assert r_v5["compat_ok"] is True and r_v5["tool"] == "check", r_v5
 resolve_schema = [t for t in listing["result"]["tools"]
                   if t["name"] == "shell2eprj_resolve_conflict"][0]["inputSchema"]
 assert "shell_step_path" in resolve_schema["properties"]
