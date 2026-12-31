@@ -614,12 +614,12 @@ def render_vv_report_md(summary: dict[str, Any]) -> str:
     """Render deterministic Markdown V&V report (docs/FEM_VV_REPORT.md)."""
     b = {item["id"]: item for item in summary["benchmarks"]}
     lines = [
-        "# Shell2Eprj 3D Hex8 FEM 解析解验证与交叉对标报告（V&V）",
+        "# Shell2Eprj 多物理场解析解验证与交叉对标报告（V&V · V1–V8）",
         "",
-        f"- **一键复现命令**：`python -m unittest -v tests/test_wp19_fem_vv.py`",
-        f"- **总验收状态**：**{'ALL 6/6 PASSED' if summary['all_passed'] else 'FAILED'}**（全部直接调用生产求解器 `hex8_core.py` 与 `coupled_solver.py`，无替身代码）",
+        f"- **一键复现命令**：`python -m unittest -v tests/test_wp19_fem_vv.py` 与 `python tests/test_wp22_copper_ir_drop.py`",
+        f"- **总验收状态**：**{'ALL ' + str(summary['passed_count']) + '/' + str(summary['total_count']) + ' PASSED' if summary['all_passed'] else 'FAILED'}**（全部直接调用生产求解器 `hex8_core.py`、`coupled_solver.py` 与 `copper_ir_drop.py`，无替身代码）",
         "",
-        "## 一、五项经典连续介质力学解析解对标（V1–V5）",
+        "## 一、经典连续介质力学与铜皮电热解析解对标（V1–V5, V7–V8）",
         "",
         "| 编号 | 经典基准 | 实测指标 | 工程门禁 | 结论 |",
         "|---|---|---|---|---|",
@@ -628,6 +628,8 @@ def render_vv_report_md(summary: dict[str, Any]) -> str:
         f"| `V3` | {b['V3_ELASTIC_PATCH_TEST']['name']} | 位移误差 `{b['V3_ELASTIC_PATCH_TEST']['max_disp_error_mm']:.3e} mm`，应力误差 `{b['V3_ELASTIC_PATCH_TEST']['max_stress_error_mpa']:.3e} MPa` | `disp < 1e-10 & sig < 1e-7` | **{'PASS' if b['V3_ELASTIC_PATCH_TEST']['passed'] else 'FAIL'}** |",
         f"| `V4` | {b['V4_MMS_CONVERGENCE_ORDER']['name']} | $L_2$ 收敛阶 `p = {b['V4_MMS_CONVERGENCE_ORDER']['order_8_to_12']}`（4→8→12 网格） | `p ∈ [1.90, 2.10]` | **{'PASS' if b['V4_MMS_CONVERGENCE_ORDER']['passed'] else 'FAIL'}** |",
         f"| `V5` | {b['V5_CANTILEVER_BEAM']['name']} | 挠度 `{b['V5_CANTILEVER_BEAM']['delta_fem_mm']} vs {b['V5_CANTILEVER_BEAM']['delta_analytical_mm']} mm`（偏差 `{b['V5_CANTILEVER_BEAM']['deflection_error_pct']}%`）；弯曲应力偏差 `{b['V5_CANTILEVER_BEAM']['stress_error_pct']}%` | 两者均 `< 2.0%` | **{'PASS' if b['V5_CANTILEVER_BEAM']['passed'] else 'FAIL'}** |",
+        f"| `V7` | {b['V7_COPPER_FVM_ANALYTICAL']['name']} | 直线铜条 `{b['V7_COPPER_FVM_ANALYTICAL']['fvm_1d_mohm']} vs {b['V7_COPPER_FVM_ANALYTICAL']['analytical_1d_mohm']} mΩ`（误差 `{b['V7_COPPER_FVM_ANALYTICAL']['rel_error_pct']}%`），缩颈热点定位 `{b['V7_COPPER_FVM_ANALYTICAL']['neck_hotspot_xy_mm']}` | `< 0.5%` & 热点命中缩颈 | **{'PASS' if b['V7_COPPER_FVM_ANALYTICAL']['passed'] else 'FAIL'}** |",
+        f"| `V8` | {b['V8_IPC2152_AMPACITY']['name']} | 1A–20A（1oz/2oz，表层/内层）反演最大偏差 `{b['V8_IPC2152_AMPACITY']['max_err_pct']}%`，单调性全通过 | `< 5.0%` & 单调性 PASS | **{'PASS' if b['V8_IPC2152_AMPACITY']['passed'] else 'FAIL'}** |",
         "",
         "## 二、6 块开源真板 1D 快速热网 vs 3D Hex8 FEM 排序一致性（V6）",
         "",
@@ -646,7 +648,13 @@ def render_vv_report_md(summary: dict[str, Any]) -> str:
 
 
 def run_all_fem_vv_benchmarks(repo_root: Path, report_path: Path | None = None) -> dict[str, Any]:
-    """Run all 6 V&V benchmarks and optionally write docs/FEM_VV_REPORT.md."""
+    """Run all 8 physics V&V benchmarks (V1-V6 3D FEM + V7-V8 Copper FVM/IPC-2152) and optionally write docs/FEM_VV_REPORT.md."""
+    from ..copper_ir_drop import verify_v7_straight_trace_and_neckdown, verify_v8_ipc2152_table
+
+    v7 = verify_v7_straight_trace_and_neckdown()
+    v7_rec = dict(v7, id="V7_COPPER_FVM_ANALYTICAL", name="2.5D 铜皮 FVM 直线电阻解析解与缩颈热点定位")
+    v8 = verify_v8_ipc2152_table()
+    v8_rec = dict(v8, id="V8_IPC2152_AMPACITY", name="IPC-2152 1A–20A 载流温升（1oz/2oz 表层/内层）")
     results = [
         run_benchmark_1d_plane_wall(),
         run_benchmark_multilayer_series(),
@@ -654,6 +662,8 @@ def run_all_fem_vv_benchmarks(repo_root: Path, report_path: Path | None = None) 
         run_benchmark_mms_convergence(),
         run_benchmark_cantilever_beam(),
         run_benchmark_1d_3d_ranking_consistency(repo_root),
+        v7_rec,
+        v8_rec,
     ]
     summary = {
         "schema": "shell2eprj.fem_vv_summary.v1",

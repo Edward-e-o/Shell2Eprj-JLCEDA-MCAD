@@ -1,9 +1,9 @@
-# Shell2Eprj 3D Hex8 FEM 解析解验证与交叉对标报告（V&V）
+# Shell2Eprj 多物理场解析解验证与交叉对标报告（V&V · V1–V8）
 
-- **一键复现命令**：`python -m unittest -v tests/test_wp19_fem_vv.py`
-- **总验收状态**：**ALL 6/6 PASSED**（全部直接调用生产求解器 `hex8_core.py` 与 `coupled_solver.py`，无替身代码）
+- **一键复现命令**：`python -m unittest -v tests/test_wp19_fem_vv.py` 与 `python tests/test_wp22_copper_ir_drop.py`
+- **总验收状态**：**ALL 8/8 PASSED**（全部直接调用生产求解器 `hex8_core.py`、`coupled_solver.py` 与 `copper_ir_drop.py`，无替身代码）
 
-## 一、五项经典连续介质力学解析解对标（V1–V5）
+## 一、经典连续介质力学与铜皮电热解析解对标（V1–V5, V7–V8）
 
 | 编号 | 经典基准 | 实测指标 | 工程门禁 | 结论 |
 |---|---|---|---|---|
@@ -12,6 +12,8 @@
 | `V3` | 3D 线弹性常应变分片检验（非均匀网格） | 位移误差 `5.204e-18 mm`，应力误差 `7.105e-14 MPa` | `disp < 1e-10 & sig < 1e-7` | **PASS** |
 | `V4` | 3D 制造解法（MMS）L2 误差收敛阶 | $L_2$ 收敛阶 `p = 2.0014`（4→8→12 网格） | `p ∈ [1.90, 2.10]` | **PASS** |
 | `V5` | 3D 悬臂梁端部挠度与弯曲应力（Euler-Bernoulli/Timoshenko） | 挠度 `0.144012 vs 0.145797 mm`（偏差 `1.2242%`）；弯曲应力偏差 `1.206%` | 两者均 `< 2.0%` | **PASS** |
+| `V7` | 2.5D 铜皮 FVM 直线电阻解析解与缩颈热点定位 | 直线铜条 `5.0015 vs 5.0015 mΩ`（误差 `0.000868%`），缩颈热点定位 `[8.1, 0.7]` | `< 0.5%` & 热点命中缩颈 | **PASS** |
+| `V8` | IPC-2152 1A–20A 载流温升（1oz/2oz 表层/内层） | 1A–20A（1oz/2oz，表层/内层）反演最大偏差 `0.07%`，单调性全通过 | `< 5.0%` & 单调性 PASS | **PASS** |
 
 ## 二、6 块开源真板 1D 快速热网 vs 3D Hex8 FEM 排序一致性（V6）
 
