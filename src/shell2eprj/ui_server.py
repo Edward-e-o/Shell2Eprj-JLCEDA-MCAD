@@ -972,6 +972,30 @@ def make_handler(job_mgr: JobManager, exe_path: Path):
                 target = Path(str(body.get("path") or ""))
                 self._json(_open_in_jlceda(target, exe_path))
                 return
+            if p == "/api/check":
+                from .check_engine import check as run_three_light_check
+
+                src = str(body.get("project") or body.get("eprj3_path") or "").strip()
+                if not src:
+                    self._json({"ok": False, "error": "请先选择 .eprj3 或 .epcb2 工程路径"}, 400)
+                    return
+                try:
+                    res = run_three_light_check(
+                        src,
+                        shell_form=str(body.get("shell_form") or "3d_print"),
+                        process=str(body.get("process") or "fdm"),
+                        bare_board=bool(body.get("bare_board", False)),
+                        alu_profile=body.get("alu_profile") or None,
+                        wall_mm=float(body.get("wall_mm") or 2.0),
+                        vent_open_ratio=float(body.get("vent_open_ratio") or 0.0),
+                        copper_oz=float(body.get("copper_oz") or 1.0),
+                        out_dir=Path(body["out_dir"]) if body.get("out_dir") else None,
+                        include_expert=bool(body.get("include_expert", False)),
+                    )
+                    self._json({"ok": True, "result": res})
+                except Exception as exc:
+                    self._json({"ok": False, "error": str(exc)}, 400)
+                return
             if p == "/api/run":
                 jid = job_mgr.start(body)
                 self._json({"ok": True, "job_id": jid})

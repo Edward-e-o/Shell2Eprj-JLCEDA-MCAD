@@ -303,8 +303,29 @@
 </nav>
 
 <main>
-  <!-- TAB 1: RUN WORKBENCH (Default landing tab for industrial efficiency) -->
+  <!-- TAB 1: RUN WORKBENCH (Default landing tab: v5.0 Shell2Eprj Check 3-Light Panel + Full Workbench) -->
   <section id="tab-run" class="tab-panel active">
+    <div class="panel" id="v5QuickCheckPanel">
+      <div class="panel-head">
+        <h2>一键三灯体检（Shell2Eprj Check）</h2>
+        <span class="muted">只需选工程即可查看：装得进吗 / 会发烫吗 / 能下单吗</span>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+        <select id="v5ShellForm" style="width:170px;">
+          <option value="3d_print">3D 打印 / CNC 一体壳</option>
+          <option value="fr4_sandwich">嘉立创 FR4 夹心板</option>
+          <option value="alu_extrusion">标准铝型材 + PCB 面板</option>
+        </select>
+        <select id="v5ThermalMode" style="width:120px;">
+          <option value="enclosed">装壳散热</option>
+          <option value="bare">裸板散热</option>
+        </select>
+        <button class="btn btn-primary" id="btnV5QuickCheck" onclick="runV5ThreeLightCheck()">立即三灯体检</button>
+        <span id="v5CheckHeadline" class="muted">载入下方任意示例或选择本地 .eprj3 后点击检查</span>
+      </div>
+      <div id="v5LightsGrid" class="cols-3" style="display:none;"></div>
+    </div>
+
     <div class="panel">
       <div class="panel-head">
         <h2>任务调度与参数设置</h2>
@@ -813,6 +834,50 @@ function renderEvidenceMetrics(m) {
     }).join('');
     pWrap.innerHTML = `<table><thead><tr><th>方案</th><th>工艺</th><th>外体积 cm³ (Δ上案)</th><th>1D 估算结温 °C (Δ上案)</th><th>5000件单价</th><th>Pareto 状态</th></tr></thead><tbody>${rows}</tbody></table>`;
     pWrap.style.display = 'block';
+  }
+}
+
+async function runV5ThreeLightCheck() {
+  const src = document.getElementById('inEprj3').value.trim();
+  const hl = document.getElementById('v5CheckHeadline');
+  const grid = document.getElementById('v5LightsGrid');
+  if (!src) {
+    hl.textContent = '请先在下方选择工程文件，或点击任意快捷示例载入路径。';
+    return;
+  }
+  hl.textContent = '正在执行三灯检查…';
+  try {
+    const resp = await fetch('/api/check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        project: src,
+        shell_form: document.getElementById('v5ShellForm').value,
+        bare_board: document.getElementById('v5ThermalMode').value === 'bare',
+      }),
+    });
+    const data = await resp.json();
+    if (!data.ok) {
+      hl.textContent = '检查失败：' + (data.error || '未知错误');
+      return;
+    }
+    const r = data.result;
+    const stColor = { green: '#15803d', yellow: '#b45309', red: '#b91c1c' };
+    const stLabel = { green: '通过', yellow: '注意', red: '阻断' };
+    hl.textContent = r.overall_headline + '（' + r.elapsed_ms + ' ms）';
+    grid.innerHTML = (r.lights || []).map(lt => {
+      const c = stColor[lt.status] || '#4b5563';
+      const acts = (lt.actions || []).slice(0, 2).map(a =>
+        `<div class="hint" style="margin-top:4px;color:var(--ink);">· ${escapeHtml(a.title)}（${escapeHtml(a.designator)} @ ${escapeHtml((a.coordinate_mm || []).join(', '))} mm）：${escapeHtml(a.fix_hint)}</div>`
+      ).join('');
+      return `<div style="border:1px solid var(--line);border-left:3px solid ${c};border-radius:4px;padding:8px 10px;background:var(--surface);">
+        <div style="display:flex;justify-content:space-between;font-weight:600;"><span>${escapeHtml(lt.question)}</span><span style="color:${c};">${stLabel[lt.status] || lt.status}</span></div>
+        <div class="hint" style="color:var(--ink-2);margin-top:4px;">${escapeHtml(lt.headline)}</div>${acts}
+      </div>`;
+    }).join('');
+    grid.style.display = 'grid';
+  } catch (err) {
+    hl.textContent = '请求失败：' + err.message;
   }
 }
 

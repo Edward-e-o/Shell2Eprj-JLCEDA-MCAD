@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shell2eprj.dev/schemas/shell2eprj-check.v1.schema.json",
+  "title": "Shell2Eprj Check v1 Three-Light Result",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "board_name",
+    "board_size_mm",
+    "component_count",
+    "shell_form",
+    "bare_board",
+    "elapsed_ms",
+    "overall_status",
+    "overall_headline",
+    "lights"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "enum": ["shell2eprj-check.v1"] },
+    "board_name": { "type": "string" },
+    "board_size_mm": {
+      "type": "array",
+      "items": { "type": "number" }
+    },
+    "component_count": { "type": "integer", "minimum": 0 },
+    "shell_form": {
+      "type": "string",
+      "enum": ["3d_print", "fr4_sandwich", "alu_extrusion"]
+    },
+    "process": {
+      "type": "string",
+      "enum": ["fdm", "sla", "mjf", "cnc", "injection"]
+    },
+    "bare_board": { "type": "boolean" },
+    "elapsed_ms": { "type": "number", "minimum": 0 },
+    "overall_status": { "type": "string", "enum": ["green", "yellow", "red"] },
+    "overall_headline": { "type": "string" },
+    "lights": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "question", "status", "headline", "metrics", "actions"],
+        "properties": {
+          "id": { "type": "string", "enum": ["fit", "thermal", "order"] },
+          "question": { "type": "string" },
+          "status": { "type": "string", "enum": ["green", "yellow", "red"] },
+          "headline": { "type": "string" },
+          "metrics": { "type": "object" },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["title", "designator", "coordinate_mm", "fix_hint"],
+              "properties": {
+                "title": { "type": "string" },
+                "designator": { "type": "string" },
+                "coordinate_mm": {
+                  "type": "array",
+                  "items": { "type": "number" }
+                },
+                "fix_hint": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
